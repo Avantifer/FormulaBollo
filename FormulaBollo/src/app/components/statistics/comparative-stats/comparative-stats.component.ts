@@ -71,8 +71,8 @@ export class ComparativeStatsComponent implements OnChanges {
         rank: 0, color: colorsMappings[team.name] ?? this.palette().soft, stats, cumulative: series?.cumulative ?? []
       };
     }).filter(entry => !isVacant(entry.name))
-      .sort((a, b) => b.stats.totalPoints - a.stats.totalPoints || a.name.localeCompare(b.name, 'es'))
-      .map((entry, index) => ({ ...entry, rank: index + 1 }));
+      .sort((a, b) => b.stats.totalPoints - a.stats.totalPoints)
+      .map((entry, index) => ({ ...entry, rank: entry.stats.rank ?? index + 1 }));
   });
   protected readonly selected = computed(() => this.selectedIds().flatMap(id => this.candidates().filter(entry => entry.id === id)));
   protected readonly mutedTeamPercent = MUTED_TEAM_WEIGHT * 100 + '%';

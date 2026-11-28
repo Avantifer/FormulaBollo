@@ -5,7 +5,7 @@
 			[routerLink]="['/drivers/' + utilsService.spaceToUnderScore(driverPoint.driver.name)]">
 			<div aria-hidden="true" class="drivers-top10-line absolute inset-y-0 left-0 w-1 border-l-4 rounded-l-row" [class]="'border-' + (driverPoint.driver.team.name | SpaceToUnderscore)"></div>
 			<div class="drivers-top10-start flex min-w-0 flex-1 items-center gap-2">
-				<span class="flex min-w-8 h-8 shrink-0 items-center justify-center rounded-row font-display tabular-nums font-bold" [class]="$index === 0 ? 'bg-accent text-on-accent' : 'bg-pit text-on-pit'">{{ $index + 1 }}</span>
+				<span class="flex min-w-8 h-8 shrink-0 items-center justify-center rounded-row font-display tabular-nums font-bold" [class]="$index === 0 ? 'bg-accent text-on-accent' : 'bg-pit text-on-pit'">{{ driverPoint.rank || '' }}</span>
 				<span class="min-w-0 truncate text-sm xs:text-base font-bold" [title]="driverPoint.driver.name">{{ driverPoint.driver.name }}</span>
 				<p class="ml-2 hidden md:block truncate text-ink-soft">{{ driverPoint.driver.team.name }}</p>
 			</div>

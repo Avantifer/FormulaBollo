@@ -68,9 +68,9 @@ export class DriversInfoComponent {
     if (!this.selectedSeasonNumber() || !driver || !standings.some(point => point.totalPoints > 0)) return undefined;
     const point = standings.find(point => point.driver.id === driver.id || point.driver.name === driver.name);
     return point ? {
-      position: driverPosition(point, standings),
+      position: driverPosition(point),
       total: standings.length,
-      tied: standings.filter(other => other.totalPoints === point.totalPoints).length > 1
+      tied: standings.filter(other => other.rank === point.rank).length > 1
     } : undefined;
   });
   protected driverStatsArray: WritableSignal<Array<{ icon: string, color: string, key: string, value: number | string }>> = signal([]);

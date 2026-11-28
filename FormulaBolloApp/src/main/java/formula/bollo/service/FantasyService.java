@@ -182,17 +182,17 @@ public class FantasyService {
                         + " en la carrera " + race.getName());
     }
 
-    private Race adminRace(int raceId) {
+    public Race requireCurrentSeasonRace(int raceId) {
         Race race = raceRepository.findWithSeasonById(raceId).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se ha encontrado la carrera"));
         if (race.getSeason().getNumber() != Constants.ACTUAL_SEASON)
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se pueden gestionar precios de la temporada actual");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se pueden recalcular puntos o gestionar precios de la temporada actual");
         return race;
     }
 
     @Transactional(readOnly = true)
     public AdminPricesDTO getAdminPrices(int raceId) {
-        Race race = adminRace(raceId);
+        Race race = requireCurrentSeasonRace(raceId);
         int season = race.getSeason().getNumber();
         List<Driver> drivers = fantasyPriceDriverRepository.findSeasonDrivers(season);
         List<FantasyPriceDriver> driverStored = fantasyPriceDriverRepository.findByRaceId(raceId);
@@ -214,7 +214,7 @@ public class FantasyService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveAdminPrices(int raceId, AdminPricesDTO.Update update) {
-        Race race = adminRace(raceId);
+        Race race = requireCurrentSeasonRace(raceId);
         List<AdminPricesDTO.Price> drivers = update == null || update.drivers() == null ? List.of() : update.drivers();
         List<AdminPricesDTO.Price> teams = update == null || update.teams() == null ? List.of() : update.teams();
         if (drivers.isEmpty() && teams.isEmpty())
@@ -303,6 +303,7 @@ public class FantasyService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveDriverTeamPoints(int raceId) {
+        requireCurrentSeasonRace(raceId);
         List<Result> results = this.resultRepository.findByRaceId(raceId);
         validateResults(results);
         List<FantasyPointsDriver> fantasyDriversPrevious = this.fantasyPointsDriverRepository.findByRaceId(raceId);
@@ -345,10 +346,9 @@ public class FantasyService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveDriverTeamPrices(int raceId) {
+        Race race = requireCurrentSeasonRace(raceId);
         List<Result> results = this.resultRepository.findByRaceId(raceId);
         validateResults(results);
-        Race race = this.raceRepository.findById((long) raceId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se ha encontrado la carrera"));
         Optional<Race> nextRace = nextRaceAfter(race);
 
         if (nextRace.isEmpty()) {

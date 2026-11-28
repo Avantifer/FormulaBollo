@@ -26,6 +26,35 @@ describe('Top10DriversComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('numbers fallback drivers by index and leaves vacant seats unnumbered', () => {
+    fixture.componentRef.setInput('top10', ['Driver', 'Vacante', 'vAcAnTe12', 'Vacante real'].map((name, id) => ({ ...driverPointsFixture.driver, id, name })));
+    fixture.detectChanges();
+    const positions: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child'));
+    expect(positions.map(position => position.textContent?.trim())).toEqual(['1', '', '', '4']);
+    expect(fixture.nativeElement.querySelectorAll('.drivers-top10-container').length).toBe(4);
+  });
+
+  for (const rank of [0, undefined, null]) {
+    it('keeps the API row without a falsy position: ' + rank, () => {
+      fixture.componentRef.setInput('top10', [{ ...driverPointsFixture, rank }]);
+      fixture.detectChanges();
+      const positions = fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child');
+      expect(positions.length).toBe(1);
+      expect(positions[0].textContent.trim()).toBe('');
+      expect(fixture.nativeElement.querySelectorAll('.drivers-top10-container').length).toBe(1);
+    });
+  }
+
+  it('uses API competition ranks in the home standings instead of row indexes', () => {
+    fixture.componentRef.setInput('top10', [1, 2, 2, 4].map((rank, index) => Object.assign({
+      ...driverPointsFixture, totalPoints: 50,
+      driver: { ...driverPointsFixture.driver, id: index + 1, name: 'Driver ' + index }
+    }, { rank })));
+    fixture.detectChanges();
+    const positions: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child'));
+    expect(positions.map(position => position.textContent?.trim())).toEqual(['1', '2', '2', '4']);
+  });
+
   it('renders a focusable driver link without custom navigation handlers or nested controls', () => {
     fixture.componentRef.setInput('top10', [driverPointsFixture]);
     fixture.detectChanges();

@@ -53,6 +53,7 @@ export interface StatisticsSummary {
 }
 
 export interface DriverStats {
+  rank?: number;
   driver: Driver;
   poles: number;
   fastlaps: number;
@@ -76,6 +77,7 @@ export interface DriverStats {
 }
 
 export interface TeamStats {
+  rank?: number;
   team: Team;
   poles: number;
   fastlaps: number;

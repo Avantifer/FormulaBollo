@@ -15,7 +15,7 @@ import { UtilsService } from '../../../../shared/services/utils.service';
 import { ERROR_TEAM_FETCH } from '../../../constants';
 import { isVacantDriver, pointMetrics } from '../../drivers/drivers-ranking/drivers-ranking.component';
 
-type TeamStanding = Pick<TeamWithDrivers, 'team' | 'totalPoints'> & { drivers: DriverPoints[] };
+type TeamStanding = Pick<TeamWithDrivers, 'team' | 'totalPoints' | 'rank'> & { drivers: DriverPoints[] };
 
 @Component({
   selector: 'app-teams-ranking',
@@ -42,8 +42,8 @@ export class TeamsRankingComponent {
     const selected = this.selectedTeams();
     return standings.map(row => ({
       ...row,
-      position: 1 + standings.filter(other => other.totalPoints > row.totalPoints).length,
-      tied: standings.filter(other => other.totalPoints === row.totalPoints).length > 1,
+      position: row.rank ?? 1,
+      tied: standings.filter(other => other.rank === row.rank).length > 1,
       gap: pointMetrics(row.totalPoints, leader, row.totalPoints === leader).gap
     })).filter(row => !selected.length || selected.includes('Todos los equipos') || selected.includes(row.team.name));
   });
@@ -57,10 +57,10 @@ export class TeamsRankingComponent {
         delay(100),
         catchError(error => { if (refresh) throw error; return this.utilsService.handleError<TeamWithDrivers[]>(ERROR_TEAM_FETCH, error, []); }),
         switchMap(points => points.length
-          ? of(points.map(row => ({ team: row.team, totalPoints: row.totalPoints, drivers: [row.driver1, row.driver2] })))
+          ? of(points.map(row => ({ team: row.team, rank: row.rank, totalPoints: row.totalPoints, drivers: [row.driver1, row.driver2] })))
           : this.teamsApi.getAllTeams(season.number).pipe(
             catchError(error => { if (refresh) throw error; return this.utilsService.handleError<Team[]>(ERROR_TEAM_FETCH, error, []); }),
-            map(teams => teams.map(team => ({ team, totalPoints: 0, drivers: [] })))
+            map(teams => teams.map(team => ({ team, rank: 1, totalPoints: 0, drivers: [] })))
           ))
       )).subscribe(standings => {
         this.standings.set(standings);

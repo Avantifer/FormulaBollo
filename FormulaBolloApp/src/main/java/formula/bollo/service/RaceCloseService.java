@@ -8,7 +8,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.model.RaceCloseDTO;
 import formula.bollo.model.RaceDTO;
-import formula.bollo.repository.RaceRepository;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultBatchValidator;
 import jakarta.persistence.EntityManager;
@@ -18,15 +17,13 @@ public class RaceCloseService {
     private final ResultService resultService;
     private final RaceService raceService;
     private final FantasyService fantasyService;
-    private final RaceRepository raceRepository;
     private final EntityManager entityManager;
 
     public RaceCloseService(ResultService resultService, RaceService raceService, FantasyService fantasyService,
-            RaceRepository raceRepository, EntityManager entityManager) {
+            EntityManager entityManager) {
         this.resultService = resultService;
         this.raceService = raceService;
         this.fantasyService = fantasyService;
-        this.raceRepository = raceRepository;
         this.entityManager = entityManager;
     }
 
@@ -36,14 +33,11 @@ public class RaceCloseService {
         if (race == null || race.getId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes indicar la carrera");
         }
+        fantasyService.requireCurrentSeasonRace(race.getId().intValue());
         if (!ResultBatchValidator.isValidResults(request.results())
                 || request.results().stream().anyMatch(result -> !race.getId().equals(result.getRace().getId()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El lote de resultados no es valido");
         }
-        if (!raceRepository.existsById(race.getId())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No se ha encontrado la carrera");
-        }
-
         completeStep(resultService.saveResults(request.results()));
         race.setFinished(1);
         completeStep(raceService.saveRace(race));

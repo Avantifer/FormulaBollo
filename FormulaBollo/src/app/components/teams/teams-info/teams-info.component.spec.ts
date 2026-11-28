@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { By, Title } from '@angular/platform-browser';
 import { BehaviorSubject, EMPTY, of, Subject, throwError } from 'rxjs';
-import { provideComponentTesting, teamPointsFixture } from '../../../../testing/component-test-providers';
+import { provideComponentTesting, teamPointsFixture as unrankedFixture } from '../../../../testing/component-test-providers';
+const teamPointsFixture = { ...unrankedFixture, rank: 1 };
 import { SelectSeasonsComponent } from '../../../../shared/components/select-seasons/select-seasons.component';
 import { Season } from '../../../../shared/models/season';
 import { TeamInfo } from '../../../../shared/models/teamInfo';
@@ -24,8 +25,8 @@ describe('TeamsInfoComponent', () => {
   const season2 = new Season(43, 'Segunda', 2);
   const team = { ...teamPointsFixture.team, name: 'McLaren' };
   const drivers: DriverPoints[] = [
-    { ...teamPointsFixture.driver1, driver: { ...teamPointsFixture.driver1.driver, name: 'Smoking Weed', team }, totalPoints: 336 },
-    { ...teamPointsFixture.driver2, driver: { ...teamPointsFixture.driver2.driver, name: 'PepePerez', team }, totalPoints: 78 }
+    { ...teamPointsFixture.driver1, rank: 1, driver: { ...teamPointsFixture.driver1.driver, name: 'Smoking Weed', team }, totalPoints: 336 },
+    { ...teamPointsFixture.driver2, rank: 2, driver: { ...teamPointsFixture.driver2.driver, name: 'PepePerez', team }, totalPoints: 78 }
   ];
   const info: TeamInfo = {
     team, totalPoints: 414, victories: 6, podiums: 15, poles: 9, fastlaps: 4,
@@ -58,8 +59,8 @@ describe('TeamsInfoComponent', () => {
   let params: BehaviorSubject<{ name: string }>;
   let previousTitle: string;
 
-  function standing(id: number, name: string, totalPoints: number): TeamWithDrivers {
-    return { ...teamPointsFixture, team: { ...team, id, name }, totalPoints };
+  function standing(id: number, name: string, totalPoints: number, rank = 1): TeamWithDrivers {
+    return { ...teamPointsFixture, team: { ...team, id, name }, totalPoints, rank };
   }
 
   beforeEach(() => {
@@ -108,6 +109,43 @@ describe('TeamsInfoComponent', () => {
     component['onSeasonChange'](season);
     fixture.detectChanges();
   }
+
+  for (const tied of [false, true]) {
+    it('uses the API championship rank in the classification and hero: tied=' + tied, () => {
+      create();
+      standingsRequest.and.returnValue(of([
+        Object.assign(standing(90, 'Leader', 500), { rank: 1 }),
+        Object.assign(standing(91, 'Rival', 414), { rank: 2 }),
+        ...(tied ? [Object.assign(standing(92, 'Countback equal', 414), { rank: 3 })] : []),
+        Object.assign(standing(team.id, team.name, 414), { rank: 3 })
+      ]));
+      select();
+      expect(fixture.nativeElement.querySelector('.classification-value')?.textContent).toBe('3.º');
+      expect(fixture.nativeElement.querySelector('.hero-number')?.textContent).toBe('03');
+      expect(fixture.nativeElement.querySelector('.classification-stat .sr-only')?.textContent)
+        .toBe('Puesto 3 de ' + (tied ? 4 : 3) + ' en la clasificación' + (tied ? ' empatado' : ''));
+    });
+  }
+
+  it('uses the ranks supplied for driver rows in the team profile even with equal points', () => {
+    create();
+    const roster = drivers.map((point, index) => Object.assign({ ...point, totalPoints: 25 }, { rank: index + 1 }));
+    render(info, roster);
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.driver-rank'), (node: Element) => node.textContent!.trim()))
+      .toEqual(['Posición 1', 'Posición 2']);
+  });
+
+  it('keeps a zero-point vacancy after scoring drivers despite its unranked API value', () => {
+    create();
+    render(info, [drivers[0], {
+      ...drivers[1], rank: 0, totalPoints: 0,
+      driver: { ...drivers[1].driver, name: 'Vacante' }
+    }]);
+    const rows = fixture.nativeElement.querySelectorAll('.driver-row');
+    expect(rows[0].textContent).toContain('Smoking Weed');
+    expect(rows[1].textContent).toContain('Vacante');
+    expect(rows[1].querySelector('.driver-rank')?.textContent?.trim()).toBe('–');
+  });
 
   function render(value = info, roster = drivers): void {
     component['teamInfo'].set(value);
@@ -166,7 +204,7 @@ describe('TeamsInfoComponent', () => {
   it('shares competition ranks excluding vacancies and scales bars relative to the leader', () => {
     create();
     const roster = [50, 100, 200, 100, 0].map((totalPoints, index) => ({
-      ...drivers[0], totalPoints, driver: { ...drivers[0].driver, id: index, name: index === 2 ? 'Vacante' : 'Piloto ' + index }
+      ...drivers[0], totalPoints, rank: [3, 1, 0, 1, 4][index], driver: { ...drivers[0].driver, id: index, name: index === 2 ? 'Vacante' : 'Piloto ' + index }
     }));
     render(info, roster);
     const list: HTMLOListElement = fixture.nativeElement.querySelector('.hero-drivers');
@@ -253,7 +291,7 @@ describe('TeamsInfoComponent', () => {
   it('shows every historical driver in Total and omits classification and giant rank', () => {
     create();
     select(total);
-    render(info, [...drivers, ...[120, 40, 20].map((totalPoints, index) => ({ ...drivers[0], driver: { ...drivers[0].driver, id: index + 3, name: 'Histórico' }, totalPoints }))]);
+    render(info, [drivers[0], { ...drivers[1], rank: 3 }, ...[120, 40, 20].map((totalPoints, index) => ({ ...drivers[0], rank: [2, 4, 5][index], driver: { ...drivers[0].driver, id: index + 3, name: 'Histórico' }, totalPoints }))]);
     const chips = fixture.nativeElement.querySelectorAll('.driver-row');
     expect(chips.length).toBe(5);
     expect(chips[1].textContent).toContain('Histórico');
@@ -267,7 +305,7 @@ describe('TeamsInfoComponent', () => {
       create();
       standingsRequest.and.returnValue(of([
         ...Array.from({ length: position - 1 }, (_, i) => standing(i + 10, 'Rival ' + i, 500)),
-        standing(team.id, team.name, position === 10 ? 0 : 414)
+        standing(team.id, team.name, position === 10 ? 0 : 414, position)
       ]));
       select();
       const cell = fixture.nativeElement.querySelector('.classification-stat') as HTMLElement;
@@ -283,7 +321,7 @@ describe('TeamsInfoComponent', () => {
 
   it('shares competition ranks on ties with a screen reader label only and matches historical names', () => {
     create();
-    standingsRequest.and.returnValue(of([standing(8, 'Líder', 500), standing(9, 'Empatado', 414), standing(999, 'McLaren', 414)]));
+    standingsRequest.and.returnValue(of([standing(8, 'Líder', 500), standing(9, 'Empatado', 414, 2), standing(999, 'McLaren', 414, 2)]));
     select();
     expect(fixture.nativeElement.querySelector('.classification-value').textContent).toBe('2.º');
     expect(fixture.nativeElement.querySelector('.classification-stat .sr-only').textContent).toBe('Puesto 2 de 3 en la clasificación empatado');
@@ -620,7 +658,7 @@ describe('TeamsInfoComponent', () => {
     }
     const cases = [
       { name: 'Ferrari', position: 1, points: 1405, roster: [539, 478, 292, 72, 24].map((totalPoints, index) => ({
-        ...drivers[0], totalPoints, driver: { ...drivers[0].driver, id: index + 1, name: ['Bubapu', 'Robe', 'Fernando', 'Chamann', 'Escapa'][index] }
+        ...drivers[0], totalPoints, rank: [3, 1, 0, 1, 4][index], driver: { ...drivers[0].driver, id: index + 1, name: ['Bubapu', 'Robe', 'Fernando', 'Chamann', 'Escapa'][index] }
       })), races: info.last5Results },
       { name: 'McLaren', position: 1, points: 414, roster: drivers, races: info.last5Results },
       { name: 'Mercedes', position: 2, points: 336, roster: [drivers[0]], races: [] },
@@ -638,7 +676,7 @@ describe('TeamsInfoComponent', () => {
         infoRequest.and.returnValue(of(value));
         standingsRequest.and.returnValue(of([
           ...Array.from({ length: sample.position - 1 }, (_, i) => standing(i + 10, 'Rival ' + i, 500)),
-          standing(team.id, sample.name, sample.points)
+          standing(team.id, sample.name, sample.points, sample.position)
         ]));
         select(isTotal ? total : season1);
         render(value, sample.roster);

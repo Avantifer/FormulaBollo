@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideComponentTesting, driverPointsFixture } from '../../../../testing/component-test-providers';
+import { provideComponentTesting, driverPointsFixture as unrankedFixture } from '../../../../testing/component-test-providers';
+const driverPointsFixture = { ...unrankedFixture, rank: 1 };
 import { DriverInfo } from '../../../../shared/models/driverInfo';
 import { DriversInfoComponent } from './drivers-info.component';
 import { ImageService } from '../../../../shared/services/image.service';
@@ -554,8 +555,8 @@ describe('DriversInfoComponent team history and classification', () => {
       team: { ...info.driver.team, id: index + 10, name, logoImage: name + '.png' }
     }));
   }
-  function standing(id: number, name: string, totalPoints: number): DriverPoints {
-    return { ...driverPointsFixture, driver: { ...info.driver, id, name }, totalPoints };
+  function standing(id: number, name: string, totalPoints: number, rank = 1): DriverPoints {
+    return { ...driverPointsFixture, driver: { ...info.driver, id, name }, totalPoints, rank };
   }
   function select(season: Season): void {
     component['onSeasonChange'](season);
@@ -578,6 +579,21 @@ describe('DriversInfoComponent team history and classification', () => {
     fixture.detectChanges();
   });
   afterEach(() => fixture.destroy());
+
+  for (const tied of [false, true]) {
+    it('uses the API championship rank and full-countback tie marker in the profile: tied=' + tied, () => {
+      points.and.returnValue(of([
+        Object.assign(standing(90, 'Leader', 50), { rank: 1 }),
+        Object.assign(standing(91, 'Rival', 25), { rank: 2 }),
+        ...(tied ? [Object.assign(standing(92, 'Countback equal', 25), { rank: 3 })] : []),
+        Object.assign(standing(info.driver.id, info.driver.name, 25), { rank: 3 })
+      ]));
+      select(season1);
+      expect(fixture.nativeElement.querySelector('.classification-value')?.textContent).toBe('3.º');
+      expect(fixture.nativeElement.querySelector('.classification-stat .sr-only')?.textContent)
+        .toBe('Puesto 3 de ' + (tied ? 4 : 3) + ' en la clasificación' + (tied ? ' empatado' : ''));
+    });
+  }
 
   for (const names of [
     ['Williams', 'McLaren', 'McLaren'],
@@ -755,7 +771,7 @@ describe('DriversInfoComponent team history and classification', () => {
   it('uses competition ranks, excludes vacancies and exposes an equivalent screen reader label', () => {
     points.and.returnValue(of([
       standing(9, 'Vacante', 1000), standing(10, 'vAcAnTe2', 900),
-      standing(2, 'Líder', 100), standing(3, 'Empatado', 100), driverPointsFixture
+      standing(2, 'Líder', 100), standing(3, 'Empatado', 100), { ...driverPointsFixture, rank: 3 }
     ]));
     select(season1);
     const cell: HTMLElement = fixture.nativeElement.querySelector('.classification-stat');
@@ -786,7 +802,7 @@ describe('DriversInfoComponent team history and classification', () => {
     it('renders ordinal ' + position + ' with podium color only for the first three positions', () => {
       points.and.returnValue(of([
         ...Array.from({ length: position - 1 }, (_, index) => standing(index + 10, 'Rival ' + index, 100)),
-        driverPointsFixture
+        { ...driverPointsFixture, rank: position }
       ]));
       select(season1);
       const value: HTMLElement = fixture.nativeElement.querySelector('.classification-value');

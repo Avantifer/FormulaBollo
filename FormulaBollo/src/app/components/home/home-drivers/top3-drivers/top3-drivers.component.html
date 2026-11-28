@@ -41,7 +41,7 @@
           'h-12': $index === 2
         }"
       >
-        {{ utilsService.getCustomPosition($index) }}º
+        {{ driverPoint.rank ? driverPoint.rank + 'º' : '' }}
       </div>
     </div>
   }

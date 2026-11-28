@@ -53,7 +53,7 @@ export class EvolutionStatsComponent implements OnChanges {
     return { id: entity.id, name: entity.name, color: colorsMappings[team] ?? this.palette().soft, cumulative: entry.cumulative };
   }) ?? []);
   protected readonly participants = computed(() => this.series().filter(entry => !isVacant(entry.name))
-    .sort((a, b) => (b.cumulative.at(-1) ?? 0) - (a.cumulative.at(-1) ?? 0) || a.name.localeCompare(b.name, 'es')));
+    .sort((a, b) => (b.cumulative.at(-1) ?? 0) - (a.cumulative.at(-1) ?? 0)));
   protected readonly chips = computed(() => this.participants().map(entry => {
     const index = this.selectedIds().indexOf(entry.id);
     return { ...entry, selected: index !== -1, dash: LINE_DASHES[Math.max(0, index)], disabled: index === -1 && this.selectedIds().length === 6 };

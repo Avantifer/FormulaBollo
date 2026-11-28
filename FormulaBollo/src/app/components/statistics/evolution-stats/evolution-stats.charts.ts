@@ -65,12 +65,12 @@ export function buildEvolutionChart(races: { name: string }[], all: EvolutionSer
     }
   };
   const values = selected.map((entry, index) => ({ entry, index }))
-    .sort((a, b) => finals[b.index] - finals[a.index] || a.entry.name.localeCompare(b.entry.name, 'es'))
+    .sort((a, b) => all.indexOf(a.entry) - all.indexOf(b.entry))
     .map(({ entry, index }) => ({
       label: entry.name, value: format(finals[index]) + ' pts', gain: '+' + format(gain(entry, races.length - 1)) + ' en la última',
       color: entry.color, dash: dashes ? LINE_DASHES[index] : []
     }));
-  const leader = [...all].sort((a, b) => (b.cumulative.at(-1) ?? 0) - (a.cumulative.at(-1) ?? 0) || a.name.localeCompare(b.name, 'es'))[0];
+  const leader = all[0];
   return {
     plugins: [ChartDataLabels as Plugin<'line'>, cursor],
     values,

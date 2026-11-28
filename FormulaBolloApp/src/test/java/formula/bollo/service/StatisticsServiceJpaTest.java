@@ -206,16 +206,20 @@ class StatisticsServiceJpaTest {
         Team beta = team("Beta", season);
         Driver ana = driver("Ana", alpha);
         Driver bea = driver("Bea", beta);
-        Race last = race(season, 1, 1);
+        Race last = race(season, 2, 1);
+        Race opening = race(season, 1, 1);
+        result(ana, opening, position(3, 25), 0, 0);
+        result(bea, opening, position(4, 26), 0, 0);
         result(ana, last, null, 1, 0);
         result(bea, last, position(15, 0), 0, 0);
         flushAndClear();
-        DriverImpl mapper = new DriverImpl(Mappers.getMapper(DriverMapper.class));
         TeamImpl teamMapper = new TeamImpl(Mappers.getMapper(TeamMapper.class));
         // Both have 26 now; before the DNF bonus Ana/Alpha had 25 and Bea/Beta 26.
-        DriverPointsDTO a = new DriverPointsDTO(mapper.driverToDriverDTO(ana), 26);
-        DriverPointsDTO b = new DriverPointsDTO(mapper.driverToDriverDTO(bea), 26);
-        resultService.getOverallPositionChanges(List.of(a, b), last.getId().intValue());
+        List<DriverPointsDTO> standings = resultService.getTotalResultsPerDriver(1, null);
+        DriverPointsDTO a = standings.stream().filter(entry -> entry.getDriver().getId().equals(ana.getId())).findFirst().orElseThrow();
+        DriverPointsDTO b = standings.stream().filter(entry -> entry.getDriver().getId().equals(bea.getId())).findFirst().orElseThrow();
+        assertThat(a.getTotalPoints()).isEqualTo(26);
+        assertThat(b.getTotalPoints()).isEqualTo(26);
         TeamWithDriversDTO ta = new TeamWithDriversDTO(teamMapper.teamToTeamDTO(alpha), a, null, 26,
                 formula.bollo.enums.PositionChange.SAME, 0);
         TeamWithDriversDTO tb = new TeamWithDriversDTO(teamMapper.teamToTeamDTO(beta), b, null, 26,
@@ -224,12 +228,12 @@ class StatisticsServiceJpaTest {
         org.junit.jupiter.api.Assertions.assertAll(
                 () -> assertThat(a.getPositionChange()).isEqualTo(formula.bollo.enums.PositionChange.ADVANCED),
                 () -> assertThat(a.getPositionChangeAmount()).isEqualTo(1),
-                () -> assertThat(b.getPositionChange()).isEqualTo(formula.bollo.enums.PositionChange.DROPPED),
-                () -> assertThat(b.getPositionChangeAmount()).isEqualTo(1),
+                () -> assertThat(b.getPositionChange()).isEqualTo(formula.bollo.enums.PositionChange.SAME),
+                () -> assertThat(b.getPositionChangeAmount()).isZero(),
                 () -> assertThat(ta.getPositionChange()).isEqualTo(a.getPositionChange()),
                 () -> assertThat(ta.getPositionChangeAmount()).isEqualTo(1),
                 () -> assertThat(tb.getPositionChange()).isEqualTo(b.getPositionChange()),
-                () -> assertThat(tb.getPositionChangeAmount()).isEqualTo(1));
+                () -> assertThat(tb.getPositionChangeAmount()).isZero());
     }
 
     @Test
@@ -1008,6 +1012,233 @@ class StatisticsServiceJpaTest {
             result(driver("Ana " + index, team), race, position, 1, 1);
             result(driver("Bea " + index, team), race, null, 0, 0);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"drivers", "specific drivers", "all-season drivers", "all-season specific drivers",
+            "teams", "overview drivers", "overview teams", "driver evolution", "team evolution"})
+    void everyChampionshipOrderingUsesRaceCountbackAcrossAllRotations(String output) {
+        Season season = season(7);
+        List<Driver> roster = java.util.stream.Stream.of("Alpha", "beta", "Gamma", "zulu")
+                .map(name -> driver(name, team(name, season))).toList();
+        Race first = race(season, 1, 1);
+        Race last = race(season, 2, 1);
+        List<Position> positions = List.of(position(1, 25), position(2, 18), position(3, 15),
+                position(4, 12), position(5, 10));
+        List<Result> openingRows = roster.stream().map(d -> result(d, first, positions.get(0), 0, 0)).toList();
+        List<Result> lastRows = roster.stream().map(d -> result(d, last, positions.get(2), 0, 0)).toList();
+        // All totals are 50. Race signatures: (1 win,0 seconds), (0,1), (0,1), (0,0).
+        // The weakest race driver wins the sprint; sprint podiums must never affect countback.
+        int[] opening = {0, 1, 3, 2};
+        int[] closing = {2, 3, 1, 4};
+        int[] sprintPoints = {10, 20, 20, 25};
+        List<SprintPosition> sprintPositions = new java.util.ArrayList<>();
+        for (int role = 0; role < 4; role++) sprintPositions.add(persist(new SprintPosition(null, 4 - role, sprintPoints[role])));
+        List<Sprint> sprintRows = roster.stream().map(d -> persist(new Sprint(null, last, d, sprintPositions.get(0)))).toList();
+        List<org.junit.jupiter.api.function.Executable> checks = new java.util.ArrayList<>();
+        for (int rotation = 0; rotation < 4; rotation++) {
+            final int turn = rotation;
+            for (int index = 0; index < 4; index++) {
+                int role = (index + rotation) % 4;
+                openingRows.get(index).setPosition(positions.get(opening[role]));
+                lastRows.get(index).setPosition(positions.get(closing[role]));
+                sprintRows.get(index).setPosition(sprintPositions.get(role));
+            }
+            em.flush();
+            List<String> expected = java.util.stream.IntStream.range(0, 4).boxed()
+                    .sorted(java.util.Comparator.<Integer>comparingInt(index -> {
+                        int role = (index + turn) % 4;
+                        return role == 2 ? 1 : role;
+                    }).thenComparing(index -> roster.get(index).getName(), String.CASE_INSENSITIVE_ORDER)
+                            .thenComparing(index -> roster.get(index).getId()))
+                    .map(index -> roster.get(index).getName()).toList();
+            List<String> actual = championshipNames(output, season.getNumber(), roster);
+            // Same identities and HashMap keys in all rotations. Points-only iteration cannot satisfy them all.
+            checks.add(() -> assertThat(actual).as(output + ", role rotation " + turn).containsExactlyElementsOf(expected));
+        }
+        org.junit.jupiter.api.Assertions.assertAll(checks);
+    }
+
+    private List<String> championshipNames(String output, int season, List<Driver> roster) {
+        return switch (output) {
+            case "drivers", "all-season drivers" -> resultService.getTotalResultsPerDriver(
+                    output.startsWith("all-season") ? 0 : season, null).stream().map(row -> row.getDriver().getName()).toList();
+            case "specific drivers", "all-season specific drivers" -> resultService.getTotalResultsSpecificPerDriver(
+                    output.startsWith("all-season") ? 0 : season, roster.stream().map(Driver::getId).toList())
+                    .stream().map(row -> row.getDriver().getName()).toList();
+            case "teams" -> teamService.getTeamWithDriversDTO(roster).stream().map(row -> row.getTeam().getName()).toList();
+            case "overview drivers" -> service.getOverview(season).getDrivers().stream().map(row -> row.getDriver().getName()).toList();
+            case "overview teams" -> service.getOverview(season).getTeams().stream().map(row -> row.getTeam().getName()).toList();
+            case "driver evolution" -> service.getOverview(season).getDriverEvolution().getSeries().stream().map(row -> row.getDriver().getName()).toList();
+            case "team evolution" -> service.getOverview(season).getTeamEvolution().getSeries().stream().map(row -> row.getTeam().getName()).toList();
+            default -> throw new AssertionError(output);
+        };
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"drivers", "specific drivers", "all-season drivers", "all-season specific drivers", "teams",
+            "overview drivers", "overview teams"})
+    void standingsJsonExposesCompetitionRanksForFullCountbackTies(String output) {
+        Season season = season(7);
+        Race first = race(season, 1, 1);
+        Race last = race(season, 2, 1);
+        List<Driver> roster = java.util.stream.Stream.of("Leader", "SecondA", "SecondB", "Fourth")
+                .map(name -> driver(name, team(name, season))).toList();
+        Position win = position(1, 25);
+        Position second = position(2, 18);
+        Position third = position(3, 15);
+        Position fourth = position(4, 12);
+        Position fifth = position(5, 10);
+        Position[] opening = {win, second, fourth, third};
+        Position[] closing = {third, fourth, second, fifth};
+        int[] bonus = {10, 20, 20, 25};
+        for (int index = 0; index < 4; index++) {
+            Driver driver = roster.get(index);
+            result(driver, first, opening[index], 0, 0);
+            result(driver, last, closing[index], 0, 0);
+            persist(new Sprint(null, last, driver, persist(new SprintPosition(null, 4 - index, bonus[index]))));
+        }
+        em.flush();
+        Object standings = switch (output) {
+            case "drivers", "all-season drivers" -> resultService.getTotalResultsPerDriver(output.startsWith("all-season") ? 0 : 7, null);
+            case "specific drivers", "all-season specific drivers" -> resultService.getTotalResultsSpecificPerDriver(output.startsWith("all-season") ? 0 : 7, roster.stream().map(Driver::getId).toList());
+            case "teams" -> teamService.getTeamWithDriversDTO(roster);
+            case "overview drivers" -> service.getOverview(7).getDrivers();
+            case "overview teams" -> service.getOverview(7).getTeams();
+            default -> throw new AssertionError(output);
+        };
+        JsonNode wire = json.readTree(json.writeValueAsString(standings));
+        String identity = output.endsWith("teams") ? "team" : "driver";
+        Map<String, Integer> expected = Map.of("Leader", 1, "SecondA", 2, "SecondB", 2, "Fourth", 4);
+        org.junit.jupiter.api.Assertions.assertAll(java.util.stream.StreamSupport.stream(wire.spliterator(), false)
+                .map(row -> () -> assertThat(row.path("rank").asInt()).as(row.path(identity).path("name").asText())
+                        .isEqualTo(expected.get(row.path(identity).path("name").asText()))));
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"drivers,wins", "specific drivers,wins", "overview drivers,wins", "driver evolution,wins",
+            "drivers,seconds", "specific drivers,seconds", "overview drivers,seconds", "driver evolution,seconds"})
+    void allSeasonsMergesByNameBeforeOrderingAndAccumulatesRaceWinsAndSeconds(String output, String criterion) {
+        Season old = season(6);
+        Season current = season(7);
+        Driver oldZulu = driver("Zulu", team("Old", old));
+        Driver newZulu = driver("Zulu", team("New", current));
+        Driver alpha = driver("Alpha", team("Alpha", current));
+        Race earlier = race(old, 1, 1);
+        Race middle = race(current, 2, 1);
+        Race latest = race(current, 3, 1);
+        Position win = position(1, 25);
+        Position second = position(2, 18);
+        Position third = position(3, 15);
+        boolean wins = criterion.equals("wins");
+        result(oldZulu, earlier, wins ? win : second, 0, 0);
+        result(newZulu, middle, wins ? win : second, 0, 0);
+        result(alpha, middle, wins ? second : third, 0, 0);
+        result(alpha, latest, wins ? win : second, 0, 0);
+        persist(new Sprint(null, latest, alpha, persist(new SprintPosition(null, 1, wins ? 7 : 3))));
+        em.flush();
+        List<String> actual = championshipNames(output.equals("drivers") ? "all-season drivers"
+                : output.equals("specific drivers") ? "all-season specific drivers" : output,
+                0, List.of(oldZulu, newZulu, alpha));
+        assertThat(actual).containsExactly("Zulu", "Alpha");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"drivers", "specific drivers", "teams", "overview drivers", "overview teams", "driver evolution", "team evolution"})
+    void equalCountbackUsesCaseInsensitiveNamesThenIdRatherThanCaseOrHashIteration(String output) {
+        Season season = season(7);
+        Race race = race(season, 1, 1);
+        Position position = position(3, 15);
+        List<Driver> roster = java.util.stream.Stream.of("alpha", "ALPHA", "Beta", "zulu")
+                .map(name -> driver(name, team(name, season))).toList();
+        roster.forEach(driver -> result(driver, race, position, 0, 0));
+        em.flush();
+        assertThat(championshipNames(output, 7, roster)).containsExactly("alpha", "ALPHA", "Beta", "zulu");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"drivers,wins", "teams,wins", "drivers,seconds", "teams,seconds"})
+    void previousCountbackExcludesTheLastRaceWhenComputingPositionChangeArrows(String output, String criterion) {
+        Season season = season(7);
+        Driver alpha = driver("Alpha", team("Alpha", season));
+        Driver zulu = driver("Zulu", team("Zulu", season));
+        Race first = race(season, 1, 1);
+        Race last = race(season, 2, 1);
+        Position win = position(1, 25);
+        Position second = position(2, 18);
+        Position third = position(3, 15);
+        // Before the last race points tie, but Zulu has the better race countback.
+        result(zulu, first, criterion.equals("wins") ? win : second, 0, 0);
+        result(alpha, first, criterion.equals("wins") ? second : third, 0, 0);
+        persist(new Sprint(null, first, alpha, persist(new SprintPosition(null, 1, criterion.equals("wins") ? 7 : 3))));
+        // Afterwards Alpha has 50 and Zulu 43. Counting the last win in the previous
+        // standings incorrectly puts Alpha first by name and produces SAME arrows.
+        result(alpha, last, win, 0, 0);
+        result(zulu, last, second, 0, 0);
+        em.flush();
+        Object standings = output.equals("drivers") ? resultService.getTotalResultsPerDriver(7, null)
+                : teamService.getTeamWithDriversDTO(List.of(alpha, zulu));
+        JsonNode wire = json.readTree(json.writeValueAsString(standings));
+        org.junit.jupiter.api.Assertions.assertAll(
+                () -> assertThat(wire.get(0).path("positionChange").asText()).isEqualTo("ADVANCED"),
+                () -> assertThat(wire.get(0).path("positionChangeAmount").asInt()).isEqualTo(1),
+                () -> assertThat(wire.get(1).path("positionChange").asText()).isEqualTo("DROPPED"),
+                () -> assertThat(wire.get(1).path("positionChangeAmount").asInt()).isEqualTo(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"drivers", "specific drivers", "teams", "overview drivers", "overview teams", "driver evolution", "team evolution"})
+    void countbackCountsAllWinsAndSecondsRatherThanMerelyTheirPresence(String output) {
+        Season season = season(7);
+        List<Driver> roster = java.util.stream.Stream.of("Alpha", "Zulu").map(name -> driver(name, team(name, season))).toList();
+        List<Race> calendar = List.of(race(season, 1, 1), race(season, 2, 1), race(season, 3, 1));
+        Position win = position(1, 25);
+        Position second = position(2, 18);
+        Position third = position(3, 15);
+        List<List<Result>> rows = roster.stream().map(d -> calendar.stream().map(r -> result(d, r, third, 0, 0)).toList()).toList();
+        List<Sprint> sprintRows = roster.stream().map(d -> persist(new Sprint(null, calendar.getLast(), d, null))).toList();
+        List<org.junit.jupiter.api.function.Executable> checks = new java.util.ArrayList<>();
+        for (boolean wins : List.of(true, false)) {
+            Position[] stronger = wins ? new Position[] {win, win, third} : new Position[] {second, second, third};
+            Position[] weaker = wins ? new Position[] {second, second, win} : new Position[] {third, third, second};
+            SprintPosition bonus = persist(new SprintPosition(null, 1, wins ? 4 : 3));
+            for (int superior = 0; superior < 2; superior++) {
+                for (int index = 0; index < 2; index++) {
+                    for (int round = 0; round < 3; round++) rows.get(index).get(round).setPosition((index == superior ? stronger : weaker)[round]);
+                    sprintRows.get(index).setPosition(index == superior ? null : bonus);
+                }
+                em.flush();
+                List<String> actual = championshipNames(output, 7, roster);
+                List<String> expected = List.of(roster.get(superior).getName(), roster.get(1 - superior).getName());
+                checks.add(() -> assertThat(actual).as(output + (wins ? " wins" : " seconds")).containsExactlyElementsOf(expected));
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertAll(checks);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"drivers", "teams"})
+    void arrowsCompareCompetitionRanksWhenThePreviousStandingsHadAGenuineTie(String output) {
+        Season season = season(7);
+        Driver alpha = driver("Alpha", team("Alpha", season));
+        Driver beta = driver("Beta", team("Beta", season));
+        Race first = race(season, 1, 1);
+        Race last = race(season, 2, 1);
+        result(alpha, first, position(3, 15), 0, 0);
+        result(beta, first, position(4, 12), 0, 0);
+        persist(new Sprint(null, first, beta, persist(new SprintPosition(null, 1, 3))));
+        // Before: both rank 1 (15 points, no wins or seconds). After: Alpha 1, Beta 2.
+        result(alpha, last, null, 1, 0);
+        result(beta, last, null, 0, 0);
+        em.flush();
+        Object standings = output.equals("drivers") ? resultService.getTotalResultsPerDriver(7, null)
+                : teamService.getTeamWithDriversDTO(List.of(alpha, beta));
+        JsonNode wire = json.readTree(json.writeValueAsString(standings));
+        org.junit.jupiter.api.Assertions.assertAll(
+                () -> assertThat(wire.get(0).path("positionChange").asText()).isEqualTo("SAME"),
+                () -> assertThat(wire.get(0).path("positionChangeAmount").asInt()).isZero(),
+                () -> assertThat(wire.get(1).path("positionChange").asText()).isEqualTo("DROPPED"),
+                () -> assertThat(wire.get(1).path("positionChangeAmount").asInt()).isEqualTo(1));
     }
 
     private DriverStatsDTO driver(StatisticsOverviewDTO overview, String name) {

@@ -1,3 +1,4 @@
+import { isVacantDriver } from '../../../drivers/drivers-ranking/drivers-ranking.component';
 import { UtilsService } from './../../../../../shared/services/utils.service';
 import { ChangeDetectionStrategy, Component, effect, inject, input, InputSignal } from '@angular/core';
 import { DriverPoints } from '../../../../../shared/models/driverPoints';
@@ -30,13 +31,15 @@ export class Top3DriversComponent {
 
   private prepareDisplayDrivers(): void {
     // _extractTop3Drivers intercambia las posiciones 0 y 1: con menos de 2 pilotos deja huecos undefined.
-    this.displayTop3 = (this.top3() as Array<Driver | DriverPoints | undefined>).filter((d): d is Driver | DriverPoints => !!d).map((driver: Driver | DriverPoints) => {
+    const drivers = (this.top3() as Array<Driver | DriverPoints | undefined>).filter((d): d is Driver | DriverPoints => !!d);
+    this.displayTop3 = drivers.map((driver: Driver | DriverPoints, index: number) => {
       if ((driver as DriverPoints).totalPoints !== undefined) {
         return driver as DriverPoints;
       }
 
       return {
         driver: driver as Driver,
+        rank: isVacantDriver(driver as Driver) ? 0 : drivers.length === 1 ? 1 : this.utilsService.getCustomPosition(index),
         totalPoints: 0,
         positionChange: "SAME",
         positionChangeAmount: 0

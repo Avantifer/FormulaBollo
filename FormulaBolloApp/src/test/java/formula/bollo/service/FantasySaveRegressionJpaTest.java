@@ -68,7 +68,7 @@ class FantasySaveRegressionJpaTest {
 
     @BeforeEach
     void seed() {
-        Season season = persist(new Season(null, "Season", 1, 2026));
+        Season season = persist(new Season(null, "Season", formula.bollo.utils.Constants.ACTUAL_SEASON, 2026));
         team = persist(new Team(null, "Team", "", "", season));
         first = persist(new Driver(null, "Ana", 1, "", season, team));
         second = persist(new Driver(null, "Bea", 2, "", season, team));

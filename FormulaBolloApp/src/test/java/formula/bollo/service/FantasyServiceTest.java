@@ -126,6 +126,9 @@ class FantasyServiceTest {
 
     @Test
     void saveDriverTeamPointsEmpty() {
+        Season season = new Season(2L, "Current", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
+        Race race = new Race(1L, "Empty GP", "", "", LocalDateTime.now(), season, 0);
+        lenient().when(raceRepository.findWithSeasonById(0)).thenReturn(Optional.of(race));
         ResponseEntity<String> response = fantasyService.saveDriverTeamPoints(0);
 
         assertEquals("Hubo un problema con los puntos. Contacte con el administrador", response.getBody());
@@ -133,7 +136,7 @@ class FantasyServiceTest {
 
     @Test
     void saveDriverTeamPoints() {
-        Season season = new Season(2L, "Temporada 3", 2, 2025);
+        Season season = new Season(2L, "Temporada 3", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
         Position position = new Position(1L, 1, 25);
@@ -143,6 +146,8 @@ class FantasyServiceTest {
         Driver retired = new Driver(2L, "Retirado", 3, "", season, team);
         Result result2 = new Result(2L, race, retired, null, 0, 0);
         FantasyPriceDriver fantasyPriceDriver = new FantasyPriceDriver(1L, driver, race, 200);
+
+        lenient().when(raceRepository.findWithSeasonById(0)).thenReturn(Optional.of(race));
 
         when(resultRepository.findByRaceId(anyInt())).thenReturn(Arrays.asList(result, result2));
         when(fantasyPriceDriverRepository.findByRaceId(anyInt())).thenReturn(Arrays.asList(fantasyPriceDriver));
@@ -164,11 +169,12 @@ class FantasyServiceTest {
 
     @Test
     void saveDriverTeamPricesAfterTheLastRaceOfTheSeasonIsNotAnError() {
-        Season season = new Season(2L, "Temporada 3", 2, 2025);
+        Season season = new Season(2L, "Temporada 3", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
         Race earlier = new Race(1L, "Francia", "", "", LocalDateTime.of(2025, 3, 1, 12, 0), season, 1);
         Race last = new Race(2L, "Italia", "", "", LocalDateTime.of(2025, 3, 8, 12, 0), season, 1);
-        when(raceRepository.findById(2L)).thenReturn(Optional.of(last));
-        when(raceRepository.findBySeason(2)).thenReturn(List.of(last, earlier));
+        lenient().when(raceRepository.findById(2L)).thenReturn(Optional.of(last));
+        lenient().when(raceRepository.findWithSeasonById(2)).thenReturn(Optional.of(last));
+        when(raceRepository.findBySeason(formula.bollo.utils.Constants.ACTUAL_SEASON)).thenReturn(List.of(last, earlier));
 
         ResponseEntity<String> response = fantasyService.saveDriverTeamPrices(2);
 
@@ -179,7 +185,7 @@ class FantasyServiceTest {
 
     @Test
     void saveDriverTeamPricesUsesTheNextRaceOfTheCalendarNotRaceIdPlusOne() {
-        Season season = new Season(2L, "Temporada 3", 2, 2025);
+        Season season = new Season(2L, "Temporada 3", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
         Race earlier = new Race(5L, "Francia", "", "", LocalDateTime.of(2025, 2, 22, 12, 0), season, 1);
@@ -192,8 +198,9 @@ class FantasyServiceTest {
         FantasyPointsDriver points = new FantasyPointsDriver(1L, driver, race, 5);
 
         when(resultRepository.findByRaceId(10)).thenReturn(List.of(result));
-        when(raceRepository.findById(10L)).thenReturn(Optional.of(race));
-        when(raceRepository.findBySeason(2)).thenReturn(List.of(afterNext, earlier, next, race));
+        lenient().when(raceRepository.findById(10L)).thenReturn(Optional.of(race));
+        lenient().when(raceRepository.findWithSeasonById(10)).thenReturn(Optional.of(race));
+        when(raceRepository.findBySeason(formula.bollo.utils.Constants.ACTUAL_SEASON)).thenReturn(List.of(afterNext, earlier, next, race));
         when(fantasyPriceDriverRepository.findByRaceId(anyInt())).thenReturn(List.of(price));
         when(fantasyPointsDriverRepository.findByRaceId(anyInt())).thenReturn(List.of(points));
 
@@ -209,13 +216,14 @@ class FantasyServiceTest {
 
     @Test
     void saveDriverTeamPricesEmpty() {
-        Season season = new Season(2L, "Temporada 3", 2, 2025);
+        Season season = new Season(2L, "Temporada 3", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
         Race race = new Race(1L, "Francia", "", "", LocalDateTime.now(), season, 0);
 
         Race next = new Race(2L, "Italia", "", "", LocalDateTime.now().plusDays(7), season, 0);
 
-        when(raceRepository.findById(anyLong())).thenReturn(Optional.of(race));
-        when(raceRepository.findBySeason(2)).thenReturn(List.of(race, next));
+        lenient().when(raceRepository.findById(anyLong())).thenReturn(Optional.of(race));
+        lenient().when(raceRepository.findWithSeasonById(0)).thenReturn(Optional.of(race));
+        when(raceRepository.findBySeason(formula.bollo.utils.Constants.ACTUAL_SEASON)).thenReturn(List.of(race, next));
 
         ResponseEntity<String> response = fantasyService.saveDriverTeamPrices(0);
 
@@ -225,7 +233,7 @@ class FantasyServiceTest {
 
     @Test
     void saveDriverTeamPrices() {
-        Season season = new Season(2L, "Temporada 3", 2, 2025);
+        Season season = new Season(2L, "Temporada 3", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
         Position position = new Position(1L, 1, 25);
@@ -241,8 +249,9 @@ class FantasyServiceTest {
 
         when(resultRepository.findByRaceId(anyInt())).thenReturn(Arrays.asList(result, result2));
         Race next = new Race(2L, "Italia", "", "", LocalDateTime.now().plusDays(7), season, 0);
-        when(raceRepository.findById(anyLong())).thenReturn(Optional.of(race));
-        when(raceRepository.findBySeason(2)).thenReturn(List.of(race, next));
+        lenient().when(raceRepository.findById(anyLong())).thenReturn(Optional.of(race));
+        lenient().when(raceRepository.findWithSeasonById(0)).thenReturn(Optional.of(race));
+        when(raceRepository.findBySeason(formula.bollo.utils.Constants.ACTUAL_SEASON)).thenReturn(List.of(race, next));
         when(fantasyPriceDriverRepository.findByRaceId(anyInt())).thenReturn(List.of(fantasyPriceDriver, retiredPrice));
         when(fantasyPointsDriverRepository.findByRaceId(anyInt())).thenReturn(List.of(fantasyPointsDriver, retiredPoints));
         ResponseEntity<String> response = fantasyService.saveDriverTeamPrices(0);
@@ -719,11 +728,12 @@ class FantasyServiceTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void invalidSecondResultDoesNotDeleteAnyFantasyData(boolean prices) {
-        Season season = new Season(2L, "Temporada 3", 2, 2025);
+        Season season = new Season(2L, "Temporada 3", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
         Driver incomplete = new Driver(2L, "Otro", 3, "", season, null);
         Race race = new Race(1L, "Francia", "", "", LocalDateTime.now(), season, 0);
+        lenient().when(raceRepository.findWithSeasonById(1)).thenReturn(Optional.of(race));
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(
                 new Result(1L, race, driver, null, 0, 0),
                 new Result(2L, race, incomplete, null, 0, 0)));

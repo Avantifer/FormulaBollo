@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { catchError, defer, EMPTY, finalize, Observable, of, race, shareReplay, startWith, Subject, switchMap, throwError, take, tap, timer } from 'rxjs';
 
+const CACHE_SCHEMA = 2;
+
 @Injectable({ providedIn: 'root' })
 export class CacheService {
   private cache: Map<string, any>;
@@ -25,7 +27,7 @@ export class CacheService {
       const storedCache = localStorage.getItem('apiCache');
       if (storedCache !== null) {
         const stored = JSON.parse(storedCache);
-        if (!stored || typeof stored.version !== 'number' || !Number.isFinite(stored.version)
+        if (!stored || stored.schema !== CACHE_SCHEMA || typeof stored.version !== 'number' || !Number.isFinite(stored.version)
           || stored.version < 0 || !Array.isArray(stored.entries)
           || !stored.entries.every((entry: unknown) => Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string')) {
           throw new Error('Invalid persisted cache');
@@ -52,7 +54,7 @@ export class CacheService {
     this.saveTimer = setTimeout(() => {
       this.saveTimer = undefined;
       try {
-        const serialized = JSON.stringify({ version: this.version, entries: Array.from(this.cache.entries()) });
+        const serialized = JSON.stringify({ schema: CACHE_SCHEMA, version: this.version, entries: Array.from(this.cache.entries()) });
         if (serialized.length > 2_000_000) {
           this.removePersistedCache();
           return;
