@@ -90,7 +90,7 @@ class RaceCloseHttpTest {
         fresh = new TransactionTemplate(manager);
         fresh.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         fresh.executeWithoutResult(tx -> {
-            Season season = persist(new Season(null, "Close season", 1, 2026));
+            Season season = persist(new Season(null, "Close season", Constants.ACTUAL_SEASON, 2026));
             Team team = persist(new Team(null, "Real team", "car", "logo", season));
             ana = persist(new Driver(null, "Ana", 1, "ana", season, team));
             bea = persist(new Driver(null, "Bea", 2, "bea", season, team));
@@ -122,7 +122,8 @@ class RaceCloseHttpTest {
         reset(results, races, fantasy, notifier, teamPrices);
         fresh.executeWithoutResult(tx -> {
             for (String table : List.of("fantasy_price_team", "fantasy_price_driver", "fantasy_points_team",
-                    "fantasy_points_driver", "result", "race", "driver", "team", "position", "season", "cache")) {
+                    "fantasy_points_driver", "penalty", "sprint", "result", "race", "driver", "team",
+                    "penalty_severity", "sprint_position", "position", "season", "cache")) {
                 jdbc.update("delete from " + table);
             }
         });
@@ -132,7 +133,7 @@ class RaceCloseHttpTest {
     private <T> T persist(T entity) { em.persist(entity); return entity; }
 
     private CloseBody body() {
-        SeasonDTO season = new SeasonDTO(race.getSeason().getId(), "Stale season", 1, "2026");
+        SeasonDTO season = new SeasonDTO(race.getSeason().getId(), "Stale season", Constants.ACTUAL_SEASON, "2026");
         RaceDTO submitted = new RaceDTO(race.getId(), "GP", "new flag", "new circuit",
                 race.getDateStart().plusHours(2), season, 0); // Server must force finished=1.
         // Same identities as the DB, but intentionally stale fields and a WRONG team association.
@@ -202,6 +203,119 @@ class RaceCloseHttpTest {
 
     private int version() {
         return fresh.execute(tx -> jdbc.queryForObject("select version from cache where name='general_cache'", Integer.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1,false", "1,false", "-1,true"})
+    void historicalCloseRejectsBeforeAnyWriteAcrossARealCommitBoundary(int offset, boolean noResults) throws Exception {
+        fresh.executeWithoutResult(tx -> {
+            jdbc.update("update season set number=? where id=?", Constants.ACTUAL_SEASON + offset, race.getSeason().getId());
+            if (noResults) jdbc.update("delete from result where race_id=?", race.getId());
+        });
+        // The request still claims the current season: eligibility comes from the stored race.
+        var before = snapshot();
+        var response = close(body()).getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(409),
+                () -> assertThat(response.getContentType()).startsWith("text/plain"),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).containsIgnoringCase("temporada actual"),
+                () -> assertThat(snapshot()).as("committed race, result and all four Fantasy tables").isEqualTo(before),
+                () -> assertThat(version()).isEqualTo(40),
+                () -> verify(results, never()).saveResults(anyList()),
+                () -> verify(races, never()).saveRace(any()),
+                () -> verify(notifier, never()).publish());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"saveDriverTeamPoints,-1,false", "saveDriverTeamPrices,-1,false",
+            "saveDriverTeamPoints,1,false", "saveDriverTeamPrices,1,false",
+            "saveDriverTeamPoints,-1,true", "saveDriverTeamPrices,-1,true"})
+    void legacyFantasyWritesRejectNonCurrentSeasonsEvenWithoutResults(String endpoint, int offset, boolean noResults) throws Exception {
+        fresh.executeWithoutResult(tx -> {
+            jdbc.update("update season set number=? where id=?", Constants.ACTUAL_SEASON + offset, race.getSeason().getId());
+            if (noResults) jdbc.update("delete from result where race_id=?", race.getId());
+        });
+        var before = snapshot();
+        var response = mvc.perform(post("/fantasy/" + endpoint).param("raceId", race.getId().toString()))
+                .andReturn().getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(409),
+                () -> assertThat(response.getContentType()).startsWith("text/plain"),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).containsIgnoringCase("temporada actual"),
+                () -> assertThat(snapshot()).isEqualTo(before),
+                () -> assertThat(version()).isEqualTo(40));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"saveDriverTeamPoints", "saveDriverTeamPrices"})
+    void unknownRaceRemains404ForBothLegacyFantasyWrites(String endpoint) throws Exception {
+        var before = snapshot();
+        var response = mvc.perform(post("/fantasy/" + endpoint).param("raceId", "999999"))
+                .andReturn().getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(404),
+                () -> assertThat(response.getContentType()).startsWith("text/plain"),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).contains("No se ha encontrado la carrera"),
+                () -> assertThat(snapshot()).isEqualTo(before));
+    }
+
+    @Test
+    void historicalPlainResultsAndRaceEditsStillCommit() throws Exception {
+        fresh.executeWithoutResult(tx -> jdbc.update("update season set number=? where id=?",
+                Constants.ACTUAL_SEASON - 1, race.getSeason().getId()));
+        CloseBody request = body();
+        request.race().getSeason().setNumber(Constants.ACTUAL_SEASON - 1);
+        mvc.perform(put("/results/save").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(request.results()))).andExpect(status().isOk());
+        mvc.perform(put("/races/save").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(request.race()))).andExpect(status().isOk());
+        fresh.executeWithoutResult(tx -> {
+            assertThat(em.find(Race.class, race.getId()).getDateStart()).isEqualTo(request.race().getDateStart());
+            assertThat(jdbc.queryForObject("select pole from result where driver_id=?", Integer.class, ana.getId())).isEqualTo(1);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"saveDriverTeamPoints", "saveDriverTeamPrices"})
+    void historicalLastRaceCannotUseTheNoNextRaceSuccessShortcut(String endpoint) throws Exception {
+        fresh.executeWithoutResult(tx -> {
+            jdbc.update("update season set number=? where id=?", Constants.ACTUAL_SEASON - 1, race.getSeason().getId());
+            em.find(Race.class, race.getId()).setDateStart(later.getDateStart().plusDays(1));
+        });
+        var before = snapshot();
+        var response = mvc.perform(post("/fantasy/" + endpoint).param("raceId", race.getId().toString()))
+                .andReturn().getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(409),
+                () -> assertThat(response.getContentType()).startsWith("text/plain"),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).containsIgnoringCase("temporada actual"),
+                () -> assertThat(snapshot()).isEqualTo(before));
+    }
+
+    @Test
+    void historicalSprintAndPenaltyEditsStillCommit() throws Exception {
+        long[] ids = fresh.execute(tx -> {
+            jdbc.update("update season set number=? where id=?", Constants.ACTUAL_SEASON - 1, race.getSeason().getId());
+            SprintPosition position = persist(new SprintPosition(null, 1, 8));
+            PenaltySeverity severity = persist(new PenaltySeverity(null, "GRAVE"));
+            return new long[] {position.getId(), severity.getId()};
+        });
+        CloseBody request = body();
+        request.race().getSeason().setNumber(Constants.ACTUAL_SEASON - 1);
+        SprintDTO sprint = new SprintDTO(null, request.race(), request.results().getFirst().getDriver(),
+                new SprintPositionDTO(ids[0], 1, 8));
+        mvc.perform(put("/sprints/save").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(List.of(sprint)))).andExpect(status().isOk());
+        PenaltyDTO penalty = new PenaltyDTO(null, request.race(), request.results().getFirst().getDriver(),
+                "Historical correction", new PenaltySeverityDTO(ids[1], "GRAVE"), request.race().getSeason());
+        mvc.perform(put("/penalties/save").param("driverId", ana.getId().toString())
+                .param("raceId", race.getId().toString()).param("severityId", Long.toString(ids[1]))
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(List.of(penalty))))
+                .andExpect(status().isOk());
+        fresh.executeWithoutResult(tx -> {
+            assertThat(jdbc.queryForObject("select count(*) from sprint where race_id=?", Integer.class, race.getId())).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select reason from penalty where race_id=?", String.class, race.getId())).isEqualTo("Historical correction");
+        });
     }
 
     @Test

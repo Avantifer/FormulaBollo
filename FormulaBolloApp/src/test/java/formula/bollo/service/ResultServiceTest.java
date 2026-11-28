@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -228,26 +226,23 @@ class ResultServiceTest {
 
     @Test
     void getTotalResultsSpecificPerDriverSameDriverName() {
-        DriverDTO driverDTO1 = mock(DriverDTO.class);
-        when(driverDTO1.getName()).thenReturn("Avantifer");
+        Season season = new Season(2L, "Season", 2, 2026);
+        SeasonDTO seasonDTO = new SeasonDTO(2L, "Season", 2, "2026");
+        Driver first = new Driver(1L, "Avantifer", 14, "", season, null);
+        Driver second = new Driver(2L, "Avantifer", 14, "", season, null);
+        Race race = new Race(1L, "Test", "", "", LocalDateTime.now(), season, 1);
+        when(driverImpl.driverToDriverDTO(first)).thenReturn(new DriverDTO(1L, "Avantifer", 14, "", seasonDTO, null));
+        when(driverImpl.driverToDriverDTO(second)).thenReturn(new DriverDTO(2L, "Avantifer", 14, "", seasonDTO, null));
+        when(resultRepository.findBySeasonAndDrivers(2, List.of(1L, 2L))).thenReturn(List.of(
+                new Result(1L, race, first, new Position(1L, 1, 30), 0, 0),
+                new Result(2L, race, second, new Position(2L, 2, 20), 0, 0)));
+        when(sprintRepository.findBySeasonAndDrivers(2, List.of(1L, 2L))).thenReturn(List.of());
 
-        DriverDTO driverDTO2 = mock(DriverDTO.class);
-        when(driverDTO2.getName()).thenReturn("Avantifer");
-
-        DriverPointsDTO dp1 = new DriverPointsDTO(driverDTO1, 30);
-        DriverPointsDTO dp2 = new DriverPointsDTO(driverDTO2, 20);
-
-        ResultService spyService = Mockito.spy(resultService);
-        doReturn(List.of(dp1, dp2)).when(spyService).setTotalPointsByDriver(any(), any(), any());
-
-        Result dummyResult = new Result();
-        dummyResult.setRace(new Race(1L, "Test", "", "", LocalDateTime.now(), new Season(), 0));
-        when(resultRepository.findBySeasonAndDrivers(anyInt(), any())).thenReturn(List.of(dummyResult));
-        when(sprintRepository.findBySeasonAndDrivers(anyInt(), any())).thenReturn(Collections.emptyList());
-
-        List<DriverPointsDTO> result = spyService.getTotalResultsSpecificPerDriver(2, List.of(1L, 2L));
+        List<DriverPointsDTO> result = resultService.getTotalResultsSpecificPerDriver(2, List.of(1L, 2L));
 
         assertEquals(1, result.size());
+        assertEquals(50, result.getFirst().getTotalPoints());
+        assertEquals(1, result.getFirst().getRank());
     }
 
     @Test
@@ -407,17 +402,25 @@ class ResultServiceTest {
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(result, result1, result2));
         when(sprintRepository.findByRaceId(1)).thenReturn(List.of(sprint, sprint1));
 
-        DriverPointsDTO driverPointsDTO = new DriverPointsDTO(driverDTO, 20);
-        DriverPointsDTO driverPointsDTO2 = new DriverPointsDTO(driverDTO1, 35);
-        DriverPointsDTO driverPointsDTO3 = new DriverPointsDTO(driverDTO2, 5);
+        when(driverImpl.driverToDriverDTO(driver)).thenReturn(driverDTO);
+        when(driverImpl.driverToDriverDTO(driver1)).thenReturn(driverDTO1);
+        when(driverImpl.driverToDriverDTO(driver2)).thenReturn(driverDTO2);
+        // Points accumulated before this race: 4, 19, 15. Latest race and sprint
+        // produce totals 30, 45, 15, moving Avantifer up and AlbertoMD down.
+        Map<DriverDTO, Integer> previousPoints = new HashMap<>(Map.of(
+                driverDTO, 4, driverDTO1, 19, driverDTO2, 15));
+        List<DriverPointsDTO> list = resultService.setTotalPointsByDriver(
+                List.of(result, result1, result2), List.of(sprint, sprint1), previousPoints);
+        DriverPointsDTO first = list.stream().filter(entry -> entry.getDriver().equals(driverDTO)).findFirst().orElseThrow();
+        DriverPointsDTO second = list.stream().filter(entry -> entry.getDriver().equals(driverDTO1)).findFirst().orElseThrow();
+        DriverPointsDTO third = list.stream().filter(entry -> entry.getDriver().equals(driverDTO2)).findFirst().orElseThrow();
 
-        List<DriverPointsDTO> list = new ArrayList<>(List.of(driverPointsDTO, driverPointsDTO2, driverPointsDTO3));
-
-        resultService.getOverallPositionChanges(list, 1);
-
-        assertEquals(2, driverPointsDTO.getPositionChangeAmount());
-        assertEquals(1, driverPointsDTO2.getPositionChangeAmount());
-        assertEquals(1, driverPointsDTO3.getPositionChangeAmount());
+        assertEquals(1, first.getPositionChangeAmount());
+        assertEquals(PositionChange.ADVANCED, first.getPositionChange());
+        assertEquals(0, second.getPositionChangeAmount());
+        assertEquals(PositionChange.SAME, second.getPositionChange());
+        assertEquals(1, third.getPositionChangeAmount());
+        assertEquals(PositionChange.DROPPED, third.getPositionChange());
     }
 
     @Test
@@ -437,12 +440,12 @@ class ResultServiceTest {
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(result));
         when(sprintRepository.findByRaceId(1)).thenReturn(Collections.emptyList());
 
-        DriverPointsDTO dp = new DriverPointsDTO(driverDTO, 25);
-        List<DriverPointsDTO> list = List.of(dp);
+        when(driverImpl.driverToDriverDTO(driver)).thenReturn(driverDTO);
+        List<DriverPointsDTO> list = resultService.setTotalPointsByDriver(
+                List.of(result), List.of(), new HashMap<>());
 
-        resultService.getOverallPositionChanges(list, 1);
-
-        assertEquals(PositionChange.SAME, dp.getPositionChange());
+        assertEquals(PositionChange.SAME, list.get(0).getPositionChange());
+        assertEquals(0, list.get(0).getPositionChangeAmount());
     }
 
     @Test

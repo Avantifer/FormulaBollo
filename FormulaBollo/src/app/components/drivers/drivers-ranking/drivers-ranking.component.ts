@@ -25,8 +25,8 @@ export function isVacantDriver(driver: Driver): boolean {
   return /^vacante\d*$/i.test(driver.name);
 }
 
-export function driverPosition(driver: DriverPoints, standings: readonly DriverPoints[]): number {
-  return 1 + standings.filter(point => !isVacantDriver(point.driver) && point.totalPoints > driver.totalPoints).length;
+export function driverPosition(driver: DriverPoints): number {
+  return driver.rank ?? 1;
 }
 
 @Component({
@@ -55,8 +55,8 @@ export class DriversRankingComponent {
     const leader = standings.reduce((maximum, point) => Math.max(maximum, point.totalPoints), 0);
     return standings.map(point => ({
       ...point,
-      position: driverPosition(point, standings),
-      tied: standings.filter(other => other.totalPoints === point.totalPoints).length > 1,
+      position: driverPosition(point),
+      tied: standings.filter(other => other.rank === point.rank).length > 1,
       ...pointMetrics(point.totalPoints, leader, point.totalPoints === leader)
     })).filter(point => this.matchesTeam(point));
   });
@@ -76,7 +76,7 @@ export class DriversRankingComponent {
         catchError(error => { if (refresh) throw error; return this.utilsService.handleError<DriverPoints[]>(ERROR_DRIVER_FETCH, error, []); }),
         switchMap(points => points.length ? of(points) : this.driversApi.getAllDrivers(season.number).pipe(
           catchError(error => { if (refresh) throw error; return this.utilsService.handleError(ERROR_DRIVER_FETCH, error, []); }),
-          map(drivers => drivers.map(driver => ({ driver, totalPoints: 0, positionChange: 'SAME', positionChangeAmount: 0 })))
+          map(drivers => drivers.map(driver => ({ driver, rank: 1, totalPoints: 0, positionChange: 'SAME', positionChangeAmount: 0 })))
         ))
       )).subscribe(points => {
         this.standings.set(points);

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import { driverPointsFixture, provideComponentTesting } from '../../../../testing/component-test-providers';
+import { driverPointsFixture as unrankedFixture, provideComponentTesting } from '../../../../testing/component-test-providers';
+const driverPointsFixture = { ...unrankedFixture, rank: 1 };
 import { DriverPoints } from '../../../../shared/models/driverPoints';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
@@ -12,8 +13,8 @@ describe('DriversRankingComponent', () => {
   let drivers: jasmine.Spy;
   const standings: DriverPoints[] = [
     { ...driverPointsFixture, totalPoints: 200 },
-    { ...driverPointsFixture, driver: { ...driverPointsFixture.driver, id: 2, name: 'Segundo piloto', team: { ...driverPointsFixture.driver.team, id: 2, name: 'Red Bull' } }, totalPoints: 135, positionChange: 'ADVANCED', positionChangeAmount: 2 },
-    { ...driverPointsFixture, driver: { ...driverPointsFixture.driver, id: 3 }, totalPoints: 50, positionChange: 'DROPPED', positionChangeAmount: 1 }
+    { ...driverPointsFixture, driver: { ...driverPointsFixture.driver, id: 2, name: 'Segundo piloto', team: { ...driverPointsFixture.driver.team, id: 2, name: 'Red Bull' } }, totalPoints: 135, rank: 2, positionChange: 'ADVANCED', positionChangeAmount: 2 },
+    { ...driverPointsFixture, driver: { ...driverPointsFixture.driver, id: 3 }, totalPoints: 50, rank: 3, positionChange: 'DROPPED', positionChangeAmount: 1 }
   ];
 
   beforeEach(() => {
@@ -39,6 +40,36 @@ describe('DriversRankingComponent', () => {
     visible.querySelectorAll('.sr-only').forEach(node => node.remove());
     return visible.textContent!.trim();
   }
+
+  it('uses API countback ranks and tie labels even when all championship points are equal', async () => {
+    const ranks = [1, 2, 2, 4];
+    const payload = ranks.map((rank, index) => Object.assign({
+      ...standings[index % standings.length], totalPoints: 50,
+      driver: { ...standings[index % standings.length].driver, id: index + 1, name: 'Driver ' + index }
+    }, { rank }));
+    results.and.returnValue(of(payload));
+    await render();
+    expect(rows().map(row => Number(row.getAttribute('value')))).toEqual(ranks);
+    expect(rows().map(row => visibleRankText(row.querySelector('.rank-position')!))).toEqual(['01', '02', '02', '04']);
+    expect(rows().map(row => !!row.querySelector('.rank-position .sr-only'))).toEqual([false, true, true, false]);
+    fixture.componentRef.setInput('selectedTeams', ['Red Bull']);
+    fixture.detectChanges();
+    expect(rows()).toHaveSize(1);
+    expect(rows()[0].getAttribute('value')).toBe('2');
+    expect(rows()[0].querySelector('.rank-position .sr-only')?.textContent).toContain('empatado');
+  });
+
+  it('keeps vacancies outside API ranked standings', async () => {
+    results.and.returnValue(of([
+      Object.assign({ ...standings[0], totalPoints: 50 }, { rank: 1 }),
+      Object.assign({ ...standings[1], totalPoints: 50 }, { rank: 2 }),
+      Object.assign({ ...standings[2], driver: { ...standings[2].driver, name: 'Vacante2' }, totalPoints: 0 }, { rank: 3 })
+    ]));
+    await render();
+    expect(rows().map(row => row.getAttribute('value'))).toEqual(['1', '2']);
+    expect(fixture.nativeElement.querySelector('.vacancy-row .rank-position')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.vacancy-row')).toHaveSize(1);
+  });
 
   it('calculates proportional widths and leader gaps with a pure function, including zero points', () => {
     expect(pointMetrics(200, 200, true)).toEqual({ percentage: 100, gap: '' });
@@ -235,17 +266,16 @@ describe('DriversRankingComponent', () => {
     expect(fixture.nativeElement.querySelector('.vacancies')).toBeNull();
   });
 
-  it('calculates competition positions from real drivers, independently of order', () => {
+  it('reads API competition positions independently of order', () => {
     const tied = [100, 80, 60, 60, 20].map((totalPoints, index) => ({
-      ...standings[0], totalPoints, driver: { ...standings[0].driver, id: index + 1 }
+      ...standings[0], totalPoints, rank: [1, 2, 3, 3, 5][index], driver: { ...standings[0].driver, id: index + 1 }
     }));
-    const withVacancy = [{ ...standings[0], driver: { ...standings[0].driver, name: 'Vacante' }, totalPoints: 1000 }, ...tied].reverse();
-    expect(tied.map(point => driverPosition(point, withVacancy))).toEqual([1, 2, 3, 3, 5]);
+    expect(tied.map(point => driverPosition(point))).toEqual([1, 2, 3, 3, 5]);
   });
 
   it('renders only position numbers visibly and labels ties for screen readers before team filtering', async () => {
     const tied = [100, 80, 60, 60, 20].map((totalPoints, index) => ({
-      ...standings[index % standings.length], totalPoints, driver: { ...standings[index % standings.length].driver, id: index + 1 }
+      ...standings[index % standings.length], totalPoints, rank: [1, 2, 3, 3, 5][index], driver: { ...standings[index % standings.length].driver, id: index + 1 }
     }));
     results.and.returnValue(of(tied));
     await render();
@@ -268,7 +298,7 @@ describe('DriversRankingComponent', () => {
 
   it('gives gold to every tied leader and excludes vacancies from ties even at zero points', async () => {
     results.and.returnValue(of([
-      ...standings.slice(0, 2).map(point => ({ ...point, totalPoints: 0 })),
+      ...standings.slice(0, 2).map(point => ({ ...point, rank: 1, totalPoints: 0 })),
       { ...standings[2], driver: { ...standings[2].driver, name: 'Vacante3' }, totalPoints: 0 }
     ]));
     await render();
@@ -296,7 +326,7 @@ describe('DriversRankingComponent', () => {
   for (const points of [[100, 80, 60, 20], [100, 80, 80, 20], [100, 80, 60, 60, 20]]) {
     it('uses podium classes by competition position for ' + points.join(','), async () => {
       results.and.returnValue(of(points.map((totalPoints, index) => ({
-        ...standings[0], totalPoints, driver: { ...standings[0].driver, id: index + 1 }
+        ...standings[0], totalPoints, rank: [1, 2, 3, 3, 5][index], driver: { ...standings[0].driver, id: index + 1 }
       }))));
       await render();
       for (const row of rows()) {
@@ -312,7 +342,7 @@ describe('DriversRankingComponent', () => {
 
   it('aligns point numbers and reserves separate gap columns in mobile and desktop iframes', async () => {
     results.and.returnValue(of([200, 135, 0].map((totalPoints, index) => ({
-      ...standings[0], totalPoints, driver: { ...standings[0].driver, id: index + 1 }
+      ...standings[0], totalPoints, rank: [1, 2, 3, 3, 5][index], driver: { ...standings[0].driver, id: index + 1 }
     }))));
     await render();
     const styles = Array.from(document.styleSheets).flatMap(sheet => {

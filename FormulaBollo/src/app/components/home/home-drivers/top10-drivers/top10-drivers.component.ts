@@ -1,3 +1,4 @@
+import { isVacantDriver } from '../../../drivers/drivers-ranking/drivers-ranking.component';
 import { ChangeDetectionStrategy, Component, effect, inject, input, InputSignal } from '@angular/core';
 import { Driver } from '../../../../../shared/models/driver';
 import { DriverPoints } from '../../../../../shared/models/driverPoints';
@@ -27,13 +28,14 @@ export class Top10DriversComponent {
   }
 
   private prepareDisplayDrivers(): void {
-    this.displayTop10 = this.top10().map((driver: Driver | DriverPoints) => {
+    this.displayTop10 = this.top10().map((driver: Driver | DriverPoints, index: number) => {
       if ((driver as DriverPoints).totalPoints !== undefined) {
         return driver as DriverPoints;
       }
 
       return {
         driver: driver as Driver,
+        rank: isVacantDriver(driver as Driver) ? 0 : index + 1,
         totalPoints: 0,
         positionChange: "SAME",
         positionChangeAmount: 0

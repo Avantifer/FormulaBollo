@@ -14,6 +14,17 @@ describe('Evolution points chart', () => {
     datasetIndex, dataIndex, raw: all[datasetIndex].cumulative[dataIndex], dataset: { label: all[datasetIndex].name }
   } as TooltipItem<'line'>);
 
+  it('uses the server countback order for equal-point leaders and the final legend, independently of selection order', () => {
+    const serverOrder: EvolutionSeries[] = [
+      { ...all[0], name: 'Zulu', cumulative: [25, 50] },
+      { ...all[1], name: 'Alpha', cumulative: [25, 50] }
+    ];
+    const item = buildEvolutionChart(races, serverOrder, [2, 1], false, palette);
+    expect(item.data.datasets.map(dataset => dataset.label)).toEqual(['Alpha', 'Zulu']);
+    expect(item.values.map(value => value.label)).toEqual(['Zulu', 'Alpha']);
+    expect(item.ariaLabel).toContain('Líder: Zulu con 50 pts.');
+  });
+
   it('keeps cumulative datasets in selection order, six distinct dashes and only final markers', () => {
     const item = buildEvolutionChart(races, all, [3, 1, 6], false, palette);
     expect(item.data.datasets.map(dataset => dataset.data)).toEqual([[23, 48], [25, 50], [20, 45]]);

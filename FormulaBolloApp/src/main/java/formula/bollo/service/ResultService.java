@@ -5,6 +5,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
 
+import formula.bollo.utils.ChampionshipOrder;
+import formula.bollo.utils.ChampionshipOrder.Score;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -12,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import org.springframework.http.HttpStatusCode;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -82,7 +84,7 @@ public class ResultService {
             setTotalSprintsPointsByDriver(sprints, totalPointsByDriver);
         }
 
-        return reOrderDriverPoints(totalPointsByDriver, results);
+        return reOrderDriverPoints(totalPointsByDriver, results, false);
     }
 
     /**
@@ -110,7 +112,7 @@ public class ResultService {
      *         points per driver in descending order.
      */
     private List<DriverPointsDTO> reOrderDriverPoints(Map<DriverDTO, Integer> totalPointsByDriver,
-            List<Result> results) {
+            List<Result> results, boolean allSeasons) {
 
         Map<String, DriverPointsDTO> mergedDrivers = new HashMap<>();
         Comparator<DriverDTO> principalDriver = Comparator.comparing(DriverDTO::getId);
@@ -119,7 +121,7 @@ public class ResultService {
             DriverDTO currentDriver = entry.getKey();
             int points = entry.getValue();
 
-            String uniqueKey = currentDriver.getName() + "_" + currentDriver.getSeason().getId();
+            String uniqueKey = driverKey(currentDriver, allSeasons);
 
             if (mergedDrivers.containsKey(uniqueKey)) {
                 DriverPointsDTO existing = mergedDrivers.get(uniqueKey);
@@ -132,14 +134,21 @@ public class ResultService {
             }
         }
 
+        for (Result result : results) {
+            DriverPointsDTO entry = mergedDrivers.get(driverKey(result.getDriver(), allSeasons));
+            if (result.getPosition() != null) {
+                if (result.getPosition().getPositionNumber() == 1) entry.setWins(entry.getWins() + 1);
+                if (result.getPosition().getPositionNumber() == 2) entry.setSeconds(entry.getSeconds() + 1);
+            }
+        }
         List<DriverPointsDTO> driverPointsDTOs = mergedDrivers.values().stream()
-                .sorted(Comparator.comparingInt(DriverPointsDTO::getTotalPoints).reversed())
-                .toList();
+                .sorted(ChampionshipOrder.comparator(ResultService::score)).toList();
+        rankDrivers(driverPointsDTOs);
 
         results.stream().map(Result::getRace)
                 .max(Comparator.comparing(Race::getDateStart, Comparator.nullsFirst(Comparator.naturalOrder()))
                         .thenComparing(Race::getId))
-                .ifPresent(race -> this.getOverallPositionChanges(driverPointsDTOs, race.getId().intValue()));
+                .ifPresent(race -> this.getOverallPositionChanges(driverPointsDTOs, race.getId().intValue(), allSeasons));
 
         return driverPointsDTOs;
     }
@@ -177,7 +186,9 @@ public class ResultService {
             sprints = sprintRepository.findBySeason(seasonNumber);
         }
 
-        List<DriverPointsDTO> driverPointsDTOList = this.setTotalPointsByDriver(results, sprints, totalPointsByDriver);
+        setTotalResultPointsByDriver(results, totalPointsByDriver);
+        setTotalSprintsPointsByDriver(sprints, totalPointsByDriver);
+        List<DriverPointsDTO> driverPointsDTOList = reOrderDriverPoints(totalPointsByDriver, results, seasonNumber == 0);
 
         if (numResults != null && numResults < driverPointsDTOList.size()) {
             return driverPointsDTOList.subList(0, numResults);
@@ -212,27 +223,9 @@ public class ResultService {
             return new ArrayList<>();
 
         Map<DriverDTO, Integer> totalPointsByDriver = new HashMap<>();
-        List<DriverPointsDTO> drivers = this.setTotalPointsByDriver(results, sprints, totalPointsByDriver);
-
-        Map<String, DriverPointsDTO> mergedMap = new HashMap<>();
-
-        for (DriverPointsDTO driverDTO : drivers) {
-            String name = driverDTO.getDriver().getName();
-            int points = driverDTO.getTotalPoints();
-
-            if (mergedMap.containsKey(name)) {
-                DriverPointsDTO existing = mergedMap.get(name);
-                existing.setTotalPoints(existing.getTotalPoints() + points);
-            } else {
-                DriverPointsDTO copy = new DriverPointsDTO(driverDTO.getDriver(), points);
-                mergedMap.put(name, copy);
-            }
-        }
-
-        List<DriverPointsDTO> driversFinal = new ArrayList<>(mergedMap.values());
-        driversFinal.sort(Comparator.comparingInt(DriverPointsDTO::getTotalPoints).reversed());
-
-        return driversFinal;
+        setTotalResultPointsByDriver(results, totalPointsByDriver);
+        setTotalSprintsPointsByDriver(sprints, totalPointsByDriver);
+        return reOrderDriverPoints(totalPointsByDriver, results, seasonNumber == 0);
     }
 
     /**
@@ -378,75 +371,62 @@ public class ResultService {
                 HttpStatusCode.valueOf(200));
     }
 
+    private static String driverKey(DriverDTO driver, boolean allSeasons) {
+        return driver.getName() + (allSeasons ? "" : "_" + driver.getSeason().getId());
+    }
+
+    private static String driverKey(formula.bollo.entity.Driver driver, boolean allSeasons) {
+        return driver.getName() + (allSeasons ? "" : "_" + driver.getSeason().getId());
+    }
+
+    private static Score score(DriverPointsDTO entry) {
+        return new Score(entry.getTotalPoints(), entry.getWins(), entry.getSeconds(),
+                entry.getDriver().getName(), entry.getDriver().getId());
+    }
+
+    private static void rankDrivers(List<DriverPointsDTO> entries) {
+        ChampionshipOrder.rank(entries, ResultService::score, DriverPointsDTO::setRank,
+                entry -> !ChampionshipOrder.vacant(entry.getDriver().getName()));
+    }
+
     /**
-     * Calculate the difference position in the general clasification
-     * 
-     * @param driverPointsList the list of driversPoints.
-     * @param raceId           last race id.
+     * Calculate the difference position in the general classification.
+     *
+     * @param entries    the list of driver points.
+     * @param raceId     last race id.
+     * @param allSeasons whether drivers are merged across seasons.
      */
-    public void getOverallPositionChanges(List<DriverPointsDTO> driverPointsList, int raceId) {
+    private void getOverallPositionChanges(List<DriverPointsDTO> entries, int raceId, boolean allSeasons) {
         List<Result> lastResults = resultRepository.findByRaceId(raceId);
         List<Sprint> lastSprints = sprintRepository.findByRaceId(raceId);
-
-        // 1. Calcular puntos a restar (agrupando por nombre + temporada)
-        Map<String, Integer> pointsToReduce = new HashMap<>();
-
-        lastResults.forEach(result -> {
-            String driverName = result.getDriver().getName();
-            Long seasonId = result.getDriver().getSeason().getId();
-            String key = driverName + "_" + seasonId;
-            int points = ResultPoints.calculate(result);
-            pointsToReduce.merge(key, points, Integer::sum);
-        });
-
-        lastSprints.forEach(sprint -> {
-            String driverName = sprint.getDriver().getName();
-            Long seasonId = sprint.getDriver().getSeason().getId();
-            String key = driverName + "_" + seasonId;
-            int points = sprint.getPosition() != null ? sprint.getPosition().getPoints() : 0;
-            pointsToReduce.merge(key, points, Integer::sum);
-        });
-
-        // 2. Crear clasificación anterior (usando nombre + temporada)
-        List<DriverPointsDTO> lastPointsRace = driverPointsList.stream()
-                .map(driverPoint -> {
-                    String driverName = driverPoint.getDriver().getName();
-                    Long seasonId = driverPoint.getDriver().getSeason().getId();
-                    String key = driverName + "_" + seasonId;
-                    int reducedPoints = driverPoint.getTotalPoints() - pointsToReduce.getOrDefault(key, 0);
-                    return new DriverPointsDTO(driverPoint.getDriver(), reducedPoints);
-                })
-                .sorted(Comparator.comparingInt(DriverPointsDTO::getTotalPoints).reversed())
-                .toList();
-
-        // 3. Mapear posiciones anteriores por nombre + temporada
-        Map<String, Integer> lastPositions = IntStream.range(0, lastPointsRace.size())
-                .boxed()
-                .collect(Collectors.toMap(
-                        i -> {
-                            DriverDTO driver = lastPointsRace.get(i).getDriver();
-                            return driver.getName() + "_" + driver.getSeason().getId();
-                        },
-                        i -> i));
-
-        // 4. Calcular cambios de posición (comparando por nombre + temporada)
-        IntStream.range(0, driverPointsList.size())
-                .forEach(i -> {
-                    DriverPointsDTO driverPoint = driverPointsList.get(i);
-                    DriverDTO driver = driverPoint.getDriver();
-                    String key = driver.getName() + "_" + driver.getSeason().getId();
-                    int previousPosition = lastPositions.getOrDefault(key, i);
-                    int positionChangeAmount = Math.abs(previousPosition - i);
-
-                    if (i < previousPosition) {
-                        driverPoint.setPositionChange(PositionChange.ADVANCED);
-                    } else if (i > previousPosition) {
-                        driverPoint.setPositionChange(PositionChange.DROPPED);
-                    } else {
-                        driverPoint.setPositionChange(PositionChange.SAME);
-                    }
-
-                    driverPoint.setPositionChangeAmount(positionChangeAmount);
-                });
+        Map<String, DriverPointsDTO> previous = new HashMap<>();
+        for (DriverPointsDTO entry : entries) {
+            DriverPointsDTO copy = new DriverPointsDTO(entry.getDriver(), entry.getTotalPoints());
+            copy.setWins(entry.getWins());
+            copy.setSeconds(entry.getSeconds());
+            previous.put(driverKey(entry.getDriver(), allSeasons), copy);
+        }
+        for (Result result : lastResults) {
+            DriverPointsDTO entry = previous.get(driverKey(result.getDriver(), allSeasons));
+            if (entry == null) continue;
+            entry.setTotalPoints(entry.getTotalPoints() - ResultPoints.calculate(result));
+            if (result.getPosition() != null) {
+                if (result.getPosition().getPositionNumber() == 1) entry.setWins(entry.getWins() - 1);
+                if (result.getPosition().getPositionNumber() == 2) entry.setSeconds(entry.getSeconds() - 1);
+            }
+        }
+        for (Sprint sprint : lastSprints) {
+            DriverPointsDTO entry = previous.get(driverKey(sprint.getDriver(), allSeasons));
+            if (entry != null && sprint.getPosition() != null)
+                entry.setTotalPoints(entry.getTotalPoints() - sprint.getPosition().getPoints());
+        }
+        List<DriverPointsDTO> ordered = previous.values().stream()
+                .sorted(ChampionshipOrder.comparator(ResultService::score)).toList();
+        rankDrivers(ordered);
+        for (DriverPointsDTO entry : entries) {
+            int change = previous.get(driverKey(entry.getDriver(), allSeasons)).getRank() - entry.getRank();
+            entry.setPositionChange(change > 0 ? PositionChange.ADVANCED : change < 0 ? PositionChange.DROPPED : PositionChange.SAME);
+            entry.setPositionChangeAmount(Math.abs(change));
+        }
     }
 }

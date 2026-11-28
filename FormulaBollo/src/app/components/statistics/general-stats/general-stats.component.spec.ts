@@ -26,6 +26,25 @@ describe('GeneralStatsComponent', () => {
   };
   const selectTeams = (): void => { fixture.componentRef.setInput('typeSelected', 'Equipos'); render(); };
 
+  for (const teams of [false, true]) {
+    it('keeps server race-countback order for championship points and evolution: teams=' + teams, () => {
+      const data = statisticsFixture();
+      data.drivers = data.drivers.slice(0, 2).map((entry, index) => ({
+        ...entry, driver: { ...entry.driver, name: index ? 'Alpha' : 'Zulu' }, totalPoints: 50
+      }));
+      data.teams = data.teams.slice(0, 2).map((entry, index) => ({
+        ...entry, team: { ...entry.team, name: index ? 'Alpha' : 'Zulu' }, totalPoints: 50
+      }));
+      data.driverEvolution.series = data.drivers.map(entry => ({ driver: entry.driver, cumulative: [25, 50] }));
+      data.teamEvolution.series = data.teams.map(entry => ({ team: entry.team, cumulative: [25, 50] }));
+      load(data);
+      if (teams) selectTeams();
+      expect(card('points').data.labels).toEqual(['Zulu', 'Alpha']);
+      expect(card('evolution').data.datasets.map(dataset => dataset.label)).toEqual(['Zulu', 'Alpha']);
+      expect(card('evolution').values.map(value => value.label)).toEqual(['Zulu', 'Alpha']);
+    });
+  }
+
   beforeEach(() => {
     originalDark = document.documentElement.classList.contains('dark');
     TestBed.configureTestingModule({

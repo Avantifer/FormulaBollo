@@ -6,6 +6,7 @@ export interface TeamWithDrivers {
   driver1: DriverPoints;
   driver2: DriverPoints;
   totalPoints: number;
+  rank?: number;
   positionChange: string;
   positionChangeAmount: number;
 }

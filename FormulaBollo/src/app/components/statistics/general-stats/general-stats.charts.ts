@@ -60,7 +60,7 @@ function rank<T extends Entry>(entries: T[], value: (entry: T) => number, ascend
 export function buildStatisticsCharts(overview: StatisticsOverview, teams: boolean, mobile: boolean, dark: boolean, palette: StatisticsPalette): StatisticsChart[] {
   const n = mobile ? 5 : 8;
   const drivers = overview.drivers.filter(entry => !isVacant(entry.driver.name));
-  const constructors = rank(overview.teams, entry => entry.totalPoints);
+  const constructors = overview.teams;
   const cards: StatisticsChart[] = [];
   const color = (entry: Entry): string => colorsMappings['driver' in entry ? entry.driver.team.name : entry.team.name] ?? palette.soft;
   const summary = (entries: Entry[], value: (entry: Entry) => number, suffix = '') =>
@@ -128,7 +128,7 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
   }
 
   function donut(id: string, title: string, description: string, entries: Entry[], value: (entry: Entry) => number, unit: string): void {
-    const ordered = rank(entries, value).filter(entry => value(entry) > 0);
+    const ordered = (id === 'share' ? entries : rank(entries, value)).filter(entry => value(entry) > 0);
     const selected = ordered.slice(0, 5);
     const labels = selected.map(name);
     const values = selected.map(value);
@@ -151,7 +151,7 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
     const series = source.series.map(entry => {
       const entity = 'driver' in entry ? entry.driver : entry.team;
       return { name: entity.name, color: colorsMappings['driver' in entry ? entry.driver.team.name : entry.team.name] ?? palette.soft, cumulative: entry.cumulative };
-    }).filter(entry => !isVacant(entry.name)).sort((a, b) => (b.cumulative.at(-1) ?? 0) - (a.cumulative.at(-1) ?? 0) || a.name.localeCompare(b.name, 'es')).slice(0, mobile ? 5 : teams ? undefined : 8);
+    }).filter(entry => !isVacant(entry.name)).slice(0, mobile ? 5 : teams ? undefined : 8);
     const finals = series.map(entry => entry.cumulative.at(-1) ?? 0);
     const top = Math.max(1, ...finals) * 1.04;
     const natural = finals.map(value => (1 - value / top) * LINE_PLOT_HEIGHT);
@@ -210,7 +210,7 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
   evolution();
   if (!teams) {
     donut('winners', 'Quién gana', 'Reparto de victorias entre pilotos.', drivers, entry => entry.victories, 'victorias');
-    const points = rank(drivers, entry => entry.totalPoints);
+    const points = drivers;
     bars('points', 'Puntos totales · Top ' + (mobile ? 5 : 10), 'Incluye puntos de sprint. Orden por puntuación total.', points.slice(0, mobile ? 5 : 10), entry => entry.totalPoints);
     const podiums = rank(drivers, entry => entry.podiums).slice(0, n);
     grouped('podiums', 'El peso de cada podio', 'Llegadas en P1, P2 y P3; la suma indica el total de podios.', podiums,
@@ -219,8 +219,8 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
       [{ label: 'Poles', value: entry => entry.poles, color: palette.soft }, { label: 'Vueltas rápidas', value: entry => entry.fastlaps, color: palette.best }]);
     const eligible = drivers.filter(entry => entry.poles >= 3);
     const bubble = add('poles-wins', 'Poles frente a victorias', 'Cada burbuja es un piloto; su tamaño representa puntos totales.', {
-      datasets: rank(eligible, entry => entry.totalPoints).map(entry => ({ label: name(entry), data: [{ x: entry.poles, y: entry.victories, r: 3 + 7 * Math.sqrt(entry.totalPoints / Math.max(1, ...drivers.map(entry => entry.totalPoints))) }], backgroundColor: color(entry) }))
-    }, summary(rank(eligible, entry => entry.totalPoints), entry => entry.victories, ' victorias'), { type: 'bubble', height: 300, note: 'Mínimo 3 poles. La diagonal es referencia de igualdad, no una tasa de conversión.' });
+      datasets: eligible.map(entry => ({ label: name(entry), data: [{ x: entry.poles, y: entry.victories, r: 3 + 7 * Math.sqrt(entry.totalPoints / Math.max(1, ...drivers.map(entry => entry.totalPoints))) }], backgroundColor: color(entry) }))
+    }, summary(eligible, entry => entry.victories, ' victorias'), { type: 'bubble', height: 300, note: 'Mínimo 3 poles. La diagonal es referencia de igualdad, no una tasa de conversión.' });
     bubble.options.plugins!.tooltip = { callbacks: { label: context => {
       if (context.dataset.type === 'line') return context.dataset.label ?? '';
       const point = context.raw as { x: number; y: number };

@@ -59,8 +59,7 @@ export class GeneralStatsComponent implements OnChanges {
     const data = this.overview();
     if (!data) return [];
     const entries = this.isTeams() ? data.teams.map(entry => ({ ...entry, name: entry.team.name })) : this.drivers().map(entry => ({ ...entry, name: entry.driver.name }));
-    const sorted = [...entries].sort((a, b) => b.totalPoints - a.totalPoints || a.name.localeCompare(b.name, 'es'));
-    const leader = sorted[0];
+    const leader = entries[0];
     const winner = [...entries].sort((a, b) => b.victories - a.victories || a.name.localeCompare(b.name, 'es'))[0];
     const pole = [...entries].sort((a, b) => b.poles - a.poles || a.name.localeCompare(b.name, 'es'))[0];
     const reliable = [...entries].filter(entry => entry.races > 0).sort((a, b) => a.dnfs / a.races - b.dnfs / b.races || a.name.localeCompare(b.name, 'es'))[0];
@@ -75,7 +74,7 @@ export class GeneralStatsComponent implements OnChanges {
     }));
   });
   protected readonly remainingPoints = computed(() => {
-    const entries = [...this.drivers()].sort((a, b) => b.totalPoints - a.totalPoints || a.driver.name.localeCompare(b.driver.name, 'es')).slice(this.mobile() ? 5 : 10);
+    const entries = this.drivers().slice(this.mobile() ? 5 : 10);
     return {
       count: entries.length, height: entries.length * 38 + 45,
       data: { labels: entries.map(entry => entry.driver.name), datasets: [{ label: 'Puntos totales', data: entries.map(entry => entry.totalPoints), backgroundColor: entries.map(entry => colorsMappings[entry.driver.team.name] ?? this.palette().soft), barThickness: 14 }] },

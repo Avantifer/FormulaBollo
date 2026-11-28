@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import { provideComponentTesting, teamPointsFixture } from '../../../../testing/component-test-providers';
+import { provideComponentTesting, teamPointsFixture as unrankedFixture } from '../../../../testing/component-test-providers';
+const teamPointsFixture = { ...unrankedFixture, rank: 1 };
 import { Team } from '../../../../shared/models/team';
 import { TeamWithDrivers } from '../../../../shared/models/teamWithDrivers';
 import { TeamApiService } from '../../../../shared/services/api/team-api.service';
@@ -30,7 +31,7 @@ describe('TeamsRankingComponent', () => {
       ...teamPointsFixture.driver1, totalPoints,
       driver: { ...teamPointsFixture.driver1.driver, id: index * 2 + seat + 1, name, driverImage, team }
     }));
-    return { ...teamPointsFixture, team, totalPoints, driver1: points[0], driver2: points[1] };
+    return { ...teamPointsFixture, rank: index + 1, team, totalPoints, driver1: points[0], driver2: points[1] };
   });
 
   beforeEach(() => {
@@ -52,6 +53,19 @@ describe('TeamsRankingComponent', () => {
 
   function rows(): HTMLElement[] { return Array.from(fixture.nativeElement.querySelectorAll('ol > li')); }
 
+  it('preserves API countback ranks through mapping and filtering rather than tying equal points', async () => {
+    const ranks = [1, 2, 2, 4];
+    results.and.returnValue(of(ranks.map((rank, index) => Object.assign({ ...examples[index], totalPoints: 50 }, { rank }))));
+    await render();
+    expect(rows().map(row => Number(row.getAttribute('value')))).toEqual(ranks);
+    expect(rows().map(row => !!row.querySelector('.rank-position .sr-only'))).toEqual([false, true, true, false]);
+    fixture.componentRef.setInput('selectedTeams', ['Red Bull']);
+    fixture.detectChanges();
+    expect(rows()).toHaveSize(1);
+    expect(rows()[0].getAttribute('value')).toBe('2');
+    expect(rows()[0].querySelector('.rank-position .sr-only')?.textContent).toContain('empatado');
+  });
+
   it('shows skeletons while loading and a semantic ten-team ranking with leader gaps', async () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('p-skeleton')).toHaveSize(10);
@@ -70,7 +84,7 @@ describe('TeamsRankingComponent', () => {
   });
 
   it('uses competition ranks and announces ties only to screen readers before filtering', async () => {
-    results.and.returnValue(of([100, 80, 60, 60, 20].map((totalPoints, index) => ({ ...examples[index], totalPoints }))));
+    results.and.returnValue(of([100, 80, 60, 60, 20].map((totalPoints, index) => ({ ...examples[index], totalPoints, rank: [1, 2, 3, 3, 5][index] }))));
     await render();
     expect(rows().map(row => row.getAttribute('value'))).toEqual(['1', '2', '3', '3', '5']);
     rows().forEach((row, index) => {
@@ -89,7 +103,7 @@ describe('TeamsRankingComponent', () => {
   });
 
   it('keeps all tied leaders gold with empty gaps even with zero points', async () => {
-    results.and.returnValue(of(examples.slice(0, 2).map(row => ({ ...row, totalPoints: 0 }))));
+    results.and.returnValue(of(examples.slice(0, 2).map(row => ({ ...row, totalPoints: 0, rank: 1 }))));
     await render();
     for (const row of rows()) {
       expect(row.getAttribute('value')).toBe('1');

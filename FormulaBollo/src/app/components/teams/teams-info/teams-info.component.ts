@@ -44,15 +44,16 @@ export class TeamsInfoComponent {
   protected readonly selectedSeasonNumber = signal(0);
   protected readonly teamInfo = signal<TeamInfo | undefined>(undefined);
   protected readonly drivers = signal<DriverPoints[]>([]);
-  protected readonly sortedDrivers = computed(() => [...this.drivers()].sort((a, b) => b.totalPoints - a.totalPoints));
+  protected readonly sortedDrivers = computed(() => [...this.drivers()].sort((a, b) =>
+    b.totalPoints - a.totalPoints || (isVacantDriver(a.driver) || isVacantDriver(b.driver)
+      ? 0 : (a.rank ?? 1) - (b.rank ?? 1))));
   protected readonly isVacantDriver = isVacantDriver;
   protected readonly driverStandings = computed(() => {
     const drivers = this.sortedDrivers();
-    const occupied = drivers.filter(point => !isVacantDriver(point.driver));
     const maximum = Math.max(0, ...drivers.map(point => point.totalPoints));
     return drivers.map(point => ({
       ...point,
-      position: isVacantDriver(point.driver) ? null : 1 + occupied.filter(other => other.totalPoints > point.totalPoints).length,
+      position: isVacantDriver(point.driver) ? null : point.rank ?? 1,
       share: maximum > 0 ? point.totalPoints / maximum * 100 : 0
     }));
   });
@@ -63,9 +64,9 @@ export class TeamsInfoComponent {
     if (!this.selectedSeasonNumber() || !team || !standings.some(point => point.totalPoints > 0)) return undefined;
     const point = standings.find(point => point.team.id === team.id || point.team.name === team.name);
     return point ? {
-      position: 1 + standings.filter(other => other.totalPoints > point.totalPoints).length,
+      position: point.rank ?? 1,
       total: standings.length,
-      tied: standings.filter(other => other.totalPoints === point.totalPoints).length > 1
+      tied: standings.filter(other => other.rank === point.rank).length > 1
     } : undefined;
   });
   protected readonly teamStatsArray = signal<Array<{ icon: string; key: string; value: number | string }>>([]);

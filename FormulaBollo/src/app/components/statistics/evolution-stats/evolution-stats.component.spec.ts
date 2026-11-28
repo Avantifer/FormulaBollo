@@ -83,9 +83,8 @@ describe('EvolutionStatsComponent', () => {
     expect(pending.cancelled).toBeTrue();
   });
 
-  it('offers every non-vacant driver beyond the first eight, sorted by final points and name, with four selected', () => {
+  it('offers every non-vacant driver beyond the first eight in API championship order, with four selected', () => {
     const data = statisticsFixture(3);
-    data.driverEvolution.series.reverse();
     data.driverEvolution.series.find(entry => entry.driver.name === 'Vacante')!.cumulative = [9999, 99999];
     load(data);
     expect(chips().length).toBe(12);

@@ -172,6 +172,19 @@ describe('ComparativeStatsComponent', () => {
     expect(root().querySelector('.points')!.textContent).toContain('1000');
   });
 
+  for (const type of ['Pilotos', 'Equipos'] as const) {
+    it('uses API competition ranks in contender cards for ' + type, () => {
+      fixture.componentRef.setInput('typeSelected', type);
+      const data = statisticsFixture(3);
+      data.drivers = data.drivers.slice(0, 2).map(entry => ({ ...entry, totalPoints: 50, rank: 1 }));
+      data.teams = data.teams.slice(0, 2).map(entry => ({ ...entry, totalPoints: 50, rank: 1 }));
+      load(data);
+      expect(component['selected']().map(entry => entry.rank)).toEqual([1, 1]);
+      expect(Array.from(root().querySelectorAll('.contender .rank'), rank => rank.textContent?.trim()))
+        .toEqual(['1.º en la temporada', '1.º en la temporada']);
+    });
+  }
+
   it('provides filtered accessible selectors with name/team options and a native swap button', () => {
     load();
     const controls = fixture.debugElement.queryAll(By.directive(Select)).map(element => element.componentInstance as Select);

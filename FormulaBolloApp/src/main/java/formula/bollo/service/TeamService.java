@@ -3,6 +3,9 @@ package formula.bollo.service;
 import formula.bollo.utils.StatsMerge;
 import formula.bollo.utils.ResultPoints;
 
+import formula.bollo.utils.ChampionshipOrder;
+import formula.bollo.utils.ChampionshipOrder.Score;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -103,9 +106,10 @@ public class TeamService {
 
                     return this.assignTeamWithDrivers(teamDrivers, team, totalPoints, resultsByDriver, sprintsByDriver);
                 })
-                .sorted(Comparator.comparingInt(TeamWithDriversDTO::getTotalPoints).reversed())
+                .sorted(ChampionshipOrder.comparator(TeamService::score))
                 .toList();
 
+        rankTeams(teamWithDriversDTOs);
         if (!allResults.isEmpty()) {
             Race latest = allResults.stream().map(Result::getRace)
                     .max(Comparator.comparing(Race::getDateStart, Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -180,6 +184,10 @@ public class TeamService {
         TeamWithDriversDTO teamWithDrivers = new TeamWithDriversDTO();
         teamWithDrivers.setTeam(teamImpl.teamToTeamDTO(team));
         teamWithDrivers.setTotalPoints(totalPoints);
+        List<Result> teamResults = teamDrivers.stream()
+                .flatMap(driver -> resultsByDriver.getOrDefault(driver.getId(), List.of()).stream()).toList();
+        teamWithDrivers.setWins(ChampionshipOrder.finishes(teamResults, 1));
+        teamWithDrivers.setSeconds(ChampionshipOrder.finishes(teamResults, 2));
 
         Driver driver1Entity = teamDrivers.get(0);
         int driver1Points = calculatePointsResults(driver1Entity, resultsByDriver)
@@ -374,6 +382,7 @@ public class TeamService {
      * @param raceId             el ID de la carrera.
      */
     public void getOverallTeamPositionChanges(List<TeamWithDriversDTO> currentTeamRanking, int raceId) {
+        rankTeams(currentTeamRanking.stream().sorted(ChampionshipOrder.comparator(TeamService::score)).toList());
         List<Result> lastResults = resultRepository.findByRaceId(raceId);
         List<Sprint> lastSprints = sprintRepository.findByRaceId(raceId);
 
@@ -390,36 +399,32 @@ public class TeamService {
             pointsToReduce.merge(teamId, points, Integer::sum);
         });
 
-        List<TeamWithDriversDTO> previousRanking = currentTeamRanking.stream()
-                .map(team -> new TeamWithDriversDTO(
-                        team.getTeam(),
-                        team.getDriver1(),
-                        team.getDriver2(),
-                        team.getTotalPoints() - pointsToReduce.getOrDefault(team.getTeam().getId(), 0),
-                        PositionChange.SAME,
-                        0))
-                .sorted(Comparator.comparingInt(TeamWithDriversDTO::getTotalPoints).reversed())
-                .toList();
-
-        Map<Long, Integer> previousPositions = new HashMap<>();
-        for (int i = 0; i < previousRanking.size(); i++) {
-            previousPositions.put(previousRanking.get(i).getTeam().getId(), i);
+        Map<Long, List<Result>> resultsByTeam = lastResults.stream()
+                .collect(Collectors.groupingBy(result -> result.getDriver().getTeam().getId()));
+        List<TeamWithDriversDTO> previousRanking = currentTeamRanking.stream().map(team -> {
+            TeamWithDriversDTO copy = new TeamWithDriversDTO(team.getTeam(), team.getDriver1(), team.getDriver2(),
+                    team.getTotalPoints() - pointsToReduce.getOrDefault(team.getTeam().getId(), 0), PositionChange.SAME, 0);
+            List<Result> removed = resultsByTeam.getOrDefault(team.getTeam().getId(), List.of());
+            copy.setWins(team.getWins() - ChampionshipOrder.finishes(removed, 1));
+            copy.setSeconds(team.getSeconds() - ChampionshipOrder.finishes(removed, 2));
+            return copy;
+        }).sorted(ChampionshipOrder.comparator(TeamService::score)).toList();
+        rankTeams(previousRanking);
+        Map<Long, Integer> previousPositions = previousRanking.stream().collect(Collectors.toMap(
+                team -> team.getTeam().getId(), TeamWithDriversDTO::getRank));
+        for (TeamWithDriversDTO team : currentTeamRanking) {
+            int change = previousPositions.get(team.getTeam().getId()) - team.getRank();
+            team.setPositionChange(change > 0 ? PositionChange.ADVANCED : change < 0 ? PositionChange.DROPPED : PositionChange.SAME);
+            team.setPositionChangeAmount(Math.abs(change));
         }
+    }
 
-        for (int i = 0; i < currentTeamRanking.size(); i++) {
-            TeamWithDriversDTO team = currentTeamRanking.get(i);
-            int previousPosition = previousPositions.getOrDefault(team.getTeam().getId(), i);
-            int changeAmount = Math.abs(previousPosition - i);
+    private static Score score(TeamWithDriversDTO entry) {
+        return new Score(entry.getTotalPoints(), entry.getWins(), entry.getSeconds(),
+                entry.getTeam().getName(), entry.getTeam().getId());
+    }
 
-            if (i < previousPosition) {
-                team.setPositionChange(PositionChange.ADVANCED);
-            } else if (i > previousPosition) {
-                team.setPositionChange(PositionChange.DROPPED);
-            } else {
-                team.setPositionChange(PositionChange.SAME);
-            }
-
-            team.setPositionChangeAmount(changeAmount);
-        }
+    private static void rankTeams(List<TeamWithDriversDTO> entries) {
+        ChampionshipOrder.rank(entries, TeamService::score, TeamWithDriversDTO::setRank, entry -> true);
     }
 }

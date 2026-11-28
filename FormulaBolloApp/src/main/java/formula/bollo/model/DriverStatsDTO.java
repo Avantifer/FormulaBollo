@@ -15,6 +15,7 @@ public class DriverStatsDTO {
     private int fastlaps;
     private int racesFinished;
     private int totalPoints;
+    private int rank;
     private int penalties;
     private int victories;
     private int podiums;
