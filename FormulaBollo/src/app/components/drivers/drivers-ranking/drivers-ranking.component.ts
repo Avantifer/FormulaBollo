@@ -2,9 +2,8 @@ import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SkeletonModule } from 'primeng/skeleton';
-import { catchError, delay, map, of, switchMap } from 'rxjs';
+import { catchError, delay, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../../../enviroments/enviroment';
-import { ERROR_DRIVER_FETCH } from '../../../constants';
 import { DriverPoints } from '../../../../shared/models/driverPoints';
 import { Driver } from '../../../../shared/models/driver';
 import { Season } from '../../../../shared/models/season';
@@ -47,6 +46,10 @@ export class DriversRankingComponent {
   protected readonly utilsService = inject(UtilsService);
   private readonly standings = signal<DriverPoints[]>([]);
   protected readonly isLoading = signal(true);
+  protected readonly loadError = signal(false);
+  private readonly retryCount = signal(0);
+
+  retry(): void { this.retryCount.update(count => count + 1); }
   protected readonly skeletonRows = Array.from({ length: 10 });
   private readonly realStandings = computed(() => this.standings().filter(point => !isVacantDriver(point.driver)));
   protected readonly vacancies = computed(() => this.standings().filter(point => isVacantDriver(point.driver) && this.matchesTeam(point)));
@@ -69,15 +72,21 @@ export class DriversRankingComponent {
   constructor() {
     effect(onCleanup => {
       const season = this.season();
+      this.retryCount();
+      this.loadError.set(false);
       this.isLoading.set(true);
       this.standings.set([]);
       const subscription = this.cache.refreshOnPublish(refresh => this.resultsApi.getAllDriverPoints(season.number).pipe(
         delay(100),
-        catchError(error => { if (refresh) throw error; return this.utilsService.handleError<DriverPoints[]>(ERROR_DRIVER_FETCH, error, []); }),
         switchMap(points => points.length ? of(points) : this.driversApi.getAllDrivers(season.number).pipe(
-          catchError(error => { if (refresh) throw error; return this.utilsService.handleError(ERROR_DRIVER_FETCH, error, []); }),
           map(drivers => drivers.map(driver => ({ driver, rank: 1, totalPoints: 0, positionChange: 'SAME', positionChangeAmount: 0 })))
-        ))
+        )),
+        tap(() => this.loadError.set(false)),
+        catchError(error => {
+          if (refresh) throw error;
+          this.loadError.set(true);
+          return of([]);
+        })
       )).subscribe(points => {
         this.standings.set(points);
         this.isLoading.set(false);

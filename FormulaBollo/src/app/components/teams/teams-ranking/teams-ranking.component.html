@@ -1,3 +1,9 @@
+@if (loadError()) {
+  <div role="alert" class="p-4 text-ink-soft">
+    No se pudo cargar la clasificación.
+    <button type="button" class="min-h-11 underline" (click)="retry()">Reintentar</button>
+  </div>
+}
 @if (isLoading()) {
 	<div class="grid gap-2 py-2" aria-hidden="true">
 		@for (row of skeletonRows; track $index) {

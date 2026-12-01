@@ -1,4 +1,4 @@
-import { Component, EventEmitter, inject, Output, signal, WritableSignal } from '@angular/core';
+import { Component, EventEmitter, inject, Input, Output, signal, WritableSignal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { PenaltySeverityApiService } from '../../services/api/penalty-severity-api.service';
@@ -12,6 +12,9 @@ import { ERROR_PENALTIES_FETCH } from '../../../app/constants';
   templateUrl: './select-penalty-severities.component.html'
 })
 export class SelectPenaltySeveritiesComponent {
+  @Input() invalid = false;
+  @Input() describedBy: string | undefined;
+
   private readonly penaltySeverityApiService: PenaltySeverityApiService = inject(PenaltySeverityApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
   @Output() penaltySeverityChanged = new EventEmitter<PenaltySeverity>();

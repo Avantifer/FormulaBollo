@@ -17,6 +17,9 @@ import { catchError, Subscription } from 'rxjs';
     templateUrl: './select-races.component.html'
 })
 export class SelectRacesComponent {
+  @Input() invalid = false;
+  @Input() describedBy: string | undefined;
+
   private readonly cache = inject(CacheService);
   private readonly raceService: RaceApiService = inject(RaceApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);

@@ -3,20 +3,24 @@
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-5">
 		<div>
 			<p class="text-sm font-medium mb-2 text-ink-soft">Circuito</p>
-			<select-races [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
+			<select-races [invalid]="submitted() && !raceSelected" [describedBy]="submitted() && !raceSelected ? 'result-race-error' : undefined" [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
+			@if (submitted() && !raceSelected) { <p id="result-race-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner alguna carrera</p> }
 		</div>
 		<div>
 			<label for="race-date" class="block text-sm font-medium mb-2 text-ink-soft">Fecha y Hora de la carrera</label>
-			<p-datepicker [(ngModel)]="raceDate" [showTime]="true" showIcon inputId="race-date" class="w-full" />
+			<p-datepicker [invalid]="submitted() && !raceDate" [pt]="{ pcInputText: { root: { 'aria-invalid': submitted() && !raceDate ? 'true' : undefined, 'aria-describedby': submitted() && !raceDate ? 'result-date-error' : undefined } } }" [(ngModel)]="raceDate" [showTime]="true" showIcon inputId="race-date" class="w-full" />
+			@if (submitted() && !raceDate) { <p id="result-date-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner la fecha de la carrera</p> }
 		</div>
 		@if (!isSprint) {
 			<div>
 				<p class="text-sm font-medium mb-2 text-ink-soft">Piloto con Vuelta Rápida</p>
-				<select-drivers (driverChanged)="onDriverChangeFastLap($event)" [season]="actualSeason" [driverId]="fastlapDriver()?.id" />
+				<select-drivers [invalid]="submitted() && !fastlapDriver()" [describedBy]="submitted() && !fastlapDriver() ? 'result-fastlap-error' : undefined" (driverChanged)="onDriverChangeFastLap($event)" [season]="actualSeason" [driverId]="fastlapDriver()?.id" />
+				@if (submitted() && !fastlapDriver()) { <p id="result-fastlap-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto con la vuelta rápida</p> }
 			</div>
 			<div>
 				<p class="text-sm font-medium mb-2 text-ink-soft">Piloto con la Pole</p>
-				<select-drivers (driverChanged)="onDriverChangePole($event)" [season]="actualSeason" [driverId]="poleDriver()?.id" />
+				<select-drivers [invalid]="submitted() && !poleDriver()" [describedBy]="submitted() && !poleDriver() ? 'result-pole-error' : undefined" (driverChanged)="onDriverChangePole($event)" [season]="actualSeason" [driverId]="poleDriver()?.id" />
+				@if (submitted() && !poleDriver()) { <p id="result-pole-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto con la pole</p> }
 			</div>
 		}
 	</div>
@@ -58,7 +62,8 @@
 					class="deleteResults" />
 			}
 		</div>
-		<p-button [label]="'Guardar ' + (isSprint ? 'Sprints' : 'Resultados')" [disabled]="!canSave()" (onClick)="saveResults()" class="saveResults" />
+		@if (gridError) { <p role="alert" class="text-sm text-sector-down">{{ gridError }}</p> }
+		<p-button [label]="'Guardar ' + (isSprint ? 'Sprints' : 'Resultados')" [disabled]="isLoading() || isSaving() || (!!raceSelected && !canSave())" (onClick)="saveResults()" class="saveResults" />
 	</div>
 
 	<p-dialog [visible]="visible()" (visibleChange)="visible.set($event)" [modal]="true" [dismissableMask]="true" [closable]="false" [style]="{ width: '30rem' }">

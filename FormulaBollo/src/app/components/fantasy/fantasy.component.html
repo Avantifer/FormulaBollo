@@ -1,3 +1,9 @@
+@if (loadError()) {
+  <div role="alert" class="p-4 text-ink-soft">
+    No se han podido cargar los datos de Fantasy.
+    <button type="button" class="min-h-11 underline" (click)="retry()">Reintentar</button>
+  </div>
+}
 <div class="bg-canvas text-ink">
 	<div class="container mx-auto grid gap-8 px-4 py-6 tabular-nums sm:py-8 lg:gap-10 lg:py-12">
 		<header class="grid gap-2">
@@ -81,7 +87,7 @@
 					</table>
 				} @else if (loading()) {
 					<div class="min-h-[18rem]" aria-hidden="true"></div>
-				} @else {
+				} @else if (!loadError()) {
 					<p class="text-ink-soft">Consulta cómo va la liga y descubre qué elecciones marcan la diferencia.</p>
 				}
 				<a routerLink="/fantasy/clasification" class="go mt-auto inline-flex min-h-12 items-center justify-center rounded-row border border-ink-soft bg-panel px-6 font-semibold text-ink after:absolute after:inset-0 after:z-10 after:content-[''] hover:bg-panel-alt">Ver clasificación completa</a>

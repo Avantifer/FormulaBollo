@@ -21,6 +21,9 @@ import { SpaceToUnderscorePipe } from '../../pipes/spaceToUnderscore.pipe';
   templateUrl: './select-drivers.component.html'
 })
 export class SelectDriversComponent {
+  @Input() invalid = false;
+  @Input() describedBy: string | undefined;
+
   private readonly driverApiService: DriverApiService = inject(DriverApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
 

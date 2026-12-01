@@ -13,6 +13,10 @@ import { FantasyTeamDetail, fantasyInitials, fantasyUserInitials } from '../fant
 })
 export class FantasyTeamDetailComponent {
   readonly detail = input<FantasyTeamDetail | null>(null);
+  readonly announcement = computed(() => {
+    const team = this.detail();
+    return team ? `Equipo de ${team.standing.username}, ${team.raceName}: ${team.election.points} puntos` : '';
+  });
   readonly mobile = input(false);
   readonly closed = output<void>();
   readonly images = inject(ImageService);

@@ -143,7 +143,7 @@ describe('FantasyClasificationComponent', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('LAYOUT fits 320–1296px in light and dark with long usernames and 44px mobile buttons', async () => {
+  it('S77 LAYOUT fits 320–1296px in light and dark with long usernames and 44px mobile buttons', async () => {
     const data = fantasyFixture();
     data.entries.filter(entry => entry.account.id === 1).forEach(entry => entry.account.username = 'UsuarioConUnNombreMuyLargoSinEspacios');
     load(data); await fixture.whenStable();
@@ -151,7 +151,7 @@ describe('FantasyClasificationComponent', () => {
       try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); } catch { return []; }
     }).join('\n');
     for (const dark of [false, true]) {
-      for (const width of [320, 390, 768, 1024, 1296]) {
+      for (const width of [320, 375, 390, 639, 640, 768, 1024, 1296]) {
         const frame = document.createElement('iframe');
         Object.assign(frame.style, { width: width + 'px', height: '1200px', border: '0' }); document.body.append(frame);
         try {
@@ -173,7 +173,13 @@ describe('FantasyClasificationComponent', () => {
               expect(rect.width).toBeGreaterThan(row.getBoundingClientRect().width / 2);
             }
             const filters = doc.querySelectorAll('.filters p-select');
-            expect(filters[0].getBoundingClientRect().top).toBe(filters[1].getBoundingClientRect().top);
+            if (width < 640) expect(filters[1].getBoundingClientRect().top).withContext('S77 stacked filters at ' + width).toBeGreaterThanOrEqual(filters[0].getBoundingClientRect().bottom);
+            else expect(filters[0].getBoundingClientRect().top).withContext('S77 side by side at ' + width).toBe(filters[1].getBoundingClientRect().top);
+            if (width === 375) {
+              const selected = filters[0].querySelector<HTMLElement>('.p-select-label')!;
+              expect(selected.textContent?.trim()).not.toBe('');
+              expect(selected.scrollWidth).withContext('S77 full selected season').toBeLessThanOrEqual(selected.clientWidth + 1);
+            }
           }
         } finally { frame.remove(); }
       }

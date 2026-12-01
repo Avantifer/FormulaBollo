@@ -56,14 +56,36 @@ describe('FantasyLoginComponent', () => {
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/fantasy']);
   });
 
-  it('shows the system toast and inline login error, clearing it when typing again', () => {
+  it('S36 S81 shows only an inline credential error, clearing it when typing again', () => {
     const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
     const firstTry = 'abc';
     input('fantasy-login-username', 'user'); input('fantasy-login-password', firstTry); button('Iniciar sesión').click();
     http.expectOne(req => req.url.endsWith('/account/login')).flush('failed', { status: 401, statusText: 'Unauthorized' }); fixture.detectChanges();
     expect(root().querySelector('[role="alert"]')!.textContent).toContain('No has podido entrar');
-    expect(toast).toHaveBeenCalledWith('Credenciales incorrectas.', jasmine.anything());
+    expect(root().querySelector('[role="alert"]')!.textContent).toContain('Revisa tu usuario y tu contraseña antes de intentarlo de nuevo.');
+    expect(toast).not.toHaveBeenCalled();
     input('fantasy-login-password', firstTry + 'd'); expect(root().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('preserves the login message after a different recovery failure', async () => {
+    input('fantasy-login-username', 'user');
+    input('fantasy-login-password', 'abc');
+    button('Iniciar sesión').click();
+    http.expectOne(req => req.url.endsWith('/account/login')).flush('failed', { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain('Revisa tu usuario y tu contraseña');
+
+    await open();
+    input('fantasy-login-mail', 'user@example.com');
+    button('Enviar enlace').click();
+    http.expectOne(req => req.url.endsWith('/account/recoverPassword')).flush('failed', { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se pudo conectar con el servidor');
+
+    button('Volver al inicio de sesión').click();
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain('Revisa tu usuario y tu contraseña');
+    expect(root().querySelector('[role="alert"]')?.textContent).not.toContain('No se pudo conectar con el servidor');
   });
 
   it('toggles password visibility with a pressed state', () => {
@@ -111,7 +133,8 @@ describe('FantasyLoginComponent', () => {
   it('shows recovery errors inline and preserves the input', async () => {
     await open(); input('fantasy-login-mail', 'unknown@example.com'); button('Enviar enlace').click();
     http.expectOne(req => req.url.endsWith('/account/recoverPassword')).flush('failed', { status: 400, statusText: 'Bad Request' }); fixture.detectChanges();
-    expect(root().querySelector('[role="alert"]')!.textContent).toContain('Correo incorrecto.');
+    expect(root().querySelector('[role="alert"]')!.textContent).toContain('No se pudo conectar con el servidor. Inténtalo de nuevo más tarde.');
+    expect(root().querySelector('#fantasy-login-mail')!.getAttribute('aria-invalid')).not.toBe('true');
     expect(root().querySelector<HTMLInputElement>('#fantasy-login-mail')!.value).toBe('unknown@example.com');
   });
 
@@ -162,4 +185,55 @@ describe('FantasyLoginComponent', () => {
     expect(fixture.componentInstance.step()).toBe('recover');
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('h1'));
   });
+
+  for (const status of [0, 429, 500, 503]) {
+    const detail = status === 429
+      ? 'Demasiados intentos. Espera un poco antes de volver a probar.'
+      : 'No se pudo conectar con el servidor. Inténtalo de nuevo más tarde.';
+    it(`S36 S81 login ${status} explains the failure once without a toast`, () => {
+      const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      input('fantasy-login-username', 'user'); input('fantasy-login-password', 'abc');
+      button('Iniciar sesión').click();
+      const request = http.expectOne(req => req.url.endsWith('/account/login'));
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else request.flush('failed', { status, statusText: 'Error' });
+      fixture.detectChanges();
+      const alerts = root().querySelectorAll('[role="alert"]');
+      expect(alerts.length).toBe(1);
+      expect(alerts[0]?.textContent).toContain('No has podido entrar.');
+      expect(alerts[0]?.textContent).toContain(detail);
+      expect(toast).not.toHaveBeenCalled();
+      input('fantasy-login-username', 'another');
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+    });
+    for (const sent of [false, true]) {
+      it(`S36 S81 recovery ${sent ? 'sent' : 'recover'} ${status} does not blame a valid email`, async () => {
+        const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+        await open();
+        if (sent) {
+          jasmine.clock().install(); jasmine.clock().mockDate(new Date());
+          try { send(); jasmine.clock().tick(60000); fixture.detectChanges(); }
+          finally { jasmine.clock().uninstall(); }
+          button('Reenviar enlace').click();
+        } else {
+          input('fantasy-login-mail', 'user@example.com'); button('Enviar enlace').click();
+        }
+        const request = http.expectOne(req => req.url.endsWith('/account/recoverPassword'));
+        if (status === 0) request.error(new ProgressEvent('error'));
+        else request.flush('failed', { status, statusText: 'Error' });
+        fixture.detectChanges();
+        const alerts = root().querySelectorAll('[role="alert"]');
+        expect(alerts.length).toBe(1);
+        expect(alerts[0]?.textContent).toContain(detail);
+        expect(alerts[0]?.textContent).not.toContain('Correo incorrecto.');
+        expect(root().querySelector('#fantasy-login-mail')?.getAttribute('aria-invalid')).not.toBe('true');
+        expect(toast).not.toHaveBeenCalled();
+        if (!sent) {
+          input('fantasy-login-mail', 'other@example.com');
+          expect(root().querySelector('[role="alert"]')).toBeNull();
+        }
+      });
+    }
+  }
+
 });

@@ -1,3 +1,5 @@
+import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
+import { CacheService } from '../../../../shared/services/cache.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { driverPointsFixture as unrankedFixture, provideComponentTesting } from '../../../../testing/component-test-providers';
@@ -143,14 +145,7 @@ describe('DriversRankingComponent', () => {
     expect(rows()[0].querySelector('.points-score strong')?.textContent).toBe('0');
   });
 
-  it('handles points errors with the existing fallback and finishes after driver errors', async () => {
-    results.and.returnValue(throwError(() => new Error('offline')));
-    drivers.and.returnValue(throwError(() => new Error('offline')));
-    await render();
-    expect(drivers).toHaveBeenCalled();
-    expect(rows().length).toBe(0);
-    expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
-  });
+
 
   it('renders one native stretched profile link per row and reserved lazy images', async () => {
     await render();
@@ -391,4 +386,44 @@ describe('DriversRankingComponent', () => {
       console.info('DRIVERS_POINTS: 1601 viewport widths, maximum misalignment=' + maximumMisalignment + 'px; overflowing widths=' + overflowingWidths.length);
     } finally { frame.remove(); }
   }, 15000);
+
+  for (const fallbackFailure of [false, true]) {
+    it(`S41 ${fallbackFailure ? 'fallback' : 'points'} failure shows retry without zero standings or toast`, async () => {
+      const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      results.and.returnValue(fallbackFailure ? of([]) : throwError(() => new Error('offline')));
+      if (fallbackFailure) drivers.and.returnValue(throwError(() => new Error('offline')));
+      await render();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('No se pudo cargar la clasificación.');
+      expect(rows()).toHaveSize(0);
+      if (!fallbackFailure) expect(drivers).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
+      results.and.returnValue(of(standings));
+      const retry = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Reintentar');
+      expect(retry).toBeDefined(); const before = results.calls.count(); retry?.click(); await render();
+      expect(results.calls.count()).toBe(before + 1);
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+      expect(rows().length).toBeGreaterThan(0);
+    });
+  }
+  it('S41 changing season clears the alert while the next request is pending', async () => {
+    results.and.returnValue(throwError(() => new Error('offline'))); await render();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    results.and.returnValue(new Subject());
+    fixture.componentRef.setInput('season', { ...driverPointsFixture.driver.season, number: 99 }); await render();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('p-skeleton')).not.toBeNull();
+  });
+  it('S41 publication refresh failure preserves the displayed standings without a toast', async () => {
+    const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+    TestBed.inject(CacheService).updateVersion(986);
+    await render(); const before = (fixture.nativeElement as HTMLElement).querySelector('ol')?.textContent;
+    results.and.returnValue(throwError(() => new Error('offline')));
+    TestBed.inject(CacheService).updateVersion(987); await render();
+    expect(results.calls.count()).toBeGreaterThan(1);
+    expect((fixture.nativeElement as HTMLElement).querySelector('ol')?.textContent).toBe(before);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
 });

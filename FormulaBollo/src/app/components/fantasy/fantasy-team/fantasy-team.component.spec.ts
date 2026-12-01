@@ -478,7 +478,7 @@ describe('FantasyTeamComponent', () => {
     api.getFantasyElection.and.returnValue(throwError(() => new Error('offline')));
     component.onRaceChange({ ...previous, id: 6, name: 'Rota' } as unknown as Race);
     fixture.detectChanges();
-    expect(component.savedState()).toBe('none');
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se ha podido cargar tu equipo de Rota.');
   });
 
   it('searches without caring about accents or case', async () => {
@@ -536,4 +536,63 @@ describe('FantasyTeamComponent', () => {
     component.onTabKey(new KeyboardEvent('keydown', { key: 'a' }), 'points');
     expect(component.chart()!.tab).toBe('points');
   });
+
+  for (const status of [0, 404, 500]) {
+    it(`S35 past election ${status} shows an alert instead of an empty team and retries`, async () => {
+      const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      api.getFantasyElection.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+      create(); await ready(); component.onRaceChange(previous as Race); await ready();
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se ha podido cargar tu equipo de Anterior.');
+      expect(root().textContent).not.toContain('No hay equipo guardado en Anterior');
+      expect(toast).not.toHaveBeenCalled();
+      const retry = Array.from(root().querySelectorAll('button')).find(b => b.textContent?.trim() === 'Reintentar');
+      expect(retry).toBeDefined();
+      api.getFantasyElection.and.returnValue(of(election()));
+      const before = api.getFantasyElection.calls.count(); retry?.click(); await ready();
+      expect(api.getFantasyElection.calls.count()).toBe(before + 1);
+      expect(api.getFantasyElection).toHaveBeenCalledWith(2);
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+      expect(root().textContent).toContain('Equipo guardado en Anterior');
+    });
+  }
+  for (const edited of [false, true]) {
+    it(`S35 draft retry ${edited ? 'preserves user edits' : 'prefills saved slots'} and clears its warning`, async () => {
+      const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      api.getElectionStatus.and.returnValue(of({ enabled: true }));
+      api.getFantasyElection.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      create(); await ready();
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se ha podido cargar tu equipo guardado. Si guardas ahora, sustituirás el anterior.');
+      expect(toast).not.toHaveBeenCalled();
+      if (edited) { press(add('Fernando')); }
+      const pending = new Subject<FantasyElection>(); api.getFantasyElection.and.returnValue(pending);
+      const retry = Array.from(root().querySelectorAll('button')).find(b => b.textContent?.trim() === 'Reintentar');
+      expect(retry).toBeDefined(); const before = api.getFantasyElection.calls.count(); retry?.click(); await ready();
+      expect(api.getFantasyElection.calls.count()).toBe(before + 1);
+      pending.next(election()); pending.complete(); await ready();
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+      expect(root().querySelector('section[aria-labelledby="slots-title"]')?.textContent).toContain(edited ? 'Fernando' : 'Moraga');
+      if (!edited) expect(root().querySelectorAll('button[aria-label^="Quitar"]').length).toBe(5);
+    });
+  }
+  it('S35 draft warning allows saving and does not leak into another race', async () => {
+    api.getElectionStatus.and.returnValue(of({ enabled: true }));
+    api.getFantasyElection.and.callFake(id => id === 3 ? throwError(() => new Error('offline')) : of(null));
+    create(); await ready(); fillTeam();
+    expect(root().querySelector('[role="alert"]')).not.toBeNull();
+    expect(saveButton().disabled).toBeFalse();
+    component.onRaceChange(previous as Race); await ready();
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+    expect(root().textContent).toContain('No hay equipo guardado en Anterior');
+  });
+  it('S57 chart accessible name contains every visible points and formatted price value', async () => {
+    api.getDriverPoints.and.returnValue(of([{ race: { name: 'A' }, points: 10 }, { race: { name: 'B' }, points: 20 }] as FantasyPointsDriver[]));
+    api.getDriverPrices.and.returnValue(of([{ race: { name: 'A' }, price: 5 * M }, { race: { name: 'B' }, price: 9 * M }] as FantasyPricesDriver[]));
+    create(); await ready(); component.openChart(drivers[0]); await ready();
+    const chart = () => document.body.querySelector('[role="img"]');
+    expect(chart()?.getAttribute('aria-label')).toBe('Gráfico de puntos de Moraga: A 10, B 20');
+    const prices = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(b => b.textContent?.includes('Precio'));
+    expect(prices).toBeDefined(); prices?.click(); await ready();
+    expect(chart()?.getAttribute('aria-label')).toBe('Gráfico de precio de Moraga: A $5M, B $9M');
+  });
+
 });

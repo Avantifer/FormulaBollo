@@ -1,5 +1,7 @@
 <form [formGroup]="driversForm">
 	<p-select
+    [invalid]="invalid"
+    [pt]="{ label: { 'aria-invalid': invalid ? 'true' : undefined, 'aria-describedby': describedBy } }"
 		[ariaLabel]="ariaLabel"
 		formControlName="driver"
 		[options]="drivers()"

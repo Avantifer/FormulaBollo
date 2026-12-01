@@ -6,7 +6,7 @@
 			<p class="text-sm leading-relaxed text-ink-soft">Entra para elegir tu equipo y seguir tus puntos.</p>
 		</header>
 		@if (loginError()) {
-			<div class="auth-alert mb-[23px] flex gap-[11px] rounded-panel border border-rule border-l-[6px] border-l-sector-down bg-panel px-3.5 py-[13px] text-[13px] [&>i]:mt-[3px] [&>i]:text-sector-down [&_p]:mt-[5px] [&_p]:text-xs [&_p]:text-ink-soft" role="alert"><i class="pi pi-times-circle" aria-hidden="true"></i><div><strong>No has podido entrar.</strong><p>Revisa tu usuario y tu contraseña antes de intentarlo de nuevo.</p></div></div>
+			<div class="auth-alert mb-[23px] flex gap-[11px] rounded-panel border border-rule border-l-[6px] border-l-sector-down bg-panel px-3.5 py-[13px] text-[13px] [&>i]:mt-[3px] [&>i]:text-sector-down [&_p]:mt-[5px] [&_p]:text-xs [&_p]:text-ink-soft" role="alert"><i class="pi pi-times-circle" aria-hidden="true"></i><div><strong>No has podido entrar.</strong><p>{{ loginErrorDetail() }}</p></div></div>
 		}
 		<form [formGroup]="loginForm" (ngSubmit)="login()" class="auth-form grid gap-5" aria-label="Iniciar sesión">
 			<div class="auth-field">
@@ -33,15 +33,16 @@
 				<h1 #stepHeading tabindex="-1" class="my-3 font-display text-[34px] leading-[1.05] font-bold uppercase tracking-[.015em] md:text-[40px]">Recuperar contraseña</h1>
 				<p class="text-sm leading-relaxed text-ink-soft">Introduce tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.</p>
 			</header>
+			@if (recoveryError()) { <p class="auth-error mb-4 text-sm text-sector-down" role="alert">{{ recoveryErrorDetail() }}</p> }
 			<form [formGroup]="mailForm" (ngSubmit)="recoverPassword()" class="auth-form grid gap-5" aria-label="Solicitar enlace de recuperación">
 				<div class="auth-field">
 					<label class="mb-2 block text-[13px] font-semibold" for="fantasy-login-mail">Correo electrónico</label>
 					<p-iconfield>
 						<p-inputicon class="pi pi-envelope text-ink-soft!" aria-hidden="true" />
-						<input pInputText id="fantasy-login-mail" type="email" formControlName="mail" autocomplete="email" placeholder="tu@email.com" [attr.aria-invalid]="recoveryError() || (mailForm.controls.mail.invalid && (mailForm.controls.mail.dirty || mailForm.controls.mail.touched))" [attr.aria-describedby]="recoveryError() || (mailForm.controls.mail.invalid && (mailForm.controls.mail.dirty || mailForm.controls.mail.touched)) ? 'fantasy-login-mail-error' : null" class="h-12! w-full min-w-0 text-base! aria-invalid:border-sector-down! md:text-sm!">
+						<input pInputText id="fantasy-login-mail" type="email" formControlName="mail" autocomplete="email" placeholder="tu@email.com" [attr.aria-invalid]="mailForm.controls.mail.invalid && (mailForm.controls.mail.dirty || mailForm.controls.mail.touched)" [attr.aria-describedby]="mailForm.controls.mail.invalid && (mailForm.controls.mail.dirty || mailForm.controls.mail.touched) ? 'fantasy-login-mail-error' : null" class="h-12! w-full min-w-0 text-base! aria-invalid:border-sector-down! md:text-sm!">
 					</p-iconfield>
-					@if (recoveryError() || (mailForm.controls.mail.invalid && (mailForm.controls.mail.dirty || mailForm.controls.mail.touched))) {
-						<p id="fantasy-login-mail-error" class="auth-error mt-2 flex items-baseline gap-[7px] text-xs text-sector-down" [attr.role]="recoveryError() ? 'alert' : null"><i class="pi pi-times-circle" aria-hidden="true"></i>Correo incorrecto.</p>
+					@if (mailForm.controls.mail.invalid && (mailForm.controls.mail.dirty || mailForm.controls.mail.touched)) {
+						<p id="fantasy-login-mail-error" class="auth-error mt-2 flex items-baseline gap-[7px] text-xs text-sector-down"><i class="pi pi-times-circle" aria-hidden="true"></i>Correo incorrecto.</p>
 					}
 				</div>
 				<button type="submit" class="auth-primary flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft" [disabled]="!mailValue().mail || mailForm.invalid || pending()">Enviar enlace<i class="pi pi-arrow-right" aria-hidden="true"></i></button>
@@ -58,7 +59,7 @@
 			<section class="rounded-panel border border-rule border-l-4 border-l-sector-up bg-panel p-[18px]" aria-label="Enlace enviado" role="status">
 				<h2 class="font-display text-xl font-semibold uppercase">Enlace enviado</h2><p class="mt-4 text-xs text-ink-soft">Enviado a</p><strong class="mt-1 block wrap-anywhere">{{ sentEmail() }}</strong><p class="mt-4 text-xs text-ink-soft">Revisa también la carpeta de spam.</p>
 			</section>
-			@if (recoveryError()) { <p class="auth-error my-4 mt-2 flex items-baseline gap-[7px] text-xs text-sector-down" role="alert"><i class="pi pi-times-circle" aria-hidden="true"></i>Correo incorrecto.</p> }
+			@if (recoveryError()) { <p class="auth-error my-4 mt-2 flex items-baseline gap-[7px] text-xs text-sector-down" role="alert"><i class="pi pi-times-circle" aria-hidden="true"></i>{{ recoveryErrorDetail() }}</p> }
 			<button type="button" class="auth-primary mt-6 flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft" [disabled]="remaining() > 0 || pending()" (click)="recoverPassword()">Reenviar enlace<i class="pi pi-arrow-right" aria-hidden="true"></i></button>
 			<p class="sr-only" aria-live="polite">{{ countdownAnnouncement() }}</p>
 			@if (remaining()) { <p class="mt-4 text-center text-xs text-ink-soft" aria-hidden="true"><i class="pi pi-clock mr-2"></i>Disponible en <strong>{{ remaining() }} s</strong></p> }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, Signal, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, Signal, signal, WritableSignal } from '@angular/core';
 import { SelectDriversComponent } from '../../../../shared/components/select-drivers/select-drivers.component';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { SelectPenaltySeveritiesComponent } from '../../../../shared/components/select-penalty-severities/select-penalty-severities.component';
@@ -43,10 +43,12 @@ import { TableModule } from 'primeng/table';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminPenaltiesComponent {
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly penaltyApiService: PenaltiesApiService = inject(PenaltiesApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
   private readonly utilsService: UtilsService = inject(UtilsService);
 
+  readonly submitted = signal(false);
   readonly actualSeason: Season = environment.seasonActual;
   penaltySeveritySelected: PenaltySeverity | undefined;
   driverSelected: Driver | undefined;
@@ -65,16 +67,19 @@ export class AdminPenaltiesComponent {
   private readonly destroy$: Subject<void> = new Subject<void>();
 
   onPenaltySeverityChange(newPenaltySeverity: PenaltySeverity): void {
+    this.changeDetector.markForCheck();
     this.penaltySeveritySelected = newPenaltySeverity;
     this.getPenaltiesPerDriverAndPerRace();
   }
 
   onDriverChange(newDriver: Driver): void {
+    this.changeDetector.markForCheck();
     this.driverSelected = newDriver;
     this.getPenaltiesPerDriverAndPerRace();
   }
 
   onRaceChange(newRace: Race): void {
+    this.changeDetector.markForCheck();
     this.raceSelected = newRace;
     this.getPenaltiesPerDriverAndPerRace();
   }
@@ -95,19 +100,8 @@ export class AdminPenaltiesComponent {
   }
 
   private isValidForm(): boolean {
-    const validations: { condition: boolean; message: string }[] = [
-      { condition: !!this.raceSelected, message: 'Necesitas poner alguna carrera' },
-      { condition: !!this.driverSelected, message: 'Necesitas poner el piloto' },
-      { condition: !!this.penaltySeveritySelected, message: 'Necesitas poner alguna gravedad' }
-    ];
-
-    for (const { condition, message } of validations) {
-      if (!condition) {
-        this.messageInfoService.showWarn(message);
-        return false;
-      }
-    }
-    return true;
+    this.submitted.set(true);
+    return !!this.raceSelected && !!this.driverSelected && !!this.penaltySeveritySelected;
   }
 
   getPenaltiesPerDriverAndPerRace(): void {

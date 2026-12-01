@@ -1,3 +1,5 @@
+import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
+import { CacheService } from '../../../../shared/services/cache.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { provideComponentTesting, teamPointsFixture as unrankedFixture } from '../../../../testing/component-test-providers';
@@ -182,17 +184,7 @@ describe('TeamsRankingComponent', () => {
     expect(fallback.observed).toBeFalse();
   });
 
-  it('handles errors through UtilsService and finishes loading even when the fallback fails', async () => {
-    const error = new Error('offline');
-    const handler = spyOn(TestBed.inject(UtilsService), 'handleError').and.callThrough();
-    results.and.returnValue(throwError(() => error));
-    teams.and.returnValue(throwError(() => error));
-    await render();
-    expect(handler).toHaveBeenCalledWith(ERROR_TEAM_FETCH, error, []);
-    expect(handler).toHaveBeenCalledTimes(2);
-    expect(rows()).toHaveSize(0);
-    expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
-  });
+
 
   it('renders one accessible team link and decorative car with dimensions per row', async () => {
     await render();
@@ -293,4 +285,44 @@ describe('TeamsRankingComponent', () => {
       }
     }
   });
+
+  for (const fallbackFailure of [false, true]) {
+    it(`S41 ${fallbackFailure ? 'fallback' : 'points'} failure shows retry without zero standings or toast`, async () => {
+      const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      results.and.returnValue(fallbackFailure ? of([]) : throwError(() => new Error('offline')));
+      if (fallbackFailure) teams.and.returnValue(throwError(() => new Error('offline')));
+      await render();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('No se pudo cargar la clasificación.');
+      expect(rows()).toHaveSize(0);
+      if (!fallbackFailure) expect(teams).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
+      results.and.returnValue(of(examples));
+      const retry = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Reintentar');
+      expect(retry).toBeDefined(); const before = results.calls.count(); retry?.click(); await render();
+      expect(results.calls.count()).toBe(before + 1);
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+      expect(rows().length).toBeGreaterThan(0);
+    });
+  }
+  it('S41 changing season clears the alert while the next request is pending', async () => {
+    results.and.returnValue(throwError(() => new Error('offline'))); await render();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    results.and.returnValue(new Subject());
+    fixture.componentRef.setInput('season', { ...teamPointsFixture.team.season, number: 99 }); await render();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('p-skeleton')).not.toBeNull();
+  });
+  it('S41 publication refresh failure preserves the displayed standings without a toast', async () => {
+    const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+    TestBed.inject(CacheService).updateVersion(986);
+    await render(); const before = (fixture.nativeElement as HTMLElement).querySelector('ol')?.textContent;
+    results.and.returnValue(throwError(() => new Error('offline')));
+    TestBed.inject(CacheService).updateVersion(987); await render();
+    expect(results.calls.count()).toBeGreaterThan(1);
+    expect((fixture.nativeElement as HTMLElement).querySelector('ol')?.textContent).toBe(before);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
 });
