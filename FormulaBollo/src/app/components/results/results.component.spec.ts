@@ -847,4 +847,16 @@ describe('ResultsComponent', () => {
       }
     }
   }, 30000);
+
+  it('S55 renders Aviso text and icon with neutral league color in the penalties tab', () => {
+    penalties.getPenaltiesByRace.and.returnValue(of([{ ...penalty, penaltySeverity: { id: 1, severity: 'Aviso' } }]));
+    render();
+    const penaltiesTab = Array.from(root().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(button => button.textContent?.includes('Penalizaciones'));
+    expect(penaltiesTab).toBeDefined(); penaltiesTab?.click(); render();
+    const severity = root().querySelector('.severity'); const icon = root().querySelector('.severity-icon');
+    expect(severity?.textContent).toContain('Aviso');
+    expect(severity?.classList).toContain('text-ink-soft'); expect(icon?.classList).toContain('text-ink-soft');
+    expect(root().querySelector('.text-fantasy-text')).toBeNull();
+  });
+
 });

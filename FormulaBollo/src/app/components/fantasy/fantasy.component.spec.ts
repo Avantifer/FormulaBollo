@@ -1,3 +1,4 @@
+import { CacheService } from '../../../shared/services/cache.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
@@ -98,25 +99,26 @@ describe('FantasyComponent', () => {
       }
     });
 
-    it('degrades silently when the seasons request fails', () => {
+    it('S40 shows an initial seasons failure with retry', () => {
       http.expectOne(request => request.url.endsWith('/seasons/fantasy')).flush('failed', { status: 500, statusText: 'Error' });
       fixture.detectChanges();
 
       expect(root().querySelector('table')).toBeNull();
-      expect(root().querySelector('[role="alert"]')).toBeNull();
-      expect(root().textContent).toContain('Consulta cómo va la liga');
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se han podido cargar los datos de Fantasy.');
+      expect(root().textContent).not.toContain('Consulta cómo va la liga');
       expect(root().textContent).not.toContain('Temporada ');
       expect(root().querySelectorAll('details').length).toBe(4);
     });
 
-    it('degrades silently when the classification fails and when there is no Fantasy season', () => {
+    it('S40 distinguishes an initial classification failure from an empty season', () => {
       http.expectOne(request => request.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
       http.expectOne(request => request.url.endsWith('/fantasy/clasification')).flush('failed', { status: 503, statusText: 'Error' });
       http.expectOne(request => request.url.endsWith('/races/all')).flush([]);
       fixture.detectChanges();
 
       expect(root().querySelector('table')).toBeNull();
-      expect(root().querySelectorAll('li.border-dashed').length).toBe(5);
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se han podido cargar los datos de Fantasy.');
+      expect(root().textContent).not.toContain('Consulta cómo va la liga');
     });
 
     it('does not request the classification when there are no Fantasy seasons', () => {
@@ -125,6 +127,7 @@ describe('FantasyComponent', () => {
 
       http.expectNone(request => request.url.endsWith('/fantasy/clasification'));
       expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelector('[role="alert"]')).toBeNull();
     });
   });
 
@@ -167,7 +170,7 @@ describe('FantasyComponent', () => {
     });
   });
 
-  it('keeps the calendar without dates when the races request fails', () => {
+  it('S40 keeps classification but reports the initial calendar failure', () => {
     create();
     http.expectOne(request => request.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
     http.expectOne(request => request.url.endsWith('/fantasy/clasification')).flush(fantasyFixture());
@@ -178,6 +181,7 @@ describe('FantasyComponent', () => {
     expect(next.textContent).toContain('Monza');
     expect(next.textContent).not.toMatch(/\d{2}:\d{2}/);
     expect(root().querySelectorAll('tbody tr').length).toBe(3);
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se han podido cargar los datos de Fantasy.');
   });
 
   it('does not wait for the calendar to show the classification and adds the dates when they arrive', () => {
@@ -231,4 +235,75 @@ describe('FantasyComponent', () => {
     expect(root().querySelector('a.go')!.getAttribute('href')).toBe('/fantasy/team');
     expect(hrefs()).toEqual(['/fantasy/team', '/fantasy/clasification']);
   });
+
+  for (const failed of ['seasons', 'classification', 'races']) {
+    it(`S40 retries initial ${failed} failure and removes the notice after success`, () => {
+      create();
+      const fail = { status: 503, statusText: 'Unavailable' };
+      if (failed === 'seasons') http.expectOne(r => r.url.endsWith('/seasons/fantasy')).flush('offline', fail);
+      else {
+        http.expectOne(r => r.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
+        const classification = http.expectOne(r => r.url.endsWith('/fantasy/clasification'));
+        const races = http.expectOne(r => r.url.endsWith('/races/all'));
+        if (failed === 'classification') { classification.flush('offline', fail); races.flush([]); }
+        else { classification.flush(fantasyFixture()); races.flush('offline', fail); }
+      }
+      fixture.detectChanges();
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se han podido cargar los datos de Fantasy.');
+      const retry = Array.from(root().querySelectorAll('button')).find(b => b.textContent?.trim() === 'Reintentar');
+      expect(retry).toBeDefined();
+      TestBed.inject(CacheService).clearCache();
+      retry?.click();
+      load();
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+      expect(root().querySelectorAll('tbody tr').length).toBe(3);
+    });
+  }
+
+
+  for (const failed of ['seasons', 'classification', 'races']) {
+    it(`keeps retry working after initial and publication ${failed} failures`, () => {
+      create();
+      const cache = TestBed.inject(CacheService);
+      cache.updateVersion(10);
+      const unavailable = { status: 503, statusText: 'Unavailable' };
+      const failLoad = () => {
+        const seasons = http.expectOne(r => r.url.endsWith('/seasons/fantasy'));
+        if (failed === 'seasons') seasons.flush('offline', unavailable);
+        else {
+          seasons.flush([{ number: 2 }]);
+          http.expectOne(r => r.url.endsWith('/fantasy/clasification'))
+            .flush(failed === 'classification' ? 'offline' : fantasyFixture(), failed === 'classification' ? unavailable : undefined);
+          http.expectOne(r => r.url.endsWith('/races/all'))
+            .flush(failed === 'races' ? 'offline' : [], failed === 'races' ? unavailable : undefined);
+        }
+        fixture.detectChanges();
+        expect(root().querySelector('[role="alert"]')?.textContent).toContain('No se han podido cargar los datos de Fantasy.');
+      };
+
+      failLoad();
+      cache.updateVersion(11);
+      failLoad();
+      cache.clearCache();
+      root().querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+      load();
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+      expect(root().querySelectorAll('tbody tr').length).toBe(3);
+    });
+  }
+
+  it('S40 failed publication refresh keeps the existing classification and calendar', () => {
+    create(); const cache = TestBed.inject(CacheService); cache.updateVersion(10); load();
+    const before = root().querySelector('table')?.textContent;
+    const calendar = root().querySelector('ol[aria-label="Próximas carreras"]')?.textContent;
+    cache.updateVersion(11);
+    http.expectOne(r => r.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
+    http.expectOne(r => r.url.endsWith('/fantasy/clasification')).flush('offline', { status: 503, statusText: 'Unavailable' });
+    http.expectOne(r => r.url.endsWith('/races/all')).flush('offline', { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(root().querySelector('table')?.textContent).toBe(before);
+    expect(root().querySelector('ol[aria-label="Próximas carreras"]')?.textContent).toBe(calendar);
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+  });
+
 });

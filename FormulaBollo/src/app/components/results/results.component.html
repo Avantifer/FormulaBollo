@@ -157,7 +157,7 @@
 									<tr class="border-b border-rule last:border-b-0">
 										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Piloto</span><ng-container [ngTemplateOutlet]="person" [ngTemplateOutletContext]="{ $implicit: penalty.driver }" /></td>
 										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Equipo</span><span class="flex items-center gap-2 text-ink-soft"><span class="team-dot" [class]="'bg-' + (penalty.driver.team.name | SpaceToUnderscore)" aria-hidden="true"></span>{{ penalty.driver.team.name }}</span></td>
-										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Tipo</span><span class="severity flex items-center gap-2 font-semibold" [class]="penalty.penaltySeverity.severity === 'Grave' ? 'text-sector-down' : penalty.penaltySeverity.severity === 'Leve' ? 'text-warn' : 'text-fantasy-text'"><ng-container [ngTemplateOutlet]="severityIcon" [ngTemplateOutletContext]="{ $implicit: penalty.penaltySeverity.severity }" />{{ penalty.penaltySeverity.severity }}</span></td>
+										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Tipo</span><span class="severity flex items-center gap-2 font-semibold" [class]="penalty.penaltySeverity.severity === 'Grave' ? 'text-sector-down' : penalty.penaltySeverity.severity === 'Leve' ? 'text-warn' : 'text-ink-soft'"><ng-container [ngTemplateOutlet]="severityIcon" [ngTemplateOutletContext]="{ $implicit: penalty.penaltySeverity.severity }" />{{ penalty.penaltySeverity.severity }}</span></td>
 										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Motivo</span>{{ penalty.reason }}</td>
 									</tr>
 								}
@@ -215,7 +215,7 @@
 	@if (severity === 'Grave') {
 		<svg class="severity-icon shrink-0 text-sector-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3-5 5v8l5 5h8l5-5V8l-5-5Z"></path><path d="M12 7v6m0 3v1"></path></svg>
 	} @else {
-		<i class="severity-icon pi shrink-0" [class]="severity === 'Leve' ? 'pi-exclamation-triangle text-warn' : 'pi-info-circle text-fantasy-text'" aria-hidden="true"></i>
+		<i class="severity-icon pi shrink-0" [class]="severity === 'Leve' ? 'pi-exclamation-triangle text-warn' : 'pi-info-circle text-ink-soft'" aria-hidden="true"></i>
 	}
 </ng-template>
 <ng-template #skeleton>

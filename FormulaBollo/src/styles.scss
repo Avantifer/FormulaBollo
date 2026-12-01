@@ -8,6 +8,18 @@
 @use "@fontsource/barlow-condensed/latin-700.css";
 @use "@fontsource-variable/geist/wght.css";
 
+@font-face {
+  font-family: 'primeicons';
+  font-display: swap;
+  src: url('primeicons/fonts/primeicons.woff2') format('woff2'),
+       url('primeicons/fonts/primeicons.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+}
+
+:root:has(header.fantasyHeader) { --focus: var(--fantasy-text); }
+:root:has(header.fantasyHeader) :is(header, footer, .zone-dark, .welcome, .bg-pit) { --focus: #6EA0FF; }
+
 @plugin 'tailwindcss-primeui';
 @layer tailwind, primeng;
 

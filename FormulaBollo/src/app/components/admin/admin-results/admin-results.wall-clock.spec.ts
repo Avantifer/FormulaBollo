@@ -130,7 +130,12 @@ describe('Admin results Madrid wall-clock HTTP contract', () => {
       expect(otherRace.dateStart).toBe('2025-03-09T02:30:00');
       edit(null);
       component.saveResults();
-      expect(warn).toHaveBeenCalledWith('Necesitas poner la fecha de la carrera');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+        .toContain('Necesitas poner la fecha de la carrera');
+      expect(fixture.nativeElement.querySelector('input#race-date')?.getAttribute('aria-invalid')).toBe('true');
+      expect(warn).not.toHaveBeenCalled();
       http.expectNone(request => request.method === 'PUT');
     });
   }

@@ -1,3 +1,4 @@
+import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { driverPointsFixture, provideComponentTesting } from '../../../../testing/component-test-providers';
@@ -57,7 +58,7 @@ describe('AdminPenaltiesComponent', () => {
     const driver = driverPointsFixture.driver;
     const race = new Race(11, 'Carrera A', '', '', new Date('2026-05-01'), driver.season, 1);
     const severities = ['Aviso', 'Leve', 'Grave'];
-    const colors = ['text-fantasy-text', 'text-warn', 'text-sector-down'];
+    const colors = ['text-ink-soft', 'text-warn', 'text-sector-down'];
     const penalties = severities.map((severity, index) =>
       new Penalty(index + 1, race, driver, `Motivo ${index + 1}`, { id: index + 1, severity }, driver.season));
     TestBed.inject(HttpTestingController)
@@ -82,4 +83,57 @@ describe('AdminPenaltiesComponent', () => {
       expect(cells[3].textContent).toContain(penalties[index].reason);
     });
   });
+
+  it('S56 associates the penalty reason label with the textarea', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector<HTMLLabelElement>('label[for="penalty-reason"]');
+    expect(label?.textContent?.trim()).toBe('Razón de la penalización');
+    expect(label?.control).toBe(root.querySelector('textarea'));
+    expect(root.querySelector('textarea')?.id).toBe('penalty-reason');
+  });
+  it('S55 uses neutral league color for the information button and dialog icon', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const info = root.querySelector<HTMLButtonElement>('button[aria-label="Información sobre múltiples penalizaciones"]')!;
+    expect(info.classList).toContain('text-ink-soft');
+    info.click(); fixture.detectChanges(); await fixture.whenStable();
+    const icon = root.querySelector('[role="dialog"] .pi-exclamation-triangle');
+    expect(icon).not.toBeNull(); expect(icon?.classList).toContain('text-ink-soft');
+    expect(root.querySelector('.text-fantasy-text')).toBeNull();
+  });
+  it('S78 penalties shows all missing fields inline on their focusable controls and clears each independently', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const toast = spyOn(TestBed.inject(MessageInfoService), 'showWarn');
+    root.querySelector<HTMLButtonElement>('p-button.savePenalties button')!.click(); fixture.detectChanges();
+    const fields = [
+      ['select-races', 'Necesitas poner alguna carrera'],
+      ['select-drivers', 'Necesitas poner el piloto'],
+      ['select-penalty-severities', 'Necesitas poner alguna gravedad'],
+    ];
+    for (const [selector, message] of fields) {
+      const control = root.querySelector<HTMLElement>(selector + ' [role="combobox"]');
+      expect(control).not.toBeNull();
+      expect(control?.tabIndex).toBeGreaterThanOrEqual(0);
+      expect(control?.getAttribute('aria-invalid')).toBe('true');
+      const ids = control?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+      expect(ids.length).toBeGreaterThan(0);
+      const alerts = ids.map(id => root.querySelector('[id="' + id + '"]'));
+      expect(alerts.some(alert => alert?.getAttribute('role') === 'alert' && alert.textContent?.includes(message))).toBeTrue();
+      expect(root.textContent).toContain(message);
+    }
+    expect(toast).not.toHaveBeenCalled();
+    const driver = driverPointsFixture.driver;
+    component.onRaceChange(new Race(11, 'Carrera A', '', '', new Date(), driver.season, 0));
+    fixture.changeDetectorRef.markForCheck(); fixture.detectChanges();
+    expect(root.textContent).not.toContain(fields[0][1]);
+    expect(root.textContent).toContain(fields[1][1]); expect(root.textContent).toContain(fields[2][1]);
+    expect(root.querySelector('select-races [role="combobox"]')?.getAttribute('aria-invalid')).not.toBe('true');
+    component.onDriverChange(driver); fixture.changeDetectorRef.markForCheck(); fixture.detectChanges();
+    expect(root.textContent).not.toContain(fields[1][1]); expect(root.textContent).toContain(fields[2][1]);
+    component.onPenaltySeverityChange({ id: 1, severity: 'Aviso' });
+    fixture.changeDetectorRef.markForCheck(); fixture.detectChanges();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('[aria-invalid="true"]')).toBeNull();
+    TestBed.inject(HttpTestingController).expectNone(req => req.method === 'PUT');
+  });
+
 });

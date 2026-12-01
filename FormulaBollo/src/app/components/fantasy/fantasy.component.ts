@@ -1,9 +1,9 @@
 import { CacheService } from '../../../shared/services/cache.service';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { catchError, defer, map, of, switchMap } from 'rxjs';
+import { catchError, defer, EMPTY, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
 import { ImageService } from '../../../shared/services/image.service';
 import { AuthJWTService } from '../../../shared/services/authJWT.service';
 import { FantasyApiService } from '../../../shared/services/api/fantasy-api.service';
@@ -41,19 +41,34 @@ export class FantasyComponent {
   readonly isLogged: boolean = inject(AuthJWTService).isLogged();
   readonly startLink: string = this.isLogged ? '/fantasy/team' : '/fantasy/register';
 
+  private readonly retryRequests = new Subject<void>();
+  private readonly seasonError = signal(false);
+  private readonly racesError = signal(false);
+  readonly loadError = computed(() => this.seasonError() || this.racesError());
+
+  retry(): void { this.retryRequests.next(); }
+
   private readonly seasonNumber$ = defer(() => this.seasonsApi.getSeasonOfFantasy()).pipe(
     map(seasons => Math.max(0, ...seasons.map(season => season.number)))
   );
 
-  readonly season = toSignal(this.cache.refreshOnPublish(refresh => this.seasonNumber$.pipe(
-    switchMap(number => number ? this.fantasyApi.getFantasyClasification(number).pipe(map(buildFantasySeason)) : of(null)),
-    catchError(error => { if (refresh) throw error; return of(null); })
+  readonly season = toSignal(this.cache.refreshOnPublish(refresh => this.retryRequests.pipe(
+    startWith(undefined),
+    switchMap(() => this.seasonNumber$.pipe(
+      switchMap(number => number ? this.fantasyApi.getFantasyClasification(number).pipe(map(buildFantasySeason)) : of(null)),
+      tap(() => this.seasonError.set(false)),
+      catchError(() => { if (refresh && !this.seasonError()) return EMPTY; this.seasonError.set(true); return of(null); })
+    ))
   )), { initialValue: undefined });
   readonly loading = computed(() => this.season() === undefined);
 
-  private readonly races = toSignal(this.cache.refreshOnPublish(refresh => this.seasonNumber$.pipe(
-    switchMap(number => number ? this.raceApi.getAllRaces(number) : of([] as Race[])),
-    catchError(error => { if (refresh) throw error; return of([] as Race[]); })
+  private readonly races = toSignal(this.cache.refreshOnPublish(refresh => this.retryRequests.pipe(
+    startWith(undefined),
+    switchMap(() => this.seasonNumber$.pipe(
+      switchMap(number => number ? this.raceApi.getAllRaces(number) : of([] as Race[])),
+      tap(() => this.racesError.set(false)),
+      catchError(() => { if (refresh && !this.racesError()) return EMPTY; this.racesError.set(true); return of([] as Race[]); })
+    ))
   )), { initialValue: [] as Race[] });
 
   readonly top = computed(() => this.season()?.total.slice(0, 5) ?? []);

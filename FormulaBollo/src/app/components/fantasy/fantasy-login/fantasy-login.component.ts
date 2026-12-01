@@ -10,7 +10,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Subject, takeUntil } from 'rxjs';
 import { AccountApiService } from '../../../../shared/services/api/account-api.service';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
-import { ERROR_LOGIN_CREDENTIALS, ERROR_RECOVER_PASSWORD } from '../../../constants';
 import { FantasyAuthLayoutComponent } from '../fantasy-auth-layout/fantasy-auth-layout.component';
 import { FantasyPasswordFieldComponent } from '../fantasy-password-field/fantasy-password-field.component';
 
@@ -43,6 +42,8 @@ export class FantasyLoginComponent {
   readonly mailValue = toSignal(this.mailForm.valueChanges, { initialValue: this.mailForm.getRawValue() });
   readonly step = signal<'login' | 'recover' | 'sent'>('login');
   readonly loginError = signal(false);
+  readonly loginErrorDetail = signal('');
+  readonly recoveryErrorDetail = signal('');
   readonly recoveryError = signal(false);
   readonly pending = signal(false);
   readonly remaining = signal(0);
@@ -125,9 +126,15 @@ export class FantasyLoginComponent {
       error: error => {
         this.pending.set(false);
         this.loginError.set(true);
-        this.messageInfoService.showError(ERROR_LOGIN_CREDENTIALS, error);
+        this.loginErrorDetail.set(this.errorMessage(error.status, true));
       }
     });
+  }
+
+  private errorMessage(status: number, login = false): string {
+    if (login && status === 401) return 'Revisa tu usuario y tu contraseña antes de intentarlo de nuevo.';
+    return status === 429 ? 'Demasiados intentos. Espera un poco antes de volver a probar.'
+      : 'No se pudo conectar con el servidor. Inténtalo de nuevo más tarde.';
   }
 
   recoverPassword(): void {
@@ -148,7 +155,7 @@ export class FantasyLoginComponent {
       error: error => {
         this.pending.set(false);
         this.recoveryError.set(true);
-        this.messageInfoService.showError(ERROR_RECOVER_PASSWORD, error);
+        this.recoveryErrorDetail.set(this.errorMessage(error.status));
       }
     });
   }

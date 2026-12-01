@@ -212,7 +212,7 @@ describe('AdminResultsComponent', () => {
         }
         component.saveResults();
         expect(sprint ? sprintApi.saveSprints : raceApi.closeRace).not.toHaveBeenCalled();
-        expect(messages.showWarn).toHaveBeenCalledWith(jasmine.stringMatching(/duplicado/i));
+        expectInlineWarning(/duplicado/i);
       });
     }
 
@@ -222,7 +222,7 @@ describe('AdminResultsComponent', () => {
       clickControl('Añadir piloto que no terminó');
       component.saveResults();
       expect(sprint ? sprintApi.saveSprints : raceApi.closeRace).not.toHaveBeenCalled();
-      expect(messages.showWarn).toHaveBeenCalledWith('Debes seleccionar al menos un piloto');
+      expectInlineWarning('Debes seleccionar al menos un piloto');
       chooseRetired(0, drivers[0]);
       component.saveResults();
       expect(participants(sprint)).toEqual([[1, null]]);
@@ -236,7 +236,7 @@ describe('AdminResultsComponent', () => {
       else component.onDriverChangeFastLap(drivers[1]);
       component.saveResults();
       expect(raceApi.closeRace).not.toHaveBeenCalled();
-      expect(messages.showWarn).toHaveBeenCalledWith(jasmine.stringMatching(/(pole|vuelta rápida).*parrilla.*lista/i));
+      expectInlineWarning(/(pole|vuelta rápida).*parrilla.*lista/i);
     });
   }
 
@@ -257,7 +257,8 @@ describe('AdminResultsComponent', () => {
     ]));
     component.onRaceChange(race);
     component.saveResults();
-    expect(messages.showWarn).toHaveBeenCalledOnceWith('Necesitas poner el piloto con la vuelta rápida');
+    expectInlineWarning('Necesitas poner el piloto con la vuelta rápida');
+    expectInlineWarning('Necesitas poner el piloto con la pole');
     expect(raceApi.closeRace).not.toHaveBeenCalled();
     expect(resultApi.saveResults).not.toHaveBeenCalled();
   });
@@ -269,7 +270,7 @@ describe('AdminResultsComponent', () => {
       ]));
       component.onRaceChange(race);
       component.saveResults();
-      expect(messages.showWarn).toHaveBeenCalledOnceWith(flag === 'pole'
+      expectInlineWarning(flag === 'pole'
         ? 'Necesitas poner el piloto con la pole' : 'Necesitas poner el piloto con la vuelta rápida');
       expect(raceApi.closeRace).not.toHaveBeenCalled();
     });
@@ -642,4 +643,95 @@ describe('AdminResultsComponent', () => {
     expect(fantasyApi.saveDriverTeamPoints).not.toHaveBeenCalled();
     expect(fantasyApi.saveDriverTeamPrices).not.toHaveBeenCalled();
   });
+
+  it('clears submission errors only when switching to a different selected race', async () => {
+    component.onRaceChange(race);
+    await settle();
+    saveButton().click();
+    await settle();
+    expectInlineWarning('Necesitas poner el piloto con la pole');
+
+    component.onRaceChange({ ...race });
+    await settle();
+    expectInlineWarning('Necesitas poner el piloto con la pole');
+
+    component.onRaceChange({ ...race, id: 12, name: 'Carrera B' });
+    await settle();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
+    saveButton().click();
+    await settle();
+    expectInlineWarning('Necesitas poner el piloto con la pole');
+    expect(raceApi.closeRace).not.toHaveBeenCalled();
+  });
+
+  function expectInlineWarning(message: string | RegExp): void {
+    fixture.changeDetectorRef.markForCheck(); fixture.detectChanges();
+    const alerts = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]'));
+    expect(alerts.some(alert => typeof message === 'string'
+      ? alert.textContent?.includes(message) : message.test(alert.textContent ?? ''))).withContext(String(message)).toBeTrue();
+    expect(messages.showWarn).not.toHaveBeenCalled();
+  }
+  for (const sprint of [false, true]) {
+    it(`S78 ${sprint ? 'sprints' : 'results'} reports every missing field with an accessible inline description`, async () => {
+      component.isSprint = sprint; component.raceDate = undefined;
+      await settle(); saveButton().click(); await settle();
+      const root = fixture.nativeElement as HTMLElement;
+      const messagesExpected = ['Necesitas poner alguna carrera', 'Necesitas poner la fecha de la carrera'];
+      if (!sprint) messagesExpected.push('Necesitas poner el piloto con la vuelta rápida', 'Necesitas poner el piloto con la pole');
+      const controls = [root.querySelector('select-races [role="combobox"]'), root.querySelector('input#race-date')];
+      if (!sprint) controls.push(...Array.from(root.querySelectorAll('select-drivers [role="combobox"]')).slice(0, 2));
+      messagesExpected.forEach((message, index) => {
+        expectInlineWarning(message);
+        const control = controls[index] as HTMLElement | null;
+        expect(control?.tabIndex).toBeGreaterThanOrEqual(0);
+        expect(control?.getAttribute('aria-invalid')).toBe('true');
+        const ids = control?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+        expect(ids.length).toBeGreaterThan(0);
+        expect(ids.some(id => {
+          const alert = root.querySelector('[id="' + id + '"]');
+          return alert?.getAttribute('role') === 'alert' && alert.textContent?.includes(message);
+        })).toBeTrue();
+      });
+      component.onRaceChange(race); await settle();
+      expect(root.textContent).not.toContain(messagesExpected[0]);
+      // Selecting a dated race legitimately supplies both race and date.
+      if (!sprint) {
+        expect(root.textContent).toContain(messagesExpected[2]); expect(root.textContent).toContain(messagesExpected[3]);
+        component.onDriverChangeFastLap(drivers[0]); await settle();
+        expect(root.textContent).not.toContain(messagesExpected[2]); expect(root.textContent).toContain(messagesExpected[3]);
+        component.onDriverChangePole(drivers[0]); await settle();
+        expect(root.textContent).not.toContain(messagesExpected[3]);
+      }
+      expect(raceApi.closeRace).not.toHaveBeenCalled(); expect(sprintApi.saveSprints).not.toHaveBeenCalled();
+    });
+    it(`S78 ${sprint ? 'sprints' : 'results'} places one grid alert beside save and clears it after correction`, async () => {
+      selectNewRace(sprint); component.onDriverChangeResult(drivers[0], 1); await settle();
+      saveButton().click(); await settle();
+      const root = fixture.nativeElement as HTMLElement;
+      const alerts = root.querySelectorAll('[role="alert"]');
+      expect(alerts.length).toBe(1);
+      expect(alerts[0]?.textContent).toContain('duplicado');
+      expect(saveButton().parentElement?.parentElement?.contains(alerts[0])).toBeTrue();
+      expect(messages.showWarn).not.toHaveBeenCalled();
+      component.onDriverChangeResult(drivers[1], 1); await settle();
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+    });
+  }
+
+
+  for (const sprint of [false, true]) {
+    it(`S78 ${sprint ? 'sprints' : 'results'} clears the date error when a valid date is typed`, async () => {
+      selectNewRace(sprint); component.raceDate = undefined; await settle();
+      saveButton().click(); await settle(); expectInlineWarning('Necesitas poner la fecha de la carrera');
+      const root = fixture.nativeElement as HTMLElement;
+      const date = root.querySelector<HTMLInputElement>('input#race-date')!;
+      expect(date.getAttribute('aria-invalid')).toBe('true');
+      date.dispatchEvent(new KeyboardEvent('keydown', { key: '0' }));
+      date.value = '06/02/2026 14:30'; date.dispatchEvent(new Event('input')); date.dispatchEvent(new Event('blur')); await settle();
+      expect(date.getAttribute('aria-invalid')).not.toBe('true');
+      expect(root.textContent).not.toContain('Necesitas poner la fecha de la carrera');
+      expect(messages.showWarn).not.toHaveBeenCalled();
+    });
+  }
+
 });

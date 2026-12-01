@@ -1,5 +1,7 @@
 <form [formGroup]="racesForm">
 	<p-select
+    [invalid]="invalid"
+    [pt]="{ label: { 'aria-invalid': invalid ? 'true' : undefined, 'aria-describedby': describedBy } }"
 		formControlName="race"
 		[options]="races()"
 		optionLabel="name"

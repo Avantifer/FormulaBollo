@@ -1,3 +1,4 @@
+import { ChartData } from 'chart.js';
 import { FantasyPricesDriver } from '../../../../shared/models/fantasyPricesDriver';
 import { FantasyPricesTeam } from '../../../../shared/models/fantasyPricesTeam';
 import { parseRaceWallClock, raceStartInstant } from '../../../../shared/helpers/race-time';
@@ -178,3 +179,10 @@ export const SAVE_BLOCK_MESSAGE: Record<SaveBlock, string> = {
   negative: WARNING_MONEY_NEGATIVE,
   late: WARNING_FANTASY_SAVE_LATE
 };
+
+export function chartDescription(name: string, tab: 'points' | 'prices', data: ChartData<'line'>): string {
+  const values = data.datasets[0]?.data ?? [];
+  const entries = (data.labels ?? []).map((race, index) =>
+    String(race) + ' ' + (tab === 'prices' ? formatMoney(Number(values[index])) : values[index]));
+  return 'Gráfico de ' + (tab === 'points' ? 'puntos' : 'precio') + ' de ' + name + ': ' + entries.join(', ');
+}

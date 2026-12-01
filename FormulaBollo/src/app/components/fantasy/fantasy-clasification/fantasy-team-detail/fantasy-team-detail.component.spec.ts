@@ -72,4 +72,22 @@ describe('FantasyTeamDetailComponent', () => {
       }
     } finally { frame.remove(); }
   });
+
+  it('S80 announces only a concise election summary in a persistent live paragraph', () => {
+    fixture.componentRef.setInput('detail', null); fixture.detectChanges();
+    const announcement = root().querySelector('p.sr-only[aria-live="polite"]');
+    expect(announcement).not.toBeNull();
+    expect(announcement?.textContent?.trim()).toBe('');
+    expect(root().querySelector('section[aria-live]')).toBeNull();
+    const team = detail(); fixture.componentRef.setInput('detail', team); fixture.detectChanges();
+    expect(root().querySelector('p.sr-only[aria-live="polite"]')).toBe(announcement);
+    expect(announcement?.textContent?.trim()).toBe(`Equipo de ${team.standing.username}, ${team.raceName}: ${team.election.points} puntos`);
+    const next = { ...team, standing: { ...team.standing, username: 'otro' }, election: { ...team.election, points: 77 } };
+    fixture.componentRef.setInput('detail', next); fixture.detectChanges();
+    expect(announcement?.textContent).toContain(`Equipo de otro, ${team.raceName}: 77 puntos`);
+    fixture.componentRef.setInput('detail', null); fixture.detectChanges();
+    expect(root().querySelector('p.sr-only[aria-live="polite"]')).toBe(announcement);
+    expect(announcement?.textContent?.trim()).toBe('');
+  });
+
 });

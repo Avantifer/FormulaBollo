@@ -1,5 +1,5 @@
 import { Position } from './../../../../shared/models/position';
-import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { Season } from '../../../../shared/models/season';
 import { environment } from '../../../../enviroments/enviroment';
@@ -41,6 +41,7 @@ import { DialogModule } from 'primeng/dialog';
 })
 export class AdminResultsComponent {
 
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly resultApiService: ResultApiService = inject(ResultApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
   private readonly router: Router = inject(Router);
@@ -55,6 +56,7 @@ export class AdminResultsComponent {
     return this.pickerDate;
   }
   set raceDate(value: Date | null | undefined) {
+    this.changeDetector.markForCheck();
     this.pickerDate = value ?? undefined;
     this.raceDateToSave = value ?? undefined;
   }
@@ -66,6 +68,7 @@ export class AdminResultsComponent {
   private readonly positions = new Map<number, Position>();
   private isNewRace = true;
 
+  readonly submitted = signal(false);
   readonly fastlapDriver: WritableSignal<Driver | undefined> = signal<Driver | undefined>(undefined);
   readonly poleDriver: WritableSignal<Driver | undefined> = signal<Driver | undefined>(undefined);
   isSprint: boolean = false;
@@ -156,6 +159,7 @@ export class AdminResultsComponent {
   }
 
   private resetValuesRaceChange(newRace: Race): void {
+    if (this.raceSelected && this.raceSelected.id !== newRace.id) this.submitted.set(false);
     this.raceSelected = { ...newRace };
     this.pickerDate = new Date(newRace.dateStart);
     this.raceDateToSave = newRace.dateStart;
@@ -176,6 +180,7 @@ export class AdminResultsComponent {
   }
 
   onDriverChangeResult(newDriver: Driver | null, position: number): void {
+    this.changeDetector.markForCheck();
     if (position >= 0 && position < this.driversSelected.length) {
       this.driversSelected[position] = newDriver;
     }
@@ -190,7 +195,7 @@ export class AdminResultsComponent {
   }
 
   saveResults(): void {
-    if (!this.canSave() || !this.validateForm()) return;
+    if (!this.validateForm() || !this.canSave()) return;
 
     const dateStart = typeof this.raceDateToSave === 'string'
       ? this.raceDateToSave : serializeRaceDate(this.raceDateToSave!);
@@ -218,20 +223,19 @@ export class AdminResultsComponent {
     ).subscribe();
   }
 
+  get gridError(): string {
+    if (!this.submitted() || !this.fieldsValid()) return '';
+    return this.validateDrivers().message;
+  }
+
+  private fieldsValid(): boolean {
+    return !!this.raceSelected && !!this.raceDate
+      && (this.isSprint || !!this.fastlapDriver() && !!this.poleDriver());
+  }
+
   private validateForm(): boolean {
-    const formValidations = this.isSprint ? this.getSprintValidations() : this.getResultValidations();
-    
-    if (!this.isValidForm(formValidations)) {
-      return false;
-    }
-
-    const driversValidation = this.validateDrivers();
-    if (!driversValidation.valid) {
-      this.messageInfoService.showWarn(driversValidation.message);
-      return false;
-    }
-
-    return true;
+    this.submitted.set(true);
+    return this.fieldsValid() && this.validateDrivers().valid;
   }
 
   private validateDrivers(): { valid: boolean; message: string } {
@@ -266,32 +270,6 @@ export class AdminResultsComponent {
     }
 
     return { valid: true, message: '' };
-  }
-
-  private getResultValidations(): { condition: boolean; message: string }[] {
-    return [
-      { condition: !!this.raceSelected, message: 'Necesitas poner alguna carrera' },
-      { condition: !!this.raceDate, message: 'Necesitas poner la fecha de la carrera' },
-      { condition: !!this.fastlapDriver(), message: 'Necesitas poner el piloto con la vuelta rápida' },
-      { condition: !!this.poleDriver(), message: 'Necesitas poner el piloto con la pole' }
-    ];
-  }
-
-  private getSprintValidations(): { condition: boolean; message: string }[] {
-    return [
-      { condition: !!this.raceSelected, message: 'Necesitas poner alguna carrera' },
-      { condition: !!this.raceDate, message: 'Necesitas poner la fecha de la carrera' }
-    ];
-  }
-
-  private isValidForm(validations: { condition: boolean; message: string }[]): boolean {
-    for (const { condition, message } of validations) {
-      if (!condition) {
-        this.messageInfoService.showWarn(message);
-        return false;
-      }
-    }
-    return true;
   }
 
   private buildRowsToSave(): { driver: Driver; position: Position | null }[] {

@@ -3,28 +3,31 @@
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-5">
 		<div>
 			<p class="text-sm font-medium mb-2 text-ink-soft">Circuito</p>
-			<select-races [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
+			<select-races [invalid]="submitted() && !raceSelected" [describedBy]="submitted() && !raceSelected ? 'penalty-race-error' : undefined" [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
+			@if (submitted() && !raceSelected) { <p id="penalty-race-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner alguna carrera</p> }
 		</div>
 		<div>
 			<p class="text-sm font-medium mb-2 text-ink-soft">Piloto</p>
-			<select-drivers (driverChanged)="onDriverChange($event)" [season]="actualSeason" />
+			<select-drivers [invalid]="submitted() && !driverSelected" [describedBy]="submitted() && !driverSelected ? 'penalty-driver-error' : undefined" (driverChanged)="onDriverChange($event)" [season]="actualSeason" />
+			@if (submitted() && !driverSelected) { <p id="penalty-driver-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto</p> }
 		</div>
 		<div>
 			<p class="text-sm font-medium mb-2 text-ink-soft">Gravedad de la Penalización</p>
-			<select-penalty-severities (penaltySeverityChanged)="onPenaltySeverityChange($event)" />
+			<select-penalty-severities [invalid]="submitted() && !penaltySeveritySelected" [describedBy]="submitted() && !penaltySeveritySelected ? 'penalty-severity-error' : undefined" (penaltySeverityChanged)="onPenaltySeverityChange($event)" />
+			@if (submitted() && !penaltySeveritySelected) { <p id="penalty-severity-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner alguna gravedad</p> }
 		</div>
 	</div>
 	<div>
 		<div class="flex items-center mb-2">
-			<p class="text-sm font-medium mr-0.25 text-ink-soft">Razón de la penalización</p>
+			<label for="penalty-reason" class="text-sm font-medium mr-0.25 text-ink-soft">Razón de la penalización</label>
 			<button
-				class="min-h-11 min-w-11 md:min-h-0 md:min-w-0 py-0.5 px-1.75 rounded-row text-fantasy-text hover:bg-panel-alt focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+				class="min-h-11 min-w-11 md:min-h-0 md:min-w-0 py-0.5 px-1.75 rounded-row text-ink-soft hover:bg-panel-alt focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
 				aria-label="Información sobre múltiples penalizaciones"
 				(click)="visible = true">
 				<i class="pi pi-info-circle" style="font-size: 14px"></i>
 			</button>
 		</div>
-		<textarea
+		<textarea id="penalty-reason"
 			rows="5"
 			cols="30"
 			pTextarea
@@ -67,7 +70,7 @@
 				<td>
 					<span
 						class="inline-flex items-center px-2.5 py-0.5 text-xs rounded-row bg-panel-alt border border-rule"
-						[class.text-fantasy-text]="penalty.penaltySeverity.severity === 'Aviso'"
+						[class.text-ink-soft]="penalty.penaltySeverity.severity === 'Aviso'"
 						[class.text-warn]="penalty.penaltySeverity.severity === 'Leve'"
 						[class.text-sector-down]="penalty.penaltySeverity.severity === 'Grave'">
 						{{ penalty.penaltySeverity.severity }}
@@ -84,7 +87,7 @@
 		<ng-template #header>
 			<div class="flex items-center gap-3 mb-4">
 				<div class="size-12 shrink-0 rounded-row bg-panel-alt flex items-center justify-center">
-					<i class="pi pi-exclamation-triangle text-fantasy-text" style="font-size: 22px"></i>
+					<i class="pi pi-exclamation-triangle text-ink-soft" style="font-size: 22px"></i>
 				</div>
 				<div>
 					<h3 class="text-lg font-display uppercase text-ink">Múltiples Penalizaciones</h3>

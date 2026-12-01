@@ -1,7 +1,7 @@
 <header class="h-[76px] md:h-16" [class.bolloHeader]="!isFantasy()" [class.fantasyHeader]="isFantasy()">
   <div class="header-top flex h-full items-center justify-between gap-2 px-3 md:px-6">
     <a class="header-logo flex shrink-0 items-center justify-center" [routerLink]="isFantasy() ? '/fantasy' : '/home'">
-      <img src="assets/images/logo/logo-fb.svg" alt="Logo FormulaBollo" width="86" height="44" class="h-10 w-auto shrink-0 md:h-11" />
+      <img fetchpriority="high" src="assets/images/logo/logo-fb.svg" alt="Logo FormulaBollo" width="86" height="44" class="h-10 w-auto shrink-0 md:h-11" />
     </a>
     <nav aria-label="Navegación principal" class="hidden min-w-0 md:block">
       <ul class="flex items-center gap-1">

@@ -10,11 +10,8 @@ export const ERROR_PENALTIES_FETCH: string = "No se ha podido recoger las penali
 export const ERROR_DRIVER_INFO_FETCH: string = "No se ha podido recoger la información del piloto correctamente";
 export const ERROR_TEAM_INFO_FETCH: string = "No se ha podido recoger la información del equipo correctamente";
 export const ERROR_FANTASY_POINTS: string = "No se ha podido recoger los puntos del fantasy";
-export const ERROR_FANTASY_ELECTION_NOT_FOUND: string = "No se ha podido recoger tu equipo correctamente. Contacta con el administrador";
 export const ERROR_DRIVER_NAME_NOT_FOUND: string = "No hay ningún piloto con ese nombre";
 export const ERROR_TEAM_NAME_NOT_FOUND: string = "No hay ningún equipo con ese nombre";
-export const ERROR_LOGIN_CREDENTIALS: string = "Credenciales incorrectas.";
-export const ERROR_RECOVER_PASSWORD: string = "Correo incorrecto.";
 export const ERROR_CHANGE_PASSWORD: string = "No se pudo cambiar la contraseña.";
 
 // Warnings

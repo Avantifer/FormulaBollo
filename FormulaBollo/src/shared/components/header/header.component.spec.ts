@@ -499,4 +499,11 @@ describe('HeaderComponent navigation and layout', () => {
       toast.destroy();
     }
   });
+
+  it('S75 prioritizes fetching the visible header logo', () => {
+    const logo = (fixture.nativeElement as HTMLElement).querySelector('header img');
+    expect(logo).not.toBeNull();
+    expect(logo?.getAttribute('fetchpriority')).toBe('high');
+  });
+
 });

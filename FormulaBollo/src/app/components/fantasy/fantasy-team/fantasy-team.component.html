@@ -62,13 +62,25 @@
 
 		<section aria-labelledby="slots-title" class="grid gap-3">
 			<p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+      @if (isLastRace() && electionEnabled() && draftLoadError()) {
+        <div role="alert" class="text-sm text-ink-soft">
+          No se ha podido cargar tu equipo guardado. Si guardas ahora, sustituirás el anterior.
+          <button type="button" class="min-h-11 underline" (click)="retryElection()">Reintentar</button>
+        </div>
+      }
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<h2 id="slots-title" class="font-display text-display-md font-bold uppercase tracking-wide">Tu alineación</h2>
 				@if (isLastRace()) {
 					<p class="text-sm text-ink-soft">{{ 5 - missing().length }} de 5 casillas</p>
 				} @else if (savedState() === 'loading') {
 					<p class="text-sm text-ink-soft" role="status">Cargando el equipo guardado…</p>
-				} @else if (savedState() === 'none') {
+				} @else if (savedState() === 'error') {
+          <div role="alert" class="text-sm text-ink-soft">
+            No se ha podido cargar tu equipo de {{ raceSelected?.name }}.
+            <p>Solo se puede editar el equipo de la última carrera.</p>
+            <button type="button" class="min-h-11 underline" (click)="retryElection()">Reintentar</button>
+          </div>
+        } @else if (savedState() === 'none') {
 					<p class="text-sm text-ink-soft">No hay equipo guardado en {{ raceSelected?.name }}. Solo se puede editar el equipo de la última carrera.</p>
 				} @else {
 					<p class="text-sm text-ink-soft">Equipo guardado en {{ raceSelected?.name }}. Solo se puede editar el equipo de la última carrera.</p>
@@ -255,7 +267,7 @@
 				@if (view.loading) {
 					<p class="p-4 text-ink-soft" role="status">Cargando gráfico…</p>
 				} @else if (view.tab === 'points' ? view.points : view.prices; as data) {
-					<div role="img" [attr.aria-label]="'Gráfico de ' + (view.tab === 'points' ? 'puntos' : 'precio') + ' de ' + candidateName(view.item)"><p-chart type="line" [data]="data" [options]="lineChartOptions()" style="width: 100%; height: 100%" /></div>
+					<div role="img" [attr.aria-label]="chartDescription(candidateName(view.item), view.tab, data)"><p-chart type="line" [data]="data" [options]="lineChartOptions()" style="width: 100%; height: 100%" /></div>
 				} @else {
 					<p class="p-4 text-ink-soft" role="status">No hay datos para este gráfico.</p>
 				}
