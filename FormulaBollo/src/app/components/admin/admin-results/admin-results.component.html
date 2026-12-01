@@ -22,96 +22,32 @@
 	</div>
 
 	<h3 class="font-display uppercase text-ink text-xl mb-4">Parrilla de posiciones</h3>
-	@if (!isSprint && results().length) {
-		<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-			@for (result of results(); track $index) {
-				@if (result.position) {
-					<div class="flex items-center gap-2">
-						<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ result.position.positionNumber }}</p>
-						<select-drivers
-							(driverChanged)="onDriverChangeResult($event, $index)"
-							[season]="actualSeason"
-							[driverId]="driversSelected[$index]?.id"
-							class="flex-1 min-w-0" />
-					</div>
-				}
-			}
-		</div>
-		<p-divider align="center">
-			<div class="flex items-center text-ink-soft bg-panel font-medium text-sm px-4">
-				<i class="pi pi-exclamation-triangle pb-0.5 pr-2" style="font-size: 14px"></i>
-				<p>Pilotos que no terminaron</p>
+	<div data-testid="classified-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+		@for (driver of driversSelected; track $index) {
+			<div class="flex items-center gap-2 min-w-0">
+				<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ $index + 1 }}</p>
+				<select-drivers (driverChanged)="onDriverChangeResult($event, $index)"
+					[season]="actualSeason" [driverId]="driver?.id"
+					[ariaLabel]="'Piloto en posición ' + ($index + 1)" class="flex-1 min-w-0" />
+				<p-button icon="pi pi-times" [text]="true" [ariaLabel]="'Vaciar posición ' + ($index + 1)"
+					(onClick)="onDriverChangeResult(null, $index)" />
 			</div>
-		</p-divider>
-		<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-			@for (result of results(); track $index) {
-				@if (!result.position) {
-					<div class="flex items-center gap-2">
-						<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ $index + 1 }}</p>
-						<select-drivers
-							(driverChanged)="onDriverChangeResult($event, $index)"
-							[season]="actualSeason"
-							[driverId]="driversSelected[$index]?.id"
-							class="flex-1 min-w-0" />
-					</div>
-				}
-			}
-		</div>
-	} @else if (!isSprint && !results().length) {
-		<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-			@for (i of emptyResults; track $index) {
-				<div class="flex items-center gap-2">
-					<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ $index + 1 }}</p>
-					<select-drivers (driverChanged)="onDriverChangeResult($event, $index)" [season]="actualSeason" [driverId]="driversSelected[$index]?.id" class="flex-1 min-w-0" />
-				</div>
-			}
-		</div>
-	}
-	@if (isSprint && sprints().length) {
-		<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-			@for (sprint of sprints(); track $index) {
-				@if (sprint.position) {
-					<div class="flex items-center gap-2">
-						<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ sprint.position.positionNumber }}</p>
-						<select-drivers
-							(driverChanged)="onDriverChangeResult($event, $index)"
-							[season]="actualSeason"
-							[driverId]="driversSelected[$index]?.id"
-							class="flex-1 min-w-0" />
-					</div>
-				}
-			}
-		</div>
-		<p-divider align="center">
-			<div class="flex items-center text-ink-soft bg-panel font-medium text-sm px-4">
-				<i class="pi pi-exclamation-triangle pb-0.5 pr-2" style="font-size: 14px"></i>
-				<p>Pilotos que no terminaron</p>
+		}
+	</div>
+	<p-divider />
+	<h3 class="font-display uppercase text-ink text-xl mb-4">Pilotos que no terminaron</h3>
+	<div data-testid="retired-drivers" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 mb-4">
+		@for (driver of retiredDrivers; track $index) {
+			<div class="flex items-center gap-2 min-w-0">
+				<select-drivers (driverChanged)="retiredDrivers[$index] = $event"
+					[season]="actualSeason" [driverId]="driver?.id"
+					[ariaLabel]="'Piloto que no terminó ' + ($index + 1)" class="flex-1 min-w-0" />
+				<p-button icon="pi pi-trash" [text]="true" [ariaLabel]="'Quitar abandono ' + ($index + 1)"
+					(onClick)="removeRetiredDriver($index)" />
 			</div>
-		</p-divider>
-		<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-			@for (sprint of sprints(); track $index) {
-				@if (!sprint.position) {
-					<div class="flex items-center gap-2">
-						<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ $index + 1 }}</p>
-						<select-drivers
-							(driverChanged)="onDriverChangeResult($event, $index)"
-							[season]="actualSeason"
-							[driverId]="driversSelected[$index]?.id"
-							class="flex-1 min-w-0" />
-					</div>
-				}
-			}
-		</div>
-	} @else if (isSprint && !sprints().length) {
-		<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-			@for (i of emptyResults; track $index) {
-				<div class="flex items-center gap-2">
-					<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ $index + 1 }}</p>
-					<select-drivers (driverChanged)="onDriverChangeResult($event, $index)" [season]="actualSeason" [driverId]="driversSelected[$index]?.id" class="flex-1 min-w-0" />
-				</div>
-			}
-		</div>
-	}
+		}
+	</div>
+	<p-button label="Añadir piloto que no terminó" icon="pi pi-plus" (onClick)="addRetiredDriver()" />
 	<div class="flex flex-wrap justify-between gap-3 mt-8">
 		<div>
 			@if (results().length > 0 || sprints().length > 0) {

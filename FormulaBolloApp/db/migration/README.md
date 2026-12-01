@@ -142,6 +142,41 @@ ejecutar los borrados y falla con las nuevas claves. Si se usa generación autom
 que el arranque cree las claves antes de revisar los duplicados y aplicar la migración manual.
 V001 no se ejecuta sobre el esquema actual de producción.
 
+## Datos heredados anotados, sin cambio
+
+- Elecciones Fantasy 68 (carrera 26, `driver_three_id=19`) y 217 (carrera 44, `team_one_id=9`):
+  la carrera es de la temporada 2 y la referencia es de la temporada 1. Esa referencia no
+  puntúa. La temporada está cerrada: no se corrigen.
+- Carreras 62 (Silverstone, 2025-07-29 18:00) y 63 (Spa, 2025-07-27 09:00): la fecha va en
+  orden contrario al id. La fecha real de Silverstone está sin confirmar y no se cambia.
+  `GET /races/all` no ordena, así que sus desplegables siguen el orden que devuelve la base.
+  Cambiar la fecha altera el orden del calendario y de los precios Fantasy.
+
+## V004: filas de no participantes de la temporada 3
+
+`V004__remove_non_participants.sql` recibe los dos ids en `@driver_a` y `@driver_b`.
+Antes de crear respaldos exige que existan, sean distintos, pertenezcan a la temporada
+**número** 3 y tengan exactamente el mismo nombre. Para cada carrera consulta todo el
+fin de semana: solo borra las filas sin posición/pole/vuelta rápida de un id si el otro
+tiene evidencia en `result` o `sprint`. Si ninguno tiene evidencia, conserva ambos.
+No modifica sanciones, puntos ni precios; sprint solo aporta posición como evidencia.
+
+Parar todas las escrituras, hacer copia (`mariadb-dump --single-transaction <base> > antes_V004.sql`),
+revisar los ids y ejecutar con `mariadb <base> < V004__remove_non_participants.sql`, sin `--force`.
+Copia primero las filas completas a `v004_result_backup` y `v004_sprint_backup` y las muestra
+con SELECT antes del DELETE; respaldo y borrado se confirman juntos. El SELECT es informativo:
+el mismo script continúa con el borrado. Las tablas de respaldo se crean fuera de la transacción
+por el commit implícito del DDL. Repetir conserva el primer respaldo y no vuelve a borrar filas.
+
+`V004__rollback.sql` restaura las filas completas con sus ids, sin duplicarlas ni eliminar el
+respaldo; aborta ante conflictos con datos nuevos. Ejecutarlo con la app parada y sin cambios
+de esquema desde la limpieza. No registra ninguna versión en `schema_migration`.
+
+Prueba aislada: `bash db/migration/test/run_v004.sh`. Requiere Docker y la imagen `mariadb:10.6`;
+crea un contenedor desechable sin puertos publicados y sin conectarse a servidores existentes.
+Usa nombres inventados y comprueba ambas direcciones, evidencia solo sprint, flags sin posición,
+ausencia de evidencia, guardias, datos ajenos intactos, repetición y rollback repetido.
+
 `V003__rollback.sql` conserva los datos y V002. Repone o conserva los índices originales de las FK
 en el mismo ALTER que elimina cada clave única. Presupone una V003 completa y los nombres de índices
 de `test/production_schema.sql`; revisar `SHOW CREATE TABLE` si el servidor difiere.

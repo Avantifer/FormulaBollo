@@ -13,12 +13,10 @@ import { Driver } from '../../../../shared/models/driver';
 import { ButtonModule } from 'primeng/button';
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
 import { Result } from '../../../../shared/models/result';
-import { catchError, defer, EMPTY, finalize, lastValueFrom, map, Observable, retry, Subject, switchMap, takeUntil, tap } from 'rxjs';
+import { catchError, defer, EMPTY, finalize, map, Observable, retry, Subject, switchMap, takeUntil, tap } from 'rxjs';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
-import { ERROR_DRIVER_FETCH, ERROR_RESULT_FETCH } from '../../../constants';
+import { ERROR_RESULT_FETCH } from '../../../constants';
 import { DividerModule } from 'primeng/divider';
-import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
-import { UtilsService } from '../../../../shared/services/utils.service';
 import { Router } from '@angular/router';
 import { SprintApiService } from '../../../../shared/services/api/sprint-api.service';
 import { Sprint } from '../../../../shared/models/sprint';
@@ -45,8 +43,6 @@ export class AdminResultsComponent {
 
   private readonly resultApiService: ResultApiService = inject(ResultApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
-  private readonly driverApiService: DriverApiService = inject(DriverApiService);
-  private readonly utilsService: UtilsService = inject(UtilsService);
   private readonly router: Router = inject(Router);
   private readonly sprintApiService: SprintApiService = inject(SprintApiService);
   private readonly raceApiService: RaceApiService = inject(RaceApiService);
@@ -65,11 +61,10 @@ export class AdminResultsComponent {
   raceSelected: Race | undefined;
   readonly results: WritableSignal<Result[]> = signal<Result[]>([]);
   readonly sprints: WritableSignal<Sprint[]> = signal<Sprint[]>([]);
-  emptyResults: any[] = new Array(20).fill(null);
-  resultsToSave: Result[] = [];
-  sprintsToSave: Sprint[] = [];
-  driversSelected: (Driver | null)[] = [];
-  allDrivers: Driver[] = [];
+  driversSelected: (Driver | null)[] = new Array(20).fill(null);
+  retiredDrivers: (Driver | null)[] = [];
+  private readonly positions = new Map<number, Position>();
+  private isNewRace = true;
 
   readonly fastlapDriver: WritableSignal<Driver | undefined> = signal<Driver | undefined>(undefined);
   readonly poleDriver: WritableSignal<Driver | undefined> = signal<Driver | undefined>(undefined);
@@ -108,7 +103,19 @@ export class AdminResultsComponent {
     ).subscribe(({ raceId, sprint, rows }) => {
       if (raceId !== this.raceSelected?.id || sprint !== this.isSprint) return;
       // Keep editable selections and positions separate from objects held in the API cache.
-      this.driversSelected = rows.length ? rows.map(row => row.driver) : new Array(20).fill(null);
+      this.driversSelected = new Array(20).fill(null);
+      this.retiredDrivers = [];
+      this.positions.clear();
+      this.isNewRace = rows.length === 0;
+      for (const row of rows) {
+        if (row.position) {
+          const index = row.position.positionNumber - 1;
+          this.driversSelected[index] = row.driver;
+          this.positions.set(index, { ...row.position });
+        } else {
+          this.retiredDrivers.push(row.driver);
+        }
+      }
       if (sprint) {
         this.sprints.set(rows.map(row => new Sprint(
           this.raceSelected!, row.driver, row.position ? { ...row.position } : null,
@@ -128,20 +135,12 @@ export class AdminResultsComponent {
   
   ngOnInit(): void {
     this.checkIsSprint();
-    this.getAllDrivers();
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
   }
-
-  async getAllDrivers(): Promise<void> {
-    this.allDrivers = await lastValueFrom(this.driverApiService.getAllDrivers(environment.seasonActual.number)
-    .pipe(
-      catchError((error) => this.utilsService.handleError(ERROR_DRIVER_FETCH, error, []))
-    ))
-  } 
 
   onRaceChange(newRace: Race): void {
     this.resetValuesRaceChange(newRace);
@@ -163,6 +162,9 @@ export class AdminResultsComponent {
     this.fastlapDriver.set(undefined);
     this.poleDriver.set(undefined);
     this.driversSelected = new Array(20).fill(null);
+    this.retiredDrivers = [];
+    this.positions.clear();
+    this.isNewRace = true;
   }
  
   onDriverChangeFastLap(newDriver: Driver): void  {
@@ -179,18 +181,26 @@ export class AdminResultsComponent {
     }
   }
 
+  addRetiredDriver(): void {
+    this.retiredDrivers.push(null);
+  }
+
+  removeRetiredDriver(index: number): void {
+    this.retiredDrivers.splice(index, 1);
+  }
+
   saveResults(): void {
     if (!this.canSave() || !this.validateForm()) return;
 
     const dateStart = typeof this.raceDateToSave === 'string'
       ? this.raceDateToSave : serializeRaceDate(this.raceDateToSave!);
     const race: Race = { ...this.raceSelected!, dateStart };
-    if (this.isSprint ? this.sprints().length : this.results().length) this.updateResultsToSave(race);
-    else this.createResultsToSave(race);
-
     // The request uses this submission's snapshot even if another race is selected meanwhile.
-    const results = this.resultsToSave;
-    const sprints = this.sprintsToSave;
+    const rows = this.buildRowsToSave();
+    const results = rows.map(({ driver, position }) => new Result(race, driver, position,
+      this.fastlapDriver()?.id === driver.id ? 1 : 0,
+      this.poleDriver()?.id === driver.id ? 1 : 0));
+    const sprints = rows.map(({ driver, position }) => new Sprint(race, driver, position));
     const save = this.isSprint
       ? () => this.sprintApiService.saveSprints(sprints)
       : () => this.raceApiService.closeRace({ ...race, finished: 1 }, results);
@@ -225,18 +235,8 @@ export class AdminResultsComponent {
   }
 
   private validateDrivers(): { valid: boolean; message: string } {
-    const rows = this.isSprint ? this.sprints() : this.results();
-    if (rows.length && this.driversSelected.some(driver => !driver)) {
-      return { valid: false, message: 'Debes seleccionar un piloto en cada fila' };
-    }
-    let lastSelectedIndex = -1;
-    for (let i = 0; i < this.driversSelected.length; i++) {
-      if (this.driversSelected[i]) {
-        lastSelectedIndex = i;
-      }
-    }
-
-    if (lastSelectedIndex === -1) {
+    const drivers = [...this.driversSelected, ...this.retiredDrivers];
+    if (!drivers.some(driver => driver)) {
       return {
         valid: false,
         message: 'Debes seleccionar al menos un piloto'
@@ -244,7 +244,7 @@ export class AdminResultsComponent {
     }
 
     const selectedIds = new Set<number>();
-    for (const driver of this.driversSelected) {
+    for (const driver of drivers) {
       if (driver) {
         if (selectedIds.has(driver.id)) {
           return {
@@ -253,6 +253,15 @@ export class AdminResultsComponent {
           };
         }
         selectedIds.add(driver.id);
+      }
+    }
+
+    if (!this.isSprint) {
+      for (const [driver, flag] of [[this.poleDriver(), 'pole'], [this.fastlapDriver(), 'vuelta rápida']] as const) {
+        if (driver && !selectedIds.has(driver.id)) {
+          return { valid: false,
+            message: `El piloto con la ${flag} debe estar en la parrilla o en la lista de pilotos que no terminaron` };
+        }
       }
     }
 
@@ -285,88 +294,19 @@ export class AdminResultsComponent {
     return true;
   }
 
-  private buildResultsToSave(selectedDrivers: Driver[], race: Race): Result[] {
-    const resultsToSave: Result[] = [];
-
-    selectedDrivers.forEach((driver, index) => {
-      const isFastlap = this.fastlapDriver()?.id === driver.id;
-      const isPole = this.poleDriver()?.id === driver.id;
-
-      resultsToSave.push(new Result(
-        race,
-        driver,
-        new Position(index + 1, index + 1, 0),
-        isFastlap ? 1 : 0,
-        isPole ? 1 : 0
-      ));
+  private buildRowsToSave(): { driver: Driver; position: Position | null }[] {
+    const rows: { driver: Driver; position: Position | null }[] = [];
+    this.driversSelected.forEach((driver, index) => {
+      if (!driver) return;
+      // New grids compact gaps; loaded grids keep their original position ids and numbers.
+      const number = this.isNewRace ? rows.length + 1 : index + 1;
+      const position = this.positions.get(index) ?? new Position(number, number, 0);
+      rows.push({ driver, position: { ...position } });
     });
-
-    this.allDrivers.forEach(driver => {
-      if (!selectedDrivers.some(d => d.id === driver.id)) {
-        const isFastlap = this.fastlapDriver()?.id === driver.id;
-        const isPole = this.poleDriver()?.id === driver.id;
-
-        resultsToSave.push(new Result(
-          race,
-          driver,
-          null,
-          isFastlap ? 1 : 0,
-          isPole ? 1 : 0
-        ));
-      }
-    });
-
-    return resultsToSave;
-  }
-
-  private buildSprintsToSave(selectedDrivers: Driver[], race: Race): Sprint[] {
-    const sprintsToSave: Sprint[] = [];
-
-    selectedDrivers.forEach((driver, index) => {
-      sprintsToSave.push(new Sprint(
-        race,
-        driver,
-        new Position(index + 1, index + 1, 0)
-      ));
-    });
-
-    this.allDrivers.forEach(driver => {
-      if (!selectedDrivers.some(d => d.id === driver.id)) {
-        sprintsToSave.push(new Sprint(
-          race,
-          driver,
-          null
-        ));
-      }
-    });
-
-    return sprintsToSave;
-  }
-
-
-  private updateResultsToSave(race: Race): void {
-    if (this.isSprint) {
-      this.sprintsToSave = this.sprints().map((row, index) => new Sprint(
-        race, this.driversSelected[index]!, row.position ? { ...row.position } : null,
-      ));
-    } else {
-      this.resultsToSave = this.results().map((row, index) => {
-        const driver = this.driversSelected[index]!;
-        return new Result(race, driver, row.position ? { ...row.position } : null,
-          this.fastlapDriver()?.id === driver.id ? 1 : 0,
-          this.poleDriver()?.id === driver.id ? 1 : 0);
-      });
+    for (const driver of this.retiredDrivers) {
+      if (driver) rows.push({ driver, position: null });
     }
-  }
-
-  private createResultsToSave(race: Race): void {
-    const selectedDrivers = this.driversSelected.filter((driver): driver is Driver => driver !== null);
-
-    if (this.isSprint) {
-      this.sprintsToSave = this.buildSprintsToSave(selectedDrivers, race);
-    } else {
-      this.resultsToSave = this.buildResultsToSave(selectedDrivers, race);
-    }
+    return rows;
   }
 
   deleteResults(): void {

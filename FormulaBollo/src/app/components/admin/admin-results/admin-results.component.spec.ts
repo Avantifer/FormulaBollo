@@ -128,6 +128,210 @@ describe('AdminResultsComponent', () => {
       : raceApi.closeRace.calls.mostRecent()?.args[1]) ?? [];
   }
 
+  function clickControl(name: string): void {
+    fixture.detectChanges();
+    const button: HTMLButtonElement | undefined = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find(button => button.getAttribute('aria-label') === name || button.textContent?.trim() === name);
+    expect(button).withContext(`Control accesible: ${name}`).toBeDefined();
+    button?.click();
+    fixture.detectChanges();
+  }
+
+  function chooseRetired(index: number, driver: Driver | null): void {
+    const selectors = fixture.debugElement.queryAll(By.css('[data-testid="retired-drivers"] select-drivers'));
+    expect(selectors[index]).withContext(`Selector de abandono ${index + 1}`).toBeDefined();
+    selectors[index]?.componentInstance.driverChanged.emit(driver);
+    fixture.detectChanges();
+  }
+
+  function participants(sprint: boolean): (number | null)[][] {
+    return savedRows(sprint).map(row => [row.driver.id, row.position?.positionNumber ?? null])
+      .sort((a, b) => a[0]! - b[0]!);
+  }
+
+  for (const sprint of [false, true]) {
+    const label = sprint ? 'sprints' : 'results';
+
+    it(`sends only explicit participants and compacts empty slots for new ${label}`, () => {
+      selectNewRace(sprint);
+      component.onDriverChangeResult(drivers[1], 3);
+      component.saveResults();
+      expect(participants(sprint)).toEqual([[1, 1], [2, 2]]);
+      expect(savedRows(sprint).every(row => !('id' in row))).toBeTrue();
+    });
+
+    it(`adds and removes explicit retired drivers for new ${label}, ignoring empty entries`, () => {
+      selectNewRace(sprint);
+      clickControl('Añadir piloto que no terminó');
+      chooseRetired(0, drivers[1]);
+      clickControl('Añadir piloto que no terminó');
+      component.saveResults();
+      expect(participants(sprint)).toEqual([[1, 1], [2, null]]);
+      clickControl('Quitar abandono 1');
+      component.saveResults();
+      expect(participants(sprint)).toEqual([[1, 1]]);
+      if (sprint) expect(savedRows(true).every(row => !('pole' in row) && !('fastlap' in row))).toBeTrue();
+    });
+
+    it(`renders 20 slots and edits the loaded retired list for ${label}`, () => {
+      selectLoadedRace(sprint);
+      fixture.detectChanges();
+      expect(fixture.debugElement.queryAll(By.css('[data-testid="classified-grid"] select-drivers')).length).toBe(20);
+      clickControl('Quitar abandono 1');
+      clickControl('Quitar abandono 1');
+      clickControl('Añadir piloto que no terminó');
+      chooseRetired(0, drivers[1]);
+      component.saveResults();
+      expect(participants(sprint)).toEqual([[1, 1], [2, null], [3, 3]]);
+    });
+
+    it(`moves drivers between the loaded grid and retired list for ${label}`, () => {
+      selectLoadedRace(sprint);
+      fixture.detectChanges();
+      clickControl('Vaciar posición 3');
+      clickControl('Quitar abandono 1');
+      component.onDriverChangeResult(drivers[1], 2);
+      clickControl('Añadir piloto que no terminó');
+      chooseRetired(1, drivers[2]);
+      component.saveResults();
+      expect(participants(sprint)).toEqual([[1, 1], [2, 3], [3, null], [4, null]]);
+    });
+
+    for (const duplicate of ['grid', 'grid-list', 'list']) {
+      it(`blocks duplicate drivers in ${duplicate} for ${label}`, () => {
+        selectNewRace(sprint);
+        if (duplicate === 'grid') component.onDriverChangeResult({ ...drivers[0] }, 1);
+        else {
+          clickControl('Añadir piloto que no terminó');
+          chooseRetired(0, duplicate === 'grid-list' ? { ...drivers[0] } : drivers[1]);
+          if (duplicate === 'list') {
+            clickControl('Añadir piloto que no terminó');
+            chooseRetired(1, { ...drivers[1] });
+          }
+        }
+        component.saveResults();
+        expect(sprint ? sprintApi.saveSprints : raceApi.closeRace).not.toHaveBeenCalled();
+        expect(messages.showWarn).toHaveBeenCalledWith(jasmine.stringMatching(/duplicado/i));
+      });
+    }
+
+    it(`allows retired-only ${label} but blocks an empty submission`, () => {
+      selectNewRace(sprint);
+      clickControl('Vaciar posición 1');
+      clickControl('Añadir piloto que no terminó');
+      component.saveResults();
+      expect(sprint ? sprintApi.saveSprints : raceApi.closeRace).not.toHaveBeenCalled();
+      expect(messages.showWarn).toHaveBeenCalledWith('Debes seleccionar al menos un piloto');
+      chooseRetired(0, drivers[0]);
+      component.saveResults();
+      expect(participants(sprint)).toEqual([[1, null]]);
+    });
+  }
+
+  for (const flag of ['pole', 'fastlap']) {
+    it(`blocks a ${flag} driver outside the grid and list`, () => {
+      selectNewRace();
+      if (flag === 'pole') component.onDriverChangePole(drivers[1]);
+      else component.onDriverChangeFastLap(drivers[1]);
+      component.saveResults();
+      expect(raceApi.closeRace).not.toHaveBeenCalled();
+      expect(messages.showWarn).toHaveBeenCalledWith(jasmine.stringMatching(/(pole|vuelta rápida).*parrilla.*lista/i));
+    });
+  }
+
+  it('keeps pole and fastlap on a retired driver, including an unchanged loaded race', () => {
+    const rows = [new Result(race, drivers[0], new Position(8, 3, 15), 0, 0),
+      new Result(race, drivers[1], null, 1, 1)];
+    resultApi.getAllResultsPerRacePilots.and.returnValue(of(rows));
+    component.onRaceChange(race);
+    component.saveResults();
+    expect((savedRows(false) as Result[]).map(row => [row.driver.id, row.position?.positionNumber ?? null, row.pole, row.fastlap]))
+      .toEqual([[1, 3, 0, 0], [2, null, 1, 1]]);
+    expect(savedRows(false)[0].position?.id).toBe(8);
+  });
+
+  it('preserves an unchanged loaded race with no pole or fastlap flags', () => {
+    resultApi.getAllResultsPerRacePilots.and.returnValue(of([
+      new Result(race, drivers[0], new Position(8, 3, 15), 0, 0),
+    ]));
+    component.onRaceChange(race);
+    component.saveResults();
+    expect(messages.showWarn).toHaveBeenCalledOnceWith('Necesitas poner el piloto con la vuelta rápida');
+    expect(raceApi.closeRace).not.toHaveBeenCalled();
+    expect(resultApi.saveResults).not.toHaveBeenCalled();
+  });
+
+  for (const flag of ['pole', 'fastlap']) {
+    it(`requires ${flag} when saving a loaded race`, () => {
+      resultApi.getAllResultsPerRacePilots.and.returnValue(of([
+        new Result(race, drivers[0], new Position(8, 3, 15), flag === 'fastlap' ? 0 : 1, flag === 'pole' ? 0 : 1),
+      ]));
+      component.onRaceChange(race);
+      component.saveResults();
+      expect(messages.showWarn).toHaveBeenCalledOnceWith(flag === 'pole'
+        ? 'Necesitas poner el piloto con la pole' : 'Necesitas poner el piloto con la vuelta rápida');
+      expect(raceApi.closeRace).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const sprint of [false, true]) {
+    for (const empty of [false, true]) {
+      it(`replaces edits made during loading with ${empty ? 'empty' : 'loaded'} ${sprint ? 'sprints' : 'results'}`, () => {
+        component.isSprint = sprint;
+        const pending = new Subject<Result[]>();
+        if (sprint) sprintApi.getAllSprintPerRace.and.returnValue(pending);
+        else resultApi.getAllResultsPerRacePilots.and.returnValue(pending);
+        component.onRaceChange(race);
+        const editedDate = new Date(2026, 5, 2, 14, 30);
+        component.raceDate = editedDate;
+        component.onDriverChangeResult(drivers[0], 0);
+        component.addRetiredDriver();
+        component.retiredDrivers[0] = drivers[1];
+        component.addRetiredDriver();
+        component.onDriverChangePole(drivers[0]);
+        component.onDriverChangeFastLap(drivers[0]);
+
+        pending.next(empty ? [] : [
+          new Result(race, drivers[2], new Position(8, 3, 15), 1, 1),
+          new Result(race, drivers[3], null, 0, 0),
+        ]);
+
+        const expectedGrid: (Driver | null)[] = new Array(20).fill(null);
+        if (!empty) expectedGrid[2] = drivers[2];
+        expect(component.driversSelected).toEqual(expectedGrid);
+        expect(component.retiredDrivers).toEqual(empty ? [] : [drivers[3]]);
+        expect(component.raceDate).toBe(editedDate);
+        expect(component.poleDriver()).toBe(sprint ? drivers[0] : empty ? undefined : drivers[2]);
+        expect(component.fastlapDriver()).toBe(sprint ? drivers[0] : empty ? undefined : drivers[2]);
+
+        if (empty) {
+          component.onDriverChangeResult(drivers[2], 2);
+          component.onDriverChangePole(drivers[2]);
+          component.onDriverChangeFastLap(drivers[2]);
+        }
+        component.saveResults();
+        expect(participants(sprint)).toEqual(empty ? [[3, 1]] : [[3, 3], [4, null]]);
+        expect(JSON.parse(JSON.stringify(savedRows(sprint)))[0]?.race.dateStart).toBe('2026-06-02T14:30:00');
+      });
+    }
+
+    it(`discards positions from an earlier emission when loading ${sprint ? 'sprints' : 'results'}`, () => {
+      component.isSprint = sprint;
+      const pending = new Subject<Result[]>();
+      if (sprint) sprintApi.getAllSprintPerRace.and.returnValue(pending);
+      else resultApi.getAllResultsPerRacePilots.and.returnValue(pending);
+      component.onRaceChange(race);
+      pending.next([new Result(race, drivers[0], new Position(8, 3, 15), 1, 1)]);
+      pending.next([]);
+      component.onDriverChangeResult(drivers[1], 2);
+      component.onDriverChangePole(drivers[1]);
+      component.onDriverChangeFastLap(drivers[1]);
+      component.saveResults();
+      expect(savedRows(sprint).map(row => row.position)).toEqual([{ id: 1, positionNumber: 1, points: 0 }]);
+    });
+  }
+
   it('should create', () => expect(component).toBeTruthy());
 
   it('renders no native onkeydown attributes, including in the delete dialog', async () => {
@@ -183,7 +387,7 @@ describe('AdminResultsComponent', () => {
     await settle();
     expect(messages.showSuccess).toHaveBeenCalledOnceWith('Carrera cerrada');
     expect((savedRows(false) as Result[]).map(row => [row.driver.id, row.position?.points ?? null, row.fastlap, row.pole]))
-      .toEqual([[1, 0, 1, 1], [2, null, 0, 0], [3, null, 0, 0], [4, null, 0, 0]]);
+      .toEqual([[1, 0, 1, 1]]);
   });
 
   it('stops on a results save error without finishing or mutating the cached race', async () => {
@@ -265,7 +469,7 @@ describe('AdminResultsComponent', () => {
       component.saveResults();
       await settle();
       expect(savedRows(sprint).map(row => [row.driver.id, row.position?.positionNumber ?? null])).toEqual([
-        [1, 1], [2, 2], [3, null], [4, null],
+        [1, 1], [2, 2],
       ]);
     });
 
@@ -361,7 +565,7 @@ describe('AdminResultsComponent', () => {
       component.saveResults();
       await settle();
       expect(sprint ? sprintApi.saveSprints : raceApi.closeRace).toHaveBeenCalledTimes(1);
-      expect(savedRows(sprint).map(row => [row.driver.id, row.position?.positionNumber ?? null])).toEqual([
+      expect(participants(sprint)).toEqual([
         [1, 1], [2, null], [3, 3], [4, null],
       ]);
     });
@@ -378,8 +582,8 @@ describe('AdminResultsComponent', () => {
       retired.driverChanged.emit(drivers[2]);
       component.saveResults();
       await settle();
-      expect(savedRows(sprint).map(row => [row.driver.id, row.position?.positionNumber ?? null])).toEqual([
-        [1, 1], [3, null], [2, 3], [4, null],
+      expect(participants(sprint)).toEqual([
+        [1, 1], [2, 3], [3, null], [4, null],
       ]);
       expect(original.map(row => [row.driver.id, row.position?.positionNumber ?? null])).toEqual([
         [1, 1], [2, null], [3, 3], [4, null],
