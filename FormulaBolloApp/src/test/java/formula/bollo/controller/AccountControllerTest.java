@@ -15,7 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-import formula.bollo.impl.AccountImpl;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.repository.AccountRepository;
 import formula.bollo.service.AccountService;
 
@@ -29,33 +29,33 @@ class AccountControllerTest {
     private AccountRepository accountRepository;
 
     @Mock
-    private AccountImpl accountImpl;
+    private AccountMapper accountMapper;
 
     @Mock
     private AccountService accountService;
 
     @Test
     void changePasswordWithoutPasswordIsRejected() {
-        AccountService service = new AccountService(accountRepository, accountImpl, null, null, Runnable::run);
+        AccountService service = new AccountService(accountRepository, accountMapper, null, null, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         AccountController controller = new AccountController(service);
         ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest(null, null), () -> "ana",
                 new MockHttpServletRequest());
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("La contraseña debe tener al menos 8 caracteres", response.getBody());
-        verifyNoInteractions(accountRepository, accountImpl);
+        verifyNoInteractions(accountRepository, accountMapper);
     }
 
     @Test
     void changePasswordWithBlankPasswordIsRejected() {
-        AccountService service = new AccountService(accountRepository, accountImpl, null, null, Runnable::run);
+        AccountService service = new AccountService(accountRepository, accountMapper, null, null, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         AccountController controller = new AccountController(service);
         ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest("        ", null), () -> "ana",
                 new MockHttpServletRequest());
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("La contraseña debe tener al menos 8 caracteres", response.getBody());
-        verifyNoInteractions(accountRepository, accountImpl);
+        verifyNoInteractions(accountRepository, accountMapper);
     }
 
     @Test

@@ -1,7 +1,7 @@
 package formula.bollo.service;
 
-import formula.bollo.impl.TeamImpl;
-import formula.bollo.impl.DriverImpl;
+import formula.bollo.mapper.TeamMapper;
+import formula.bollo.mapper.DriverMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -55,9 +55,9 @@ import formula.bollo.entity.Race;
 import formula.bollo.entity.Result;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
-import formula.bollo.impl.AccountImpl;
-import formula.bollo.impl.FantasyElectionImpl;
-import formula.bollo.impl.FantasyPriceImpl;
+import formula.bollo.mapper.AccountMapper;
+import formula.bollo.mapper.FantasyElectionMapper;
+import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.FantasyElectionDTO;
@@ -102,8 +102,8 @@ class FantasyServiceTest {
     void createService() {
         fantasyService = new FantasyService(accountRepository, raceRepository, resultRepository,
                 fantasyElectionRepository, fantasyPriceDriverRepository, fantasyPriceTeamRepository,
-                fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyElectionImpl,
-                fantasyPriceImpl, accountImpl, driverImpl, teamImpl, clock, true);
+                fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyElectionMapper,
+                fantasyPriceMapper, accountMapper, driverMapper, teamMapper, clock, true);
     }
 
     @Mock
@@ -131,22 +131,22 @@ class FantasyServiceTest {
     private FantasyElectionRepository fantasyElectionRepository;
 
     @Mock
-    private FantasyElectionImpl fantasyElectionImpl;
+    private FantasyElectionMapper fantasyElectionMapper;
 
     @Mock
-    private FantasyPriceImpl fantasyPriceImpl;
+    private FantasyPriceMapper fantasyPriceMapper;
 
     @Mock
-    private AccountImpl accountImpl;
+    private AccountMapper accountMapper;
 
     @Mock
     private Clock clock;
 
     @Mock
-    private DriverImpl driverImpl;
+    private DriverMapper driverMapper;
 
     @Mock
-    private TeamImpl teamImpl;
+    private TeamMapper teamMapper;
 
     @Test
     void saveDriverTeamPointsEmpty() {
@@ -301,8 +301,8 @@ class FantasyServiceTest {
         FantasyElection previous = new FantasyElection();
         previous.setId(12L);
         when(accountRepository.findByUsername("ana")).thenReturn(List.of(account));
-        when(accountImpl.accountToAccountDTO(account)).thenReturn(owner);
-        when(fantasyElectionImpl.fantasyElectionDTOToFantasyElection(input)).thenAnswer(invocation -> {
+        when(accountMapper.accountToAccountDTO(account)).thenReturn(owner);
+        when(fantasyElectionMapper.fantasyElectionDTOToFantasyElection(input)).thenAnswer(invocation -> {
             assertSame(owner, input.getAccount());
             assertNull(input.getId());
             return mapped;
@@ -325,7 +325,7 @@ class FantasyServiceTest {
         ResponseEntity<String> response = fantasyService.saveFantasyElection(validElection(), "desconocido");
 
         assertEquals(403, response.getStatusCode().value());
-        verifyNoInteractions(fantasyElectionRepository, fantasyElectionImpl);
+        verifyNoInteractions(fantasyElectionRepository, fantasyElectionMapper);
     }
 
     @ParameterizedTest
@@ -388,7 +388,7 @@ class FantasyServiceTest {
         lenient().when(raceRepository.findById(3L)).thenReturn(Optional.of(race));
         lenient().when(accountRepository.findByUsername("ana"))
                 .thenReturn(List.of(new Account(7L, "ana", "hash", 0, "ana@example.com")));
-        lenient().when(fantasyElectionImpl.fantasyElectionDTOToFantasyElection(input))
+        lenient().when(fantasyElectionMapper.fantasyElectionDTOToFantasyElection(input))
                 .thenReturn(new FantasyElection());
         List<FantasyPriceDriver> drivers = Stream.of(1L, 2L, 3L).map(id -> {
             Driver driver = new Driver();
@@ -411,7 +411,7 @@ class FantasyServiceTest {
         assertEquals(status, error.getStatusCode().value());
         assertEquals(message, error.getReason());
         verify(fantasyElectionRepository, never()).saveAndFlush(any());
-        verifyNoInteractions(fantasyElectionImpl);
+        verifyNoInteractions(fantasyElectionMapper);
     }
 
     @ParameterizedTest
@@ -683,7 +683,7 @@ class FantasyServiceTest {
         FantasyPriceDriverDTO fantasyPriceDriverDTO = new FantasyPriceDriverDTO(1L, driverDTO, raceDTO, 2000,
                 fantasyInfoDTO);
 
-        when(fantasyPriceImpl.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList()))
+        when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList()))
                 .thenReturn(Arrays.asList(fantasyPriceDriverDTO, fantasyPriceDriverDTO));
 
         List<FantasyPriceDriverDTO> fantasyPriceDriverDTOs = fantasyService.getAllDriverPrices(0);
@@ -701,7 +701,7 @@ class FantasyServiceTest {
         FantasyPriceTeamDTO fantasyPriceDriverDTO = new FantasyPriceTeamDTO(1L, teamDTO, raceDTO, 2000,
                 fantasyInfoDTO);
 
-        when(fantasyPriceImpl.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList()))
+        when(fantasyPriceMapper.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList()))
                 .thenReturn(Arrays.asList(fantasyPriceDriverDTO, fantasyPriceDriverDTO));
 
         List<FantasyPriceTeamDTO> fantasyPriceDriverDTOs = fantasyService.getAllTeamPrices(0);
@@ -719,7 +719,7 @@ class FantasyServiceTest {
 
         assertNull(fantasyElectionDTO);
         verify(fantasyElectionRepository).findByUserIdAndRaceId(7, 12);
-        verifyNoInteractions(fantasyElectionImpl);
+        verifyNoInteractions(fantasyElectionMapper);
     }
 
     @Test
@@ -732,7 +732,7 @@ class FantasyServiceTest {
         expected.setId(21L);
         when(accountRepository.findByUsername("ana")).thenReturn(List.of(account));
         when(fantasyElectionRepository.findByUserIdAndRaceId(7, 12)).thenReturn(Optional.of(election));
-        when(fantasyElectionImpl.fantasyElectionToFantasyElectionDTO(election)).thenReturn(expected);
+        when(fantasyElectionMapper.fantasyElectionToFantasyElectionDTO(election)).thenReturn(expected);
 
         assertSame(expected, fantasyService.getFantasyElection(12, "ana"));
         verify(accountRepository).findByUsername("ana");
@@ -746,7 +746,7 @@ class FantasyServiceTest {
                 () -> fantasyService.getFantasyElection(12, "desconocido"));
 
         assertEquals(403, error.getStatusCode().value());
-        verifyNoInteractions(fantasyElectionRepository, fantasyElectionImpl);
+        verifyNoInteractions(fantasyElectionRepository, fantasyElectionMapper);
     }
 
     @ParameterizedTest
@@ -828,9 +828,9 @@ class FantasyServiceTest {
         RaceDTO raceDTO = new RaceDTO(3L, "GP3", "", "", requested.getDateStart(), seasonDTO, 0);
         when(raceRepository.findById(3L)).thenReturn(Optional.of(requested));
         when(raceRepository.findBySeason(2)).thenReturn(List.of(later, requested, earlier2, earlier1));
-        when(fantasyPriceImpl.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
+        when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceDriverDTO(1L, driverDTO, raceDTO, 1000000, null))));
-        when(fantasyPriceImpl.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList())).thenReturn(
+        when(fantasyPriceMapper.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceTeamDTO(1L, teamDTO, raceDTO, 1000000, null))));
         when(fantasyPointsDriverRepository.findByDriverIdsAndRaceIds(List.of(1L), List.of(1L, 2L)))
                 .thenReturn(List.of(new FantasyPointsDriver(1L, driver, earlier1, 10)));
@@ -858,9 +858,9 @@ class FantasyServiceTest {
         RaceDTO raceDTO = new RaceDTO(12L, "GP12", "", "", third.getDateStart(), seasonDTO, 0);
         when(raceRepository.findById(12L)).thenReturn(Optional.of(third));
         when(raceRepository.findBySeason(2)).thenReturn(List.of(fourth, third, first, second));
-        when(fantasyPriceImpl.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
+        when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceDriverDTO(1L, driverDTO, raceDTO, 1200, null))));
-        when(fantasyPriceImpl.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList())).thenReturn(
+        when(fantasyPriceMapper.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceTeamDTO(1L, teamDTO, raceDTO, 2000, null))));
         when(fantasyPriceDriverRepository.findByRaceId(12))
                 .thenReturn(List.of(new FantasyPriceDriver(2L, driver, third, 1200)));
@@ -897,7 +897,7 @@ class FantasyServiceTest {
         RaceDTO raceDTO = new RaceDTO(10L, "GP10", "", "", first.getDateStart(), seasonDTO, 1);
         when(raceRepository.findById(10L)).thenReturn(Optional.of(first));
         when(raceRepository.findBySeason(2)).thenReturn(List.of(second, first));
-        when(fantasyPriceImpl.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
+        when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceDriverDTO(1L, driverDTO, raceDTO, 1200, null))));
 
         FantasyInfoDTO info = fantasyService.getAllDriverPrices(10).getFirst().getFantasyInfo();

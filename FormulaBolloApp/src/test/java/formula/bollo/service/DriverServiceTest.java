@@ -27,8 +27,8 @@ import formula.bollo.entity.Race;
 import formula.bollo.entity.Result;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.DriverInfoDTO;
 import formula.bollo.model.SeasonDTO;
@@ -46,10 +46,10 @@ class DriverServiceTest {
     private DriverService driverService;
 
     @Mock
-    private DriverImpl driverImpl;
+    private DriverMapper driverMapper;
 
     @Mock
-    private ResultImpl resultImpl;
+    private ResultMapper resultMapper;
 
     @Mock
     private ResultRepository resultRepository;
@@ -119,7 +119,7 @@ class DriverServiceTest {
         when(penaltyRepository.countByDriver(anyList())).thenReturn(List.<Object[]>of(new Object[] { 1L, 2L }));
         when(championshipRepository.countByDriver(anyList())).thenReturn(List.of());
         when(resultService.sumPoints(anyList(), anyList())).thenReturn(38);
-        when(resultImpl.convertResultsToResultsDTO(anyList())).thenReturn(List.of());
+        when(resultMapper.convertResultsToResultsDTO(anyList())).thenReturn(List.of());
 
         DriverInfoDTO info = this.driverService.getAllInfoDrivers(List.of(driver)).get(0);
 
@@ -136,7 +136,7 @@ class DriverServiceTest {
 
         // Las 5 últimas carreras terminadas, de la más reciente a la más antigua.
         ArgumentCaptor<List<Result>> last5 = ArgumentCaptor.captor();
-        verify(resultImpl).convertResultsToResultsDTO(last5.capture());
+        verify(resultMapper).convertResultsToResultsDTO(last5.capture());
         assertEquals(List.of(fourth, win), last5.getValue());
     }
 

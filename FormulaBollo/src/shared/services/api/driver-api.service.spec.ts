@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { DriverApiService } from './driver-api.service';
 import { CacheService } from '../cache.service';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { driverPointsFixture } from '../../../testing/component-test-providers';
 
 describe('DriverApiService team history', () => {

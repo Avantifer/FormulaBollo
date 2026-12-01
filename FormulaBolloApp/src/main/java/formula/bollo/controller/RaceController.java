@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import formula.bollo.entity.Race;
-import formula.bollo.impl.RaceImpl;
+import formula.bollo.mapper.RaceMapper;
 import formula.bollo.model.RaceDTO;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.service.RaceService;
@@ -34,12 +34,12 @@ import lombok.extern.slf4j.Slf4j;
 public class RaceController {
 
     private RaceRepository raceRepository;
-    private RaceImpl raceImpl;
+    private RaceMapper raceMapper;
     private RaceService raceService;
 
-    public RaceController(RaceRepository raceRepository, RaceImpl raceImpl, RaceService raceService) {
+    public RaceController(RaceRepository raceRepository, RaceMapper raceMapper, RaceService raceService) {
         this.raceRepository = raceRepository;
-        this.raceImpl = raceImpl;
+        this.raceMapper = raceMapper;
         this.raceService = raceService;
     }
 
@@ -48,7 +48,7 @@ public class RaceController {
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<RaceDTO> getAllRaces(@RequestParam Integer season) {
         log.info("Coger todas las carreras de la temporada " + season);
-        return this.raceImpl.convertRacesToRacesDTO(raceRepository.findBySeason(season));
+        return this.raceMapper.convertRacesToRacesDTO(raceRepository.findBySeason(season));
     }
 
     @Operation(summary = "Get all races finished and the next one", tags = Constants.TAG_RACE)
@@ -64,7 +64,7 @@ public class RaceController {
         }
         races.sort(Comparator.comparing(Race::getDateStart).thenComparing(Race::getId));
 
-        return this.raceImpl.convertRacesToRacesDTO(races);
+        return this.raceMapper.convertRacesToRacesDTO(races);
     }
 
     @Operation(summary = "Get actual race", tags = Constants.TAG_RACE)
@@ -73,7 +73,7 @@ public class RaceController {
     public RaceDTO getActualRace() {
         log.info("Coger la carrera actual");
         Optional<Race> raceActual = this.raceRepository.findActualBySeason(Constants.ACTUAL_SEASON);
-        return this.raceImpl.raceToRaceDTO(raceActual.isPresent() ? raceActual.get() : new Race());
+        return this.raceMapper.raceToRaceDTO(raceActual.isPresent() ? raceActual.get() : new Race());
     }
 
     @Operation(summary = "Save a race", tags = Constants.TAG_RACE)

@@ -14,8 +14,8 @@ import org.springframework.stereotype.Service;
 import formula.bollo.entity.Driver;
 import formula.bollo.entity.Result;
 import formula.bollo.entity.Sprint;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverTeamHistoryDTO;
 import formula.bollo.model.DriverInfoDTO;
 import formula.bollo.model.ResultDTO;
@@ -30,8 +30,8 @@ public class DriverService {
     private PenaltyRepository penaltyRepository;
     private SprintRepository sprintRepository;
 
-    private DriverImpl driverImpl;
-    private ResultImpl resultImpl;
+    private DriverMapper driverMapper;
+    private ResultMapper resultMapper;
 
     private ResultService resultService;
 
@@ -40,15 +40,15 @@ public class DriverService {
             ChampionshipRepository championshipRepository,
             PenaltyRepository penaltyRepository,
             SprintRepository sprintRepository,
-            DriverImpl driverImpl,
-            ResultImpl resultImpl,
+            DriverMapper driverMapper,
+            ResultMapper resultMapper,
             ResultService resultService) {
         this.resultRepository = resultRepository;
         this.championshipRepository = championshipRepository;
         this.penaltyRepository = penaltyRepository;
         this.sprintRepository = sprintRepository;
-        this.driverImpl = driverImpl;
-        this.resultImpl = resultImpl;
+        this.driverMapper = driverMapper;
+        this.resultMapper = resultMapper;
         this.resultService = resultService;
     }
 
@@ -77,7 +77,7 @@ public class DriverService {
                 .sorted(Comparator.comparingInt((Driver driver) -> driver.getSeason().getNumber())
                         .thenComparing(Driver::getId))
                 .toList();
-        return this.driverImpl.convertDriversToTeamHistoryDTO(ordered);
+        return this.driverMapper.convertDriversToTeamHistoryDTO(ordered);
     }
 
     /**
@@ -161,10 +161,10 @@ public class DriverService {
                 .toList();
 
         return new DriverInfoDTO(
-                driverImpl.driverToDriverDTO(driver), poles, fastlaps,
+                driverMapper.driverToDriverDTO(driver), poles, fastlaps,
                 finished.size(), resultService.sumPoints(results, sprints), championships,
                 penalties, bestPosition, victories,
-                podiums, averagePosition, this.resultImpl.convertResultsToResultsDTO(last5));
+                podiums, averagePosition, this.resultMapper.convertResultsToResultsDTO(last5));
     }
 
     /**

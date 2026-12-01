@@ -17,7 +17,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.controller.SeasonController;
 import formula.bollo.entity.*;
-import formula.bollo.impl.SeasonImpl;
 import formula.bollo.mapper.SeasonMapper;
 import jakarta.persistence.EntityManager;
 
@@ -47,7 +46,7 @@ class SeasonListsContractJpaTest {
         em.flush();
         em.clear();
         var mvc = MockMvcBuilders.standaloneSetup(new SeasonController(seasons,
-                new SeasonImpl(Mappers.getMapper(SeasonMapper.class)))).build();
+                Mappers.getMapper(SeasonMapper.class))).build();
         mvc.perform(get("/seasons/by" + kind + "Name").param(kind.toLowerCase() + "Name", "Shared"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].number").value(org.hamcrest.Matchers.contains(2, 6, 9)));

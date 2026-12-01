@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of } from 'rxjs';
-import { environment } from '../enviroments/enviroment';
+import { environment } from '../environments/environment';
 import { driverPointsFixture, provideComponentTesting, teamPointsFixture } from '../testing/component-test-providers';
 import { SelectSeasonsComponent } from '../shared/components/select-seasons/select-seasons.component';
 import { SelectRacesComponent } from '../shared/components/select-races/select-races.component';

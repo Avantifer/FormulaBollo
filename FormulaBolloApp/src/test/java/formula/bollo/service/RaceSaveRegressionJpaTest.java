@@ -26,8 +26,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Season;
-import formula.bollo.impl.RaceImpl;
-import formula.bollo.impl.SeasonImpl;
 import formula.bollo.mapper.RaceMapper;
 import formula.bollo.mapper.SeasonMapper;
 import formula.bollo.model.RaceDTO;
@@ -45,7 +43,7 @@ import formula.bollo.repository.SeasonRepository;
         "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({RaceService.class, RaceImpl.class, SeasonImpl.class, RaceSaveRegressionJpaTest.MappersConfig.class})
+@Import({RaceService.class, RaceSaveRegressionJpaTest.MappersConfig.class})
 @Execution(ExecutionMode.SAME_THREAD)
 // Let each service call commit or roll back before checking persisted state, especially after a conflict.
 @Transactional(propagation = Propagation.NOT_SUPPORTED)

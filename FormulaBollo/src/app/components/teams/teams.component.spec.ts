@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Params, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { provideComponentTesting, driverPointsFixture, teamPointsFixture } from '../../../testing/component-test-providers';
 import { SeasonApiService } from '../../../shared/services/api/season-api.service';
 import { TeamApiService } from '../../../shared/services/api/team-api.service';

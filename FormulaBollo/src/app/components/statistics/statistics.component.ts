@@ -4,7 +4,7 @@ import { Season } from '../../../shared/models/season';
 import { RecordsComponent } from './records/records.component';
 import { GeneralStatsComponent } from './general-stats/general-stats.component';
 import { EvolutionStatsComponent } from './evolution-stats/evolution-stats.component';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { ComparativeStatsComponent } from './comparative-stats/comparative-stats.component';
 
 @Component({

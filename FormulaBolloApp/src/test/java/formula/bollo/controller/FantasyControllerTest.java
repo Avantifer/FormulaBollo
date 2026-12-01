@@ -26,8 +26,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 
-import formula.bollo.impl.FantasyPointsImpl;
-import formula.bollo.impl.FantasyPriceImpl;
+import formula.bollo.mapper.FantasyPointsMapper;
+import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.model.FantasyElectionDTO;
 import formula.bollo.model.FantasyClasificationDTO;
@@ -62,10 +62,10 @@ class FantasyControllerTest {
     private FantasyPointsTeamRepository fantasyPointsTeamRepository;
 
     @Mock
-    private FantasyPriceImpl fantasyPriceImpl;
+    private FantasyPriceMapper fantasyPriceMapper;
 
     @Mock
-    private FantasyPointsImpl fantasyPointsImpl;
+    private FantasyPointsMapper fantasyPointsMapper;
 
     @Mock
     private FantasyService fantasyService;

@@ -4,7 +4,7 @@ import { provideComponentTesting, teamPointsFixture } from '../../../../testing/
 import { Team } from '../../../../shared/models/team';
 import { TeamApiService } from '../../../../shared/services/api/team-api.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { ERROR_TEAM_FETCH } from '../../../constants';
 import { HomeTeamsComponent } from './home-teams.component';
 

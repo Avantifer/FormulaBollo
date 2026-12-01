@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from "@angular/common/http";
 import { inject, Injectable } from "@angular/core";
 import { Observable, throwError } from "rxjs";
 import { AuthJWTService } from '../authJWT.service';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { BaseApiService } from "../baseApiService.service";
 import { CacheService } from "../cache.service";
 import { FantasyClasificationDTO } from '../../models/fantasy-clasification';
@@ -104,19 +104,6 @@ export class FantasyApiService {
     return this.cacheService.getOrLoad(cacheKey, () => this.httpClient.get<FantasyClasificationDTO>(`${environment.apiUrl}${this.endpoint}/clasification`, { params }));
   }
 
-  saveDriverTeamPoints(raceId: number): Observable<string> {
-    this.cacheService.clearCache();
-    
-    const headers = new HttpHeaders({
-      "Content-Type": "application/json",
-      'Authorization': `Bearer ${localStorage.getItem('auth')}`,
-      Accept: "text/plain",
-    });
-
-    const params = this.baseApiService.createParams({ raceId: raceId });
-    return this.httpClient.post<string>(`${environment.apiUrl}${this.endpoint}/saveDriverTeamPoints`, {}, { params, headers, responseType: "text" as "json" });
-  }
-
   getFantasyElection(raceId: number): Observable<FantasyElection | null> {
     const token = localStorage.getItem('auth');
     if (!this.auth.isLogged() || !token) return throwError(() => new Error('La sesión no es válida'));
@@ -125,17 +112,4 @@ export class FantasyApiService {
     return this.httpClient.get<FantasyElection | null>(`${environment.apiUrl}${this.endpoint}/fantasyElection`, { params, headers });
   }
 
-
-  saveDriverTeamPrices(raceId: number): Observable<string> {
-    this.cacheService.clearCache();
-    
-    const headers = new HttpHeaders({
-      "Content-Type": "application/json",
-      'Authorization': `Bearer ${localStorage.getItem('auth')}`,
-      Accept: "text/plain",
-    });
-
-    const params = this.baseApiService.createParams({ raceId: raceId });
-    return this.httpClient.post<string>(`${environment.apiUrl}${this.endpoint}/saveDriverTeamPrices`, {}, { params, headers, responseType: "text" as "json" });
-  }
 }

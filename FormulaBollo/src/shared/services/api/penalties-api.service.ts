@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders } from "@angular/common/http";
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { BaseApiService } from "../baseApiService.service";
 import { CacheService } from "../cache.service";
 import { Penalty } from "../../models/penalty";

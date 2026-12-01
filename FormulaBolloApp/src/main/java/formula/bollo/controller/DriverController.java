@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import formula.bollo.entity.Driver;
-import formula.bollo.impl.DriverImpl;
+import formula.bollo.mapper.DriverMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.DriverTeamHistoryDTO;
 import formula.bollo.model.DriverInfoDTO;
@@ -29,12 +29,12 @@ import lombok.extern.slf4j.Slf4j;
 public class DriverController {
 
     private DriverRepository driverRepository;
-    private DriverImpl driverImpl;
+    private DriverMapper driverMapper;
     private DriverService driverService;
 
-    public DriverController(DriverRepository driverRepository, DriverImpl driverImpl, DriverService driverService) {
+    public DriverController(DriverRepository driverRepository, DriverMapper driverMapper, DriverService driverService) {
         this.driverRepository = driverRepository;
-        this.driverImpl = driverImpl;
+        this.driverMapper = driverMapper;
         this.driverService = driverService;
     }
 
@@ -43,7 +43,7 @@ public class DriverController {
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<DriverDTO> getAllDrivers(@RequestParam Integer season) {
         log.info("Se coge todos los pilotos de la temporada " + season);
-        return this.driverImpl.convertListDriversToDriversDTO(driverRepository.findBySeason(season));
+        return this.driverMapper.convertListDriversToDriversDTO(driverRepository.findBySeason(season));
     }
 
     @Operation(summary = "Get drivers of a team", tags = Constants.TAG_DRIVER)
@@ -55,7 +55,7 @@ public class DriverController {
         List<Driver> drivers = (season == null || season == 0)
                 ? this.driverRepository.findByTeamName(teamName)
                 : this.driverRepository.findByTeamNameAndSeason(season, teamName);
-        return this.driverImpl.convertListDriversToDriversDTO(drivers);
+        return this.driverMapper.convertListDriversToDriversDTO(drivers);
     }
 
     @Operation(summary = "Get info of a driver", tags = Constants.TAG_DRIVER)

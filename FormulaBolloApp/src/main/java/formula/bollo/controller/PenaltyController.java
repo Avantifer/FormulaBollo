@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import formula.bollo.impl.PenaltyImpl;
+import formula.bollo.mapper.PenaltyMapper;
 import formula.bollo.model.PenaltyDTO;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.service.PenaltyService;
@@ -32,13 +32,13 @@ import lombok.extern.slf4j.Slf4j;
 public class PenaltyController {
 
     private PenaltyRepository penaltyRepository;
-    private PenaltyImpl penaltyImpl;
+    private PenaltyMapper penaltyMapper;
     private PenaltyService penaltyService;
 
-    public PenaltyController(PenaltyRepository penaltyRepository, PenaltyImpl penaltyImpl,
+    public PenaltyController(PenaltyRepository penaltyRepository, PenaltyMapper penaltyMapper,
             PenaltyService penaltyService) {
         this.penaltyRepository = penaltyRepository;
-        this.penaltyImpl = penaltyImpl;
+        this.penaltyMapper = penaltyMapper;
         this.penaltyService = penaltyService;
     }
 
@@ -63,7 +63,7 @@ public class PenaltyController {
     @GetMapping(path = "/totalPerRace", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<PenaltyDTO> getPenaltiesByRace(@RequestParam Integer raceId) {
         log.info("Se recoge las penalizaciones de la carrera " + raceId);
-        return this.penaltyImpl.convertPenaltiesToPenaltiesDTO(this.penaltyRepository.findByRaceId((long) raceId));
+        return this.penaltyMapper.convertPenaltiesToPenaltiesDTO(this.penaltyRepository.findByRaceId((long) raceId));
     }
 
     @Operation(summary = "Get penalties per driver", tags = Constants.TAG_PENALTY)
@@ -71,7 +71,7 @@ public class PenaltyController {
     @GetMapping(path = "/totalPerDriver", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<PenaltyDTO> getPenaltiesByDriver() {
         log.info("Se recoge todas las penalizaciones");
-        return this.penaltyImpl
+        return this.penaltyMapper
                 .convertPenaltiesToPenaltiesDTO(penaltyRepository.findBySeason(Constants.ACTUAL_SEASON).stream()
                         .sorted(Comparator.comparing(p -> p.getDriver().getName()))
                         .toList());
@@ -84,7 +84,7 @@ public class PenaltyController {
             @RequestParam Integer raceId, @RequestParam Integer severityId) {
         log.info("Se recoge la penalizacion del piloto " + driverId + " y de la carrera " + raceId
                 + " y con la severidad de " + severityId);
-        return this.penaltyImpl.convertPenaltiesToPenaltiesDTO(penaltyRepository
+        return this.penaltyMapper.convertPenaltiesToPenaltiesDTO(penaltyRepository
                 .findByDriverAndRaceAndSeverity(driverId, raceId, severityId, Constants.ACTUAL_SEASON));
     }
 }

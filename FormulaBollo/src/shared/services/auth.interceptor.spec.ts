@@ -43,8 +43,7 @@ describe('Authenticated errors and guards', () => {
     expect(router).not.toHaveBeenCalled();
   });
 
-  for (const url of ['/account/changePassword', '/cache/update', '/fantasy/saveDriverTeamPoints',
-    '/penalties/save', '/races/save', '/results/save', '/sprints/save']) {
+  for (const url of ['/account/changePassword', '/cache/update', '/penalties/save', '/sprints/save']) {
     it(`ends the expired session on a 401 from ${url}`, () => {
       localStorage.setItem('auth', 'expired');
       const router = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);

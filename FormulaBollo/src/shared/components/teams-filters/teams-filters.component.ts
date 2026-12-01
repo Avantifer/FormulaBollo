@@ -9,7 +9,7 @@ import { catchError, map } from 'rxjs';
 import { ERROR_TEAM_FETCH } from '../../../app/constants';
 import { Season } from '../../models/season';
 import { SpaceToUnderscorePipe } from '../../pipes/spaceToUnderscore.pipe';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { ImageService } from '../../services/image.service';
 
 @Component({

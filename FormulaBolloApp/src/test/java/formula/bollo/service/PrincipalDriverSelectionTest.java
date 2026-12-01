@@ -17,9 +17,8 @@ import org.mapstruct.factory.Mappers;
 
 import formula.bollo.controller.DriverController;
 import formula.bollo.entity.*;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
 import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.repository.*;
 
 class PrincipalDriverSelectionTest {
@@ -27,10 +26,10 @@ class PrincipalDriverSelectionTest {
     final SprintRepository sprints = mock(SprintRepository.class);
     final PenaltyRepository penalties = mock(PenaltyRepository.class);
     final ChampionshipRepository championships = mock(ChampionshipRepository.class);
-    final DriverImpl mapper = new DriverImpl(Mappers.getMapper(DriverMapper.class));
-    final ResultService points = new ResultService(results, sprints, mock(ResultImpl.class), mapper);
+    final DriverMapper mapper = Mappers.getMapper(DriverMapper.class);
+    final ResultService points = new ResultService(results, sprints, mock(ResultMapper.class), mapper);
     final DriverService service = new DriverService(results, championships, penalties, sprints,
-            mapper, mock(ResultImpl.class), points);
+            mapper, mock(ResultMapper.class), points);
 
     @ParameterizedTest
     @CsvSource({"5,8", "4,4", "0,0", "1,0"})

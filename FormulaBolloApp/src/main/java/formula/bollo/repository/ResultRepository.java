@@ -51,19 +51,4 @@ public interface ResultRepository extends JpaRepository<Result, Long> {
             """)
     List<Result> findForTeamInfoByDriverIds(List<Long> driverIds);
 
-    @Query("""
-            SELECT r
-            FROM Result r
-            WHERE r.driver.team.id IN :teamIds
-                AND r.race.id NOT IN (
-                    SELECT r2.race.id
-                    FROM Result r2
-                    WHERE r2.driver.team.id IN :teamIds
-                    GROUP BY r2.race.id, r2.driver.team.id
-                    HAVING SUM(r2.position IS NOT NULL) = 0
-                )
-            ORDER BY r.race.dateStart DESC, r.id DESC
-            LIMIT 15
-            """)
-    List<Result> last5ResultsByTeamIds(List<Long> teamIds);
 }

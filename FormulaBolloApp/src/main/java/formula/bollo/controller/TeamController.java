@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import formula.bollo.entity.Team;
-import formula.bollo.impl.TeamImpl;
+import formula.bollo.mapper.TeamMapper;
 import formula.bollo.model.TeamDTO;
 import formula.bollo.model.TeamInfoDTO;
 import formula.bollo.model.TeamWithDriversDTO;
@@ -32,18 +32,18 @@ public class TeamController {
     private TeamRepository teamRepository;
     private DriverRepository driverRepository;
 
-    private TeamImpl teamImpl;
+    private TeamMapper teamMapper;
 
     private TeamService teamService;
 
     public TeamController(
             TeamRepository teamRepository,
             DriverRepository driverRepository,
-            TeamImpl teamImpl,
+            TeamMapper teamMapper,
             TeamService teamService) {
         this.teamRepository = teamRepository;
         this.driverRepository = driverRepository;
-        this.teamImpl = teamImpl;
+        this.teamMapper = teamMapper;
         this.teamService = teamService;
     }
 
@@ -52,7 +52,7 @@ public class TeamController {
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<TeamDTO> getAllTeams(@RequestParam Integer season) {
         log.info("Coger todos los equipos de la temporada " + season);
-        return teamImpl.convertTeamsToTeamsDTO(teamRepository.findBySeason(season));
+        return teamMapper.convertTeamsToTeamsDTO(teamRepository.findBySeason(season));
     }
 
     @Operation(summary = "Get all teams with their drivers", tags = Constants.TAG_TEAM)

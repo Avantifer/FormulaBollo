@@ -39,6 +39,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import formula.bollo.config.ResponseStatusExceptionHandler;
 import formula.bollo.entity.*;
 import formula.bollo.model.*;
 import formula.bollo.repository.FantasyPriceTeamRepository;
@@ -201,6 +202,15 @@ class RaceCloseHttpTest {
                         .isEqualTo("old statistics"));
     }
 
+    private ResponseEntity<String> saveFantasy(String operation, int raceId) {
+        try {
+            return operation.equals("saveDriverTeamPoints")
+                    ? fantasy.saveDriverTeamPoints(raceId) : fantasy.saveDriverTeamPrices(raceId);
+        } catch (ResponseStatusException exception) {
+            return new ResponseStatusExceptionHandler().handle(exception);
+        }
+    }
+
     private int version() {
         return fresh.execute(tx -> jdbc.queryForObject("select version from cache where name='general_cache'", Integer.class));
     }
@@ -230,43 +240,40 @@ class RaceCloseHttpTest {
     @CsvSource({"saveDriverTeamPoints,-1,false", "saveDriverTeamPrices,-1,false",
             "saveDriverTeamPoints,1,false", "saveDriverTeamPrices,1,false",
             "saveDriverTeamPoints,-1,true", "saveDriverTeamPrices,-1,true"})
-    void legacyFantasyWritesRejectNonCurrentSeasonsEvenWithoutResults(String endpoint, int offset, boolean noResults) throws Exception {
+    void fantasyServicesRejectNonCurrentSeasonsEvenWithoutResults(String endpoint, int offset, boolean noResults) throws Exception {
         fresh.executeWithoutResult(tx -> {
             jdbc.update("update season set number=? where id=?", Constants.ACTUAL_SEASON + offset, race.getSeason().getId());
             if (noResults) jdbc.update("delete from result where race_id=?", race.getId());
         });
         var before = snapshot();
-        var response = mvc.perform(post("/fantasy/" + endpoint).param("raceId", race.getId().toString()))
-                .andReturn().getResponse();
+        var response = saveFantasy(endpoint, race.getId().intValue());
         assertAll(
-                () -> assertThat(response.getStatus()).isEqualTo(409),
-                () -> assertThat(response.getContentType()).startsWith("text/plain"),
-                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).containsIgnoringCase("temporada actual"),
+                () -> assertThat(response.getStatusCode().value()).isEqualTo(409),
+                () -> assertThat(response.getHeaders().getContentType().toString()).startsWith("text/plain"),
+                () -> assertThat(response.getBody()).containsIgnoringCase("temporada actual"),
                 () -> assertThat(snapshot()).isEqualTo(before),
                 () -> assertThat(version()).isEqualTo(40));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"saveDriverTeamPoints", "saveDriverTeamPrices"})
-    void unknownRaceRemains404ForBothLegacyFantasyWrites(String endpoint) throws Exception {
+    void unknownRaceRemains404ForBothFantasyServices(String endpoint) throws Exception {
         var before = snapshot();
-        var response = mvc.perform(post("/fantasy/" + endpoint).param("raceId", "999999"))
-                .andReturn().getResponse();
+        var response = saveFantasy(endpoint, 999999);
         assertAll(
-                () -> assertThat(response.getStatus()).isEqualTo(404),
-                () -> assertThat(response.getContentType()).startsWith("text/plain"),
-                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).contains("No se ha encontrado la carrera"),
+                () -> assertThat(response.getStatusCode().value()).isEqualTo(404),
+                () -> assertThat(response.getHeaders().getContentType().toString()).startsWith("text/plain"),
+                () -> assertThat(response.getBody()).contains("No se ha encontrado la carrera"),
                 () -> assertThat(snapshot()).isEqualTo(before));
     }
 
     @Test
-    void historicalPlainResultsAndRaceEditsStillCommit() throws Exception {
+    void historicalResultServiceAndRaceEditsStillCommit() throws Exception {
         fresh.executeWithoutResult(tx -> jdbc.update("update season set number=? where id=?",
                 Constants.ACTUAL_SEASON - 1, race.getSeason().getId()));
         CloseBody request = body();
         request.race().getSeason().setNumber(Constants.ACTUAL_SEASON - 1);
-        mvc.perform(put("/results/save").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(request.results()))).andExpect(status().isOk());
+        assertThat(results.saveResults(request.results()).getStatusCode().value()).isEqualTo(200);
         mvc.perform(put("/races/save").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(request.race()))).andExpect(status().isOk());
         fresh.executeWithoutResult(tx -> {
@@ -283,12 +290,11 @@ class RaceCloseHttpTest {
             em.find(Race.class, race.getId()).setDateStart(later.getDateStart().plusDays(1));
         });
         var before = snapshot();
-        var response = mvc.perform(post("/fantasy/" + endpoint).param("raceId", race.getId().toString()))
-                .andReturn().getResponse();
+        var response = saveFantasy(endpoint, race.getId().intValue());
         assertAll(
-                () -> assertThat(response.getStatus()).isEqualTo(409),
-                () -> assertThat(response.getContentType()).startsWith("text/plain"),
-                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).containsIgnoringCase("temporada actual"),
+                () -> assertThat(response.getStatusCode().value()).isEqualTo(409),
+                () -> assertThat(response.getHeaders().getContentType().toString()).startsWith("text/plain"),
+                () -> assertThat(response.getBody()).containsIgnoringCase("temporada actual"),
                 () -> assertThat(snapshot()).isEqualTo(before));
     }
 
@@ -319,21 +325,17 @@ class RaceCloseHttpTest {
     }
 
     @Test
-    void closeCommitsTheSameRowsAsTheFourLegacyRequestsUsingDatabaseFields() throws Exception {
+    void closeCommitsTheSameRowsAsTheIndividualServicesUsingDatabaseFields() throws Exception {
         CloseBody request = body();
         var before = snapshot();
-        mvc.perform(put("/results/save").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(request.results()))).andExpect(status().isOk());
+        assertThat(results.saveResults(request.results()).getStatusCode().value()).isEqualTo(200);
         RaceDTO finished = copy(request.race());
         finished.setFinished(1);
-        mvc.perform(put("/races/save").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(finished))).andExpect(status().isOk());
-        mvc.perform(post("/fantasy/saveDriverTeamPoints").param("raceId", race.getId().toString()))
-                .andExpect(status().isOk());
-        mvc.perform(post("/fantasy/saveDriverTeamPrices").param("raceId", race.getId().toString()))
-                .andExpect(status().isOk());
+        assertThat(races.saveRace(finished).getStatusCode().value()).isEqualTo(200);
+        assertThat(fantasy.saveDriverTeamPoints(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(fantasy.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         var expected = withoutGeneratedIds(snapshot());
-        // Prove the reference calls actually changed each of the six tables.
+        // Prove the individual services actually changed each of the six tables.
         TABLES.forEach(table -> assertThat(expected.get(table)).as(table)
                 .isNotEqualTo(withoutGeneratedIds(before).get(table)));
         restore(before);

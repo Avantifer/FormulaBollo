@@ -16,7 +16,6 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
 import formula.bollo.entity.*;
-import formula.bollo.impl.*;
 import formula.bollo.mapper.*;
 import formula.bollo.model.*;
 import formula.bollo.repository.*;
@@ -52,10 +51,10 @@ class FantasyServiceJpaTest {
     @BeforeEach
     void createService() {
         service = new FantasyService(accounts, races, results, elections, driverPrices, teamPrices,
-                driverPoints, teamPoints, new FantasyElectionImpl(Mappers.getMapper(FantasyElectionMapper.class)),
-                new FantasyPriceImpl(Mappers.getMapper(FantasyPriceMapper.class)),
-                new AccountImpl(Mappers.getMapper(AccountMapper.class)),
-                new DriverImpl(Mappers.getMapper(DriverMapper.class)), new TeamImpl(Mappers.getMapper(TeamMapper.class)),
+                driverPoints, teamPoints, Mappers.getMapper(FantasyElectionMapper.class),
+                Mappers.getMapper(FantasyPriceMapper.class),
+                Mappers.getMapper(AccountMapper.class),
+                Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class),
                 Clock.systemUTC(), true);
     }
 

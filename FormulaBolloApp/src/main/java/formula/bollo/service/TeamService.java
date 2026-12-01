@@ -24,9 +24,9 @@ import formula.bollo.entity.Result;
 import formula.bollo.entity.Sprint;
 import formula.bollo.entity.Team;
 import formula.bollo.enums.PositionChange;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
-import formula.bollo.impl.TeamImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
+import formula.bollo.mapper.TeamMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.DriverInfoDTO;
 import formula.bollo.model.DriverPointsDTO;
@@ -50,9 +50,9 @@ public class TeamService {
     private ConstructorRepository constructorRepository;
     private TeamRepository teamRepository;
 
-    private TeamImpl teamImpl;
-    private DriverImpl driverImpl;
-    private ResultImpl resultImpl;
+    private TeamMapper teamMapper;
+    private DriverMapper driverMapper;
+    private ResultMapper resultMapper;
 
     private DriverService driverService;
 
@@ -62,18 +62,18 @@ public class TeamService {
             DriverRepository driverRepository,
             ConstructorRepository constructorRepository,
             TeamRepository teamRepository,
-            TeamImpl teamImpl,
-            DriverImpl driverImpl,
-            ResultImpl resultImpl,
+            TeamMapper teamMapper,
+            DriverMapper driverMapper,
+            ResultMapper resultMapper,
             DriverService driverService) {
         this.resultRepository = resultRepository;
         this.sprintRepository = sprintRepository;
         this.driverRepository = driverRepository;
         this.constructorRepository = constructorRepository;
         this.teamRepository = teamRepository;
-        this.teamImpl = teamImpl;
-        this.driverImpl = driverImpl;
-        this.resultImpl = resultImpl;
+        this.teamMapper = teamMapper;
+        this.driverMapper = driverMapper;
+        this.resultMapper = resultMapper;
         this.driverService = driverService;
     }
 
@@ -182,7 +182,7 @@ public class TeamService {
             Map<Long, List<Result>> resultsByDriver,
             Map<Long, List<Sprint>> sprintsByDriver) {
         TeamWithDriversDTO teamWithDrivers = new TeamWithDriversDTO();
-        teamWithDrivers.setTeam(teamImpl.teamToTeamDTO(team));
+        teamWithDrivers.setTeam(teamMapper.teamToTeamDTO(team));
         teamWithDrivers.setTotalPoints(totalPoints);
         List<Result> teamResults = teamDrivers.stream()
                 .flatMap(driver -> resultsByDriver.getOrDefault(driver.getId(), List.of()).stream()).toList();
@@ -192,7 +192,7 @@ public class TeamService {
         Driver driver1Entity = teamDrivers.get(0);
         int driver1Points = calculatePointsResults(driver1Entity, resultsByDriver)
                 + calculatePointsSprints(driver1Entity, sprintsByDriver);
-        DriverDTO driver1DTO = driverImpl.driverToDriverDTO(driver1Entity);
+        DriverDTO driver1DTO = driverMapper.driverToDriverDTO(driver1Entity);
         DriverPointsDTO driver1PointsDTO = new DriverPointsDTO(driver1DTO, driver1Points);
         teamWithDrivers.setDriver1(driver1PointsDTO);
 
@@ -200,7 +200,7 @@ public class TeamService {
             Driver driver2Entity = teamDrivers.get(1);
             int driver2Points = calculatePointsResults(driver2Entity, resultsByDriver)
                     + calculatePointsSprints(driver2Entity, sprintsByDriver);
-            DriverDTO driver2DTO = driverImpl.driverToDriverDTO(driver2Entity);
+            DriverDTO driver2DTO = driverMapper.driverToDriverDTO(driver2Entity);
             DriverPointsDTO driver2PointsDTO = new DriverPointsDTO(driver2DTO, driver2Points);
             teamWithDrivers.setDriver2(driver2PointsDTO);
         }
@@ -217,10 +217,8 @@ public class TeamService {
         if (teams.isEmpty())
             return null;
 
-        TeamDTO teamDTO = teamImpl.teamToTeamDTO(teams.get(teams.size() - 1));
         List<Long> idsList = teams.stream().map(Team::getId).toList();
-
-        int constructors = this.constructorRepository.findByTeamId(idsList);
+        int constructors = countConstructors(idsList).values().stream().mapToInt(Integer::intValue).sum();
 
         List<Driver> allDrivers = teams.stream()
                 .flatMap(team -> this.driverRepository.findByTeamId(team.getId()).stream())
@@ -228,19 +226,9 @@ public class TeamService {
 
         DriverInfoDTO driverInfo = this.driverService.getAllInfoDriver(allDrivers);
 
-        if (driverInfo == null) {
-            return new TeamInfoDTO(teamDTO, constructors);
-        } else {
-            List<ResultTeamDTO> resultsGrouped = this.groupResultsByRace(
-                    this.resultImpl.convertResultsToResultsDTO(this.resultRepository.last5ResultsByTeamIds(idsList)));
-
-            if (!resultsGrouped.isEmpty()) {
-                int lastSize = resultsGrouped.size() < 5 ? resultsGrouped.size() : 5;
-                resultsGrouped = resultsGrouped.subList(0, lastSize);
-            }
-
-            return new TeamInfoDTO(teamDTO, constructors, driverInfo, resultsGrouped);
-        }
+        List<Result> results = driverInfo == null ? List.of() : this.resultRepository.findForTeamInfoByDriverIds(
+                allDrivers.stream().map(Driver::getId).toList());
+        return buildInfo(teams.getLast(), constructors, driverInfo, results);
     }
 
     /** One DTO per team, in input order, with all database reads performed in bulk. */
@@ -252,9 +240,7 @@ public class TeamService {
         // Fetch seasons separately so joins cannot change the original team ordering.
         Map<Long, Team> loadedTeams = this.teamRepository.findWithSeasonByIdIn(teamIds).stream()
                 .collect(Collectors.toMap(Team::getId, team -> team));
-        Map<Long, Integer> constructors = new HashMap<>();
-        this.constructorRepository.countByTeam(teamIds).forEach(row ->
-                constructors.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue()));
+        Map<Long, Integer> constructors = countConstructors(teamIds);
         List<Driver> drivers = this.driverRepository.findByTeamIdIn(teamIds);
         List<Result> results = drivers.isEmpty() ? List.of() : this.resultRepository.findForTeamInfoByDriverIds(
                 drivers.stream().map(Driver::getId).toList());
@@ -262,26 +248,43 @@ public class TeamService {
         Map<Long, List<Result>> resultsByTeam = results.stream()
                 .collect(Collectors.groupingBy(result -> result.getDriver().getTeam().getId()));
 
-        return teams.stream().map(team -> {
-            TeamDTO teamDTO = this.teamImpl.teamToTeamDTO(loadedTeams.get(team.getId()));
-            int titles = constructors.getOrDefault(team.getId(), 0);
-            DriverInfoDTO driverInfo = driverInfoByTeam.get(team.getId());
-            if (driverInfo == null)
-                return new TeamInfoDTO(teamDTO, titles);
+        return teams.stream().map(team -> buildInfo(loadedTeams.get(team.getId()),
+                constructors.getOrDefault(team.getId(), 0), driverInfoByTeam.get(team.getId()),
+                resultsByTeam.getOrDefault(team.getId(), List.of()))).toList();
+    }
 
-            List<Result> teamResults = resultsByTeam.getOrDefault(team.getId(), List.of());
-            Set<Long> finishedRaceIds = teamResults.stream().filter(result -> result.getPosition() != null)
-                    .map(result -> result.getRace().getId()).collect(Collectors.toSet());
-            // Match last5ResultsByTeamIds for a singleton team: include retirements only
-            // in races with a finisher, then apply the 15-row limit BEFORE grouping.
-            List<Result> lastResults = teamResults.stream()
-                    .filter(result -> finishedRaceIds.contains(result.getRace().getId()))
-                    .sorted(Comparator.comparing((Result result) -> result.getRace().getDateStart())
-                            .thenComparing(Result::getId).reversed())
-                    .limit(15).toList();
-            List<ResultTeamDTO> grouped = this.groupResultsByRace(this.resultImpl.convertResultsToResultsDTO(lastResults));
-            return new TeamInfoDTO(teamDTO, titles, driverInfo, grouped.subList(0, Math.min(5, grouped.size())));
-        }).toList();
+    private Map<Long, Integer> countConstructors(List<Long> teamIds) {
+        Map<Long, Integer> constructors = new HashMap<>();
+        this.constructorRepository.countByTeam(teamIds).forEach(row ->
+                constructors.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue()));
+        return constructors;
+    }
+
+    private TeamInfoDTO buildInfo(Team team, int constructors, DriverInfoDTO driverInfo, List<Result> results) {
+        TeamDTO teamDTO = this.teamMapper.teamToTeamDTO(team);
+        if (driverInfo == null)
+            return new TeamInfoDTO(teamDTO, constructors);
+
+        List<ResultTeamDTO> grouped = groupResultsByRace(
+                this.resultMapper.convertResultsToResultsDTO(lastResults(results)));
+        return new TeamInfoDTO(teamDTO, constructors, driverInfo, grouped.subList(0, Math.min(5, grouped.size())));
+    }
+
+    private record RaceTeam(Long raceId, Long teamId) { }
+
+    private static RaceTeam raceTeam(Result result) {
+        return new RaceTeam(result.getRace().getId(), result.getDriver().getTeam().getId());
+    }
+
+    private static List<Result> lastResults(List<Result> results) {
+        Set<RaceTeam> finishedGroups = results.stream().filter(result -> result.getPosition() != null)
+                .map(TeamService::raceTeam).collect(Collectors.toSet());
+        // Include retirements only with a finisher in the same race and team.
+        // The row limit spans all requested teams, before grouping into five races.
+        return results.stream().filter(result -> finishedGroups.contains(raceTeam(result)))
+                .sorted(Comparator.comparing((Result result) -> result.getRace().getDateStart())
+                        .thenComparing(Result::getId).reversed())
+                .limit(15).toList();
     }
 
     /**

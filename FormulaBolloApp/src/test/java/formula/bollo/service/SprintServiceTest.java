@@ -31,7 +31,7 @@ import formula.bollo.entity.Season;
 import formula.bollo.entity.Sprint;
 import formula.bollo.entity.SprintPosition;
 import formula.bollo.entity.Team;
-import formula.bollo.impl.SprintImpl;
+import formula.bollo.mapper.SprintMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.RaceDTO;
 import formula.bollo.model.SeasonDTO;
@@ -50,7 +50,7 @@ class SprintServiceTest {
     private SprintRepository sprintRepository;
 
     @Mock
-    private SprintImpl sprintImpl;
+    private SprintMapper sprintMapper;
 
     @Test
     void orderSprintsByPoints() {
@@ -79,7 +79,7 @@ class SprintServiceTest {
         SprintDTO sprintDTO = new SprintDTO(1L, raceDTO, driverDTO, sprintPositionDTO);
 
         Sprint mapped = new Sprint();
-        when(sprintImpl.convertSprintsDTOToSprints(List.of(sprintDTO))).thenReturn(List.of(mapped));
+        when(sprintMapper.convertSprintsDTOToSprints(List.of(sprintDTO))).thenReturn(List.of(mapped));
         ResponseEntity<String> response = sprintService.saveSprints(Arrays.asList(sprintDTO));
 
         assertEquals("Resultados de la sprint guardados correctamente", response.getBody());
@@ -106,7 +106,7 @@ class SprintServiceTest {
 
         when(sprintRepository.findByRaceId(anyInt())).thenReturn(Arrays.asList(sprint));
         Sprint mapped = new Sprint(99L, race, driver, sprintPosition);
-        when(sprintImpl.convertSprintsDTOToSprints(List.of(sprintDTO))).thenReturn(List.of(mapped));
+        when(sprintMapper.convertSprintsDTOToSprints(List.of(sprintDTO))).thenReturn(List.of(mapped));
 
         ResponseEntity<String> response = sprintService.saveSprints(Arrays.asList(sprintDTO));
 
@@ -123,7 +123,7 @@ class SprintServiceTest {
     void saveSprintsTranslatesPersistenceConflicts(boolean concurrencyFailure) {
         List<SprintDTO> batch = validSprintBatch();
         List<Sprint> mapped = List.of(new Sprint());
-        when(sprintImpl.convertSprintsDTOToSprints(batch)).thenReturn(mapped);
+        when(sprintMapper.convertSprintsDTOToSprints(batch)).thenReturn(mapped);
         RuntimeException failure = concurrencyFailure
                 ? new ConcurrencyFailureException("SQL deadlock details")
                 : new DataIntegrityViolationException("SQL constraint details");
@@ -141,7 +141,7 @@ class SprintServiceTest {
     void saveSprintsPropagatesUnrelatedFailures() {
         List<SprintDTO> batch = validSprintBatch();
         List<Sprint> mapped = List.of(new Sprint());
-        when(sprintImpl.convertSprintsDTOToSprints(batch)).thenReturn(mapped);
+        when(sprintMapper.convertSprintsDTOToSprints(batch)).thenReturn(mapped);
         RuntimeException failure = new IllegalStateException("unexpected");
         when(sprintRepository.saveAllAndFlush(mapped)).thenThrow(failure);
 

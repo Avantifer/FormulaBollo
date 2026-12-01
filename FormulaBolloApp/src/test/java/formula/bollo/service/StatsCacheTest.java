@@ -28,13 +28,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
-import formula.bollo.impl.AccountImpl;
-import formula.bollo.impl.TeamImpl;
-import formula.bollo.impl.FantasyElectionImpl;
-import formula.bollo.impl.FantasyPointsImpl;
-import formula.bollo.impl.FantasyPriceImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
+import formula.bollo.mapper.AccountMapper;
+import formula.bollo.mapper.TeamMapper;
+import formula.bollo.mapper.FantasyElectionMapper;
+import formula.bollo.mapper.FantasyPointsMapper;
+import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.controller.FantasyController;
 import formula.bollo.controller.StatisticsController;
 import formula.bollo.config.WebSocketConfig;
@@ -82,7 +82,7 @@ class StatsCacheTest {
 
         @Bean
         ResultService resultService(ResultRepository results, SprintRepository sprints) {
-            return new ResultService(results, sprints, mock(ResultImpl.class), mock(DriverImpl.class));
+            return new ResultService(results, sprints, mock(ResultMapper.class), mock(DriverMapper.class));
         }
 
         @Bean
@@ -113,13 +113,13 @@ class StatsCacheTest {
             FantasyPointsTeamRepository teamPoints = mock(FantasyPointsTeamRepository.class);
             FantasyPriceDriverRepository driverPrices = mock(FantasyPriceDriverRepository.class);
             FantasyPriceTeamRepository teamPrices = mock(FantasyPriceTeamRepository.class);
-            FantasyPriceImpl priceMapper = mock(FantasyPriceImpl.class);
+            FantasyPriceMapper priceMapper = mock(FantasyPriceMapper.class);
             FantasyService service = new FantasyService(mock(AccountRepository.class), races, mock(ResultRepository.class),
                     mock(FantasyElectionRepository.class), driverPrices, teamPrices, driverPoints, teamPoints,
-                    mock(FantasyElectionImpl.class), priceMapper, mock(AccountImpl.class),
-                    mock(DriverImpl.class), mock(TeamImpl.class), Clock.systemUTC(), true);
+                    mock(FantasyElectionMapper.class), priceMapper, mock(AccountMapper.class),
+                    mock(DriverMapper.class), mock(TeamMapper.class), Clock.systemUTC(), true);
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints, priceMapper,
-                    mock(FantasyPointsImpl.class), service);
+                    mock(FantasyPointsMapper.class), service);
         }
 
         @Bean

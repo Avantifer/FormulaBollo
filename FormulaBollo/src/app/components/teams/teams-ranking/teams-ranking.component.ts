@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { RouterLink } from '@angular/router';
 import { SkeletonModule } from 'primeng/skeleton';
 import { catchError, delay, map, of, switchMap, tap } from 'rxjs';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { Season } from '../../../../shared/models/season';
 import { TeamWithDrivers } from '../../../../shared/models/teamWithDrivers';
 import { DriverPoints } from '../../../../shared/models/driverPoints';

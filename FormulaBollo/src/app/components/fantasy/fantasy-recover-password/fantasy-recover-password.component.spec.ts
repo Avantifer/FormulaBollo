@@ -5,7 +5,7 @@ import { FantasyRecoverPasswordComponent } from './fantasy-recover-password.comp
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { SeasonApiService } from '../../../../shared/services/api/season-api.service';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 
 describe('FantasyRecoverPasswordComponent', () => {
   let fixture: ComponentFixture<FantasyRecoverPasswordComponent>;

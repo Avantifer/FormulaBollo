@@ -17,10 +17,12 @@ import ch.qos.logback.core.read.ListAppender;
 import formula.bollo.config.JwtConfig;
 import formula.bollo.config.WebSocketConfig;
 import formula.bollo.controller.AccountController;
-import formula.bollo.controller.ResultController;
 import formula.bollo.controller.SprintController;
 import formula.bollo.entity.Account;
-import formula.bollo.impl.*;
+import formula.bollo.mapper.SprintMapper;
+import formula.bollo.mapper.SeasonMapper;
+import formula.bollo.mapper.RaceMapper;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.*;
 import formula.bollo.repository.*;
 import jakarta.mail.Session;
@@ -87,12 +89,12 @@ class LoggingOpsBehaviorTest {
     @ValueSource(booleans = {false, true})
     void recoveryMailFailureLogsSanitizedRootCauseAndAccountIdWithUnchangedResponse(boolean unexpectedFailure) throws Exception {
         AccountRepository repository = mock(AccountRepository.class);
-        AccountImpl mapper = mock(AccountImpl.class);
+        AccountMapper mapper = mock(AccountMapper.class);
         JwtConfig jwt = mock(JwtConfig.class);
         JavaMailSender sender = mock(JavaMailSender.class);
         EmailService emailService = new EmailService(sender);
         ReflectionTestUtils.setField(emailService, "emailFrom", "sender@example.test");
-        AccountService service = new AccountService(repository, mapper, jwt, emailService, Runnable::run);
+        AccountService service = new AccountService(repository, mapper, jwt, emailService, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         ReflectionTestUtils.setField(service, "frontendUrl", FRONTEND);
         Account account = new Account(7341L, USERNAME, PASSWORD, 0, EMAIL);
         AccountDTO dto = new AccountDTO(7341L, USERNAME, PASSWORD, 0, EMAIL);
@@ -199,8 +201,8 @@ class LoggingOpsBehaviorTest {
     void missingSeasonThrowsBadRequestMentioningItsNumber() {
         SeasonRepository seasons = mock(SeasonRepository.class);
         RaceRepository races = mock(RaceRepository.class);
-        RaceImpl mapper = mock(RaceImpl.class);
-        RaceService service = new RaceService(seasons, races, mock(SeasonImpl.class), mapper);
+        RaceMapper mapper = mock(RaceMapper.class);
+        RaceService service = new RaceService(seasons, races, mock(SeasonMapper.class), mapper);
         RaceDTO race = new RaceDTO();
         race.setName("Test race");
         race.setSeason(new SeasonDTO(1L, "Missing", 2042, "2042"));
@@ -237,22 +239,6 @@ class LoggingOpsBehaviorTest {
     }
 
     @Test
-    void saveResultsLogsRaceAndItemCountWithoutDtoContents() {
-        RaceDTO race = race();
-        DriverDTO driver = driver();
-        ResultDTO first = new ResultDTO(8501L, race, driver, null, 0, 0);
-        ResultDTO second = new ResultDTO(8502L, race, driver, null, 0, 0);
-        List<ResultDTO> input = List.of(first, second);
-        ResultService service = mock(ResultService.class);
-        when(service.saveResults(input)).thenReturn(ResponseEntity.ok("saved"));
-        var controller = new ResultController(mock(ResultRepository.class), mock(ResultImpl.class), service);
-
-        assertEquals(200, controller.saveResults(input).getStatusCode().value());
-        verify(service).saveResults(input);
-        assertBatchSummary("ResultDTO", "8501", "8502");
-    }
-
-    @Test
     void saveSprintsLogsRaceAndItemCountWithoutDtoContents() {
         RaceDTO race = race();
         DriverDTO driver = driver();
@@ -260,7 +246,7 @@ class LoggingOpsBehaviorTest {
                 new SprintDTO(8602L, race, driver, null));
         SprintService service = mock(SprintService.class);
         when(service.saveSprints(input)).thenReturn(ResponseEntity.ok("saved"));
-        var controller = new SprintController(mock(SprintRepository.class), mock(SprintImpl.class), service);
+        var controller = new SprintController(mock(SprintRepository.class), mock(SprintMapper.class), service);
 
         assertEquals(200, controller.saveSprintsCircuit(input).getStatusCode().value());
         verify(service).saveSprints(input);
@@ -268,26 +254,9 @@ class LoggingOpsBehaviorTest {
     }
 
     @Test
-    void incompleteResultBatchesReachServiceWithoutLoggingFailures() {
-        ResultService service = mock(ResultService.class);
-        var controller = new ResultController(mock(ResultRepository.class), mock(ResultImpl.class), service);
-        List<ResultDTO> incomplete = java.util.Arrays.asList(null, new ResultDTO(),
-                new ResultDTO(null, new RaceDTO(), null, null, 0, 0));
-
-        assertDoesNotThrow(() -> controller.saveResults(null));
-        assertDoesNotThrow(() -> controller.saveResults(List.of()));
-        assertDoesNotThrow(() -> controller.saveResults(incomplete));
-
-        verify(service).saveResults(null);
-        verify(service).saveResults(List.of());
-        verify(service).saveResults(incomplete);
-        assertFalse(renderedLogs().contains("ResultDTO"));
-    }
-
-    @Test
     void incompleteSprintBatchesReachServiceWithoutLoggingFailures() {
         SprintService service = mock(SprintService.class);
-        var controller = new SprintController(mock(SprintRepository.class), mock(SprintImpl.class), service);
+        var controller = new SprintController(mock(SprintRepository.class), mock(SprintMapper.class), service);
         List<SprintDTO> incomplete = java.util.Arrays.asList(null, new SprintDTO(),
                 new SprintDTO(null, new RaceDTO(), null, null));
 
@@ -303,8 +272,8 @@ class LoggingOpsBehaviorTest {
 
     private AccountController accountController() {
         AccountRepository repository = mock(AccountRepository.class);
-        AccountImpl mapper = mock(AccountImpl.class);
-        AccountService service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run);
+        AccountMapper mapper = mock(AccountMapper.class);
+        AccountService service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         service.configureAttemptLimits("PT15M", 1, 30, 1, 20, 10, 50, 10);
         return new AccountController(service);
     }

@@ -5,7 +5,7 @@ import { Subscription, switchMap, of, map } from 'rxjs';
 import { Driver } from '../../../../shared/models/driver';
 import { DriverPoints } from '../../../../shared/models/driverPoints';
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { ERROR_DRIVER_FETCH } from '../../../constants';
 import { SkeletonModule } from 'primeng/skeleton';
 import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';

@@ -42,11 +42,10 @@ import formula.bollo.entity.Race;
 import formula.bollo.entity.Result;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.FantasyPointsImpl;
-import formula.bollo.impl.FantasyPriceImpl;
-import formula.bollo.impl.ResultImpl;
 import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.FantasyPointsMapper;
+import formula.bollo.mapper.FantasyPriceMapper;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.FantasyClasificationDTO;
 import formula.bollo.repository.DriverRepository;
@@ -73,13 +72,13 @@ import jakarta.persistence.EntityManager;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Execution(ExecutionMode.SAME_THREAD) // comparten la BD H2 y cada test siembra y limpia las mismas filas
-@Import({ DriverController.class, DriverImpl.class, ResultService.class, CacheConfig.class,
+@Import({ DriverController.class, ResultService.class, CacheConfig.class,
         ControllerTransactionsTest.Config.class })
 class ControllerTransactionsTest {
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired DriverRepository drivers;
-    @Autowired DriverImpl driverImpl;
+    @Autowired DriverMapper driverMapper;
     @Autowired DriverController driverController;
     @Autowired ResultService resultService;
     @Autowired FantasyController fantasyController;
@@ -122,7 +121,7 @@ class ControllerTransactionsTest {
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
         Driver detached = new TransactionTemplate(transactionManager)
                 .execute(status -> drivers.findById(driverId).orElseThrow());
-        assertThatThrownBy(() -> driverImpl.driverToDriverDTO(detached))
+        assertThatThrownBy(() -> driverMapper.driverToDriverDTO(detached))
                 .isInstanceOf(LazyInitializationException.class);
 
         List<DriverDTO> response = driverController.getAllDrivers(2);
@@ -189,8 +188,8 @@ class ControllerTransactionsTest {
         }
 
         @Bean
-        ResultImpl resultImpl() {
-            return mock(ResultImpl.class);
+        ResultMapper resultMapper() {
+            return mock(ResultMapper.class);
         }
 
         @Bean
@@ -208,7 +207,7 @@ class ControllerTransactionsTest {
                 FantasyPriceDriverRepository driverPrices, FantasyPriceTeamRepository teamPrices,
                 FantasyPointsTeamRepository teamPoints, FantasyService service) {
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints,
-                    mock(FantasyPriceImpl.class), mock(FantasyPointsImpl.class), service);
+                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service);
         }
     }
 }

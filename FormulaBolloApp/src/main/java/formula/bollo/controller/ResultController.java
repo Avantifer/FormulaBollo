@@ -10,17 +10,15 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import formula.bollo.impl.ResultImpl;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverPointsDTO;
 import formula.bollo.model.ResultDTO;
-import formula.bollo.model.RaceDTO;
 import formula.bollo.model.ResultTeamDTO;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.service.ResultService;
@@ -38,12 +36,12 @@ import lombok.extern.slf4j.Slf4j;
 public class ResultController {
 
     private ResultRepository resultRepository;
-    private ResultImpl resultImpl;
+    private ResultMapper resultMapper;
     private ResultService resultService;
 
-    public ResultController(ResultRepository resultRepository, ResultImpl resultImpl, ResultService resultService) {
+    public ResultController(ResultRepository resultRepository, ResultMapper resultMapper, ResultService resultService) {
         this.resultRepository = resultRepository;
-        this.resultImpl = resultImpl;
+        this.resultMapper = resultMapper;
         this.resultService = resultService;
     }
 
@@ -77,7 +75,7 @@ public class ResultController {
     public List<ResultDTO> getResultsPerRacePilots(@RequestParam Integer raceId) {
         log.info("Coger los resultados agrupados por pilotos de la carrera " + raceId);
         return this.resultService.orderResultsByPoints(
-                this.resultImpl.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
+                this.resultMapper.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
     }
 
     @Operation(summary = "Get results per race by teams", tags = Constants.TAG_RESULT)
@@ -86,18 +84,7 @@ public class ResultController {
     public List<ResultTeamDTO> getResultsPerRaceTeams(@RequestParam Integer raceId) {
         log.info("Coger los resultados agrupados por equipos de la carrera " + raceId);
         return this.resultService.orderResultsByPointsByTeams(
-                this.resultImpl.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
-    }
-
-    @Operation(summary = "Save results", tags = Constants.TAG_RESULT)
-    @SecurityRequirement(name = "Bearer Authentication")
-    @PutMapping(path = "/save", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> saveResults(@RequestBody List<ResultDTO> resultDTOs) {
-        log.info("Guardar resultados: carreras={}, cantidad={}", resultDTOs == null ? List.of() : resultDTOs.stream()
-                .filter(Objects::nonNull).map(ResultDTO::getRace).filter(Objects::nonNull)
-                .map(RaceDTO::getId).filter(Objects::nonNull).distinct().toList(),
-                resultDTOs == null ? 0 : resultDTOs.size());
-        return this.resultService.saveResults(resultDTOs);
+                this.resultMapper.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
     }
 
     @Operation(summary = "Delete results", tags = Constants.TAG_RESULT)

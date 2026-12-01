@@ -10,7 +10,7 @@ import { StatisticsHeadToHead, StatisticsOverview } from '../../../../shared/mod
 import { StatisticsApiService } from '../../../../shared/services/api/statistics-api.service';
 import { ImageService } from '../../../../shared/services/image.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { colorsMappings } from '../../../constants';
 import { raceCodes } from '../evolution-stats/evolution-stats.charts';
 import { isVacant } from '../general-stats/general-stats.charts';

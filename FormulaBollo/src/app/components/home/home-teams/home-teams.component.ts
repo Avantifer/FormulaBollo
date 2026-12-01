@@ -4,7 +4,7 @@ import { Component, inject, signal } from '@angular/core';
 import { Team } from '../../../../shared/models/team';
 import { Subscription } from 'rxjs';
 import { RouterModule } from '@angular/router';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { ERROR_TEAM_FETCH } from '../../../constants';
 import { TeamApiService } from '../../../../shared/services/api/team-api.service';
 import { SpaceToUnderscorePipe } from "../../../../shared/pipes/spaceToUnderscore.pipe";

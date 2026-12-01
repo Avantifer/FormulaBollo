@@ -13,8 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Season;
-import formula.bollo.impl.RaceImpl;
-import formula.bollo.impl.SeasonImpl;
+import formula.bollo.mapper.RaceMapper;
+import formula.bollo.mapper.SeasonMapper;
 import formula.bollo.model.RaceDTO;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.SeasonRepository;
@@ -28,15 +28,15 @@ public class RaceService {
     private SeasonRepository seasonRepository;
     private RaceRepository raceRepository;
 
-    private SeasonImpl seasonImpl;
-    private RaceImpl raceImpl;
+    private SeasonMapper seasonMapper;
+    private RaceMapper raceMapper;
 
-    public RaceService(SeasonRepository seasonRepository, RaceRepository raceRepository, SeasonImpl seasonImpl,
-            RaceImpl raceImpl) {
+    public RaceService(SeasonRepository seasonRepository, RaceRepository raceRepository, SeasonMapper seasonMapper,
+            RaceMapper raceMapper) {
         this.seasonRepository = seasonRepository;
         this.raceRepository = raceRepository;
-        this.seasonImpl = seasonImpl;
-        this.raceImpl = raceImpl;
+        this.seasonMapper = seasonMapper;
+        this.raceMapper = raceMapper;
     }
 
     /**
@@ -63,7 +63,7 @@ public class RaceService {
 
         try {
             if (raceDTO.getId() == null) {
-                Race raceToSave = this.raceImpl.raceDTOToRace(raceDTO);
+                Race raceToSave = this.raceMapper.raceDTOToRace(raceDTO);
                 raceToSave.setSeason(season);
                 this.raceRepository.saveAndFlush(raceToSave);
 

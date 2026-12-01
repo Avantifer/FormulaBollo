@@ -2,7 +2,7 @@ import { Position } from './../../../../shared/models/position';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { Season } from '../../../../shared/models/season';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { DatePicker } from 'primeng/datepicker';
 
 import { Race } from '../../../../shared/models/race';

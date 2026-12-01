@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from "@angular/common/http";
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
 import { DriverPoints } from "../../models/driverPoints";
-import { environment } from "../../../enviroments/enviroment";
+import { environment } from "../../../environments/environment";
 import { Result } from "../../models/result";
 import { BaseApiService } from "../baseApiService.service";
 import { ResultTeam } from "../../models/resultTeam";
@@ -49,18 +49,6 @@ export class ResultApiService {
 
     const params = this.baseApiService.createParams({ raceId: raceId});
     return this.cacheService.getOrLoad(cacheKey, () => this.httpClient.get<ResultTeam[]>(`${environment.apiUrl}${this.endpoint}/raceByTeams`, { params }));
-  }
-
-  saveResults(results: Result[]): Observable<string> {
-    this.cacheService.clearCache();
-    
-    const headers = new HttpHeaders({
-      "Content-Type": "application/json",
-      'Authorization': `Bearer ${localStorage.getItem('auth')}`,
-      Accept: "text/plain",
-    });
-    
-    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/save`, results, { headers, responseType: "text" as "json" });
   }
 
   deleteResultsFromRace(raceId: number): Observable<string> {

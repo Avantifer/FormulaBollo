@@ -157,6 +157,21 @@
 
 	<build>
 		<plugins>
+			<!-- Profiles and keystores stay in target/classes for local runs but never travel inside the jar (see DEPLOY.md). -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>application-*.properties</exclude>
+						<exclude>**/*.p12</exclude>
+						<exclude>**/*.pfx</exclude>
+						<exclude>**/*.jks</exclude>
+						<exclude>**/*.keystore</exclude>
+						<exclude>**/*.pem</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

@@ -4,7 +4,7 @@ import { provideComponentTesting } from '../../../../testing/component-test-prov
 import { FantasyApiService } from '../../../../shared/services/api/fantasy-api.service';
 import { RaceApiService } from '../../../../shared/services/api/race-api.service';
 import { Race } from '../../../../shared/models/race';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { AdminPricesComponent } from './admin-prices.component';
 
 describe('Admin prices layout and accessibility', () => {

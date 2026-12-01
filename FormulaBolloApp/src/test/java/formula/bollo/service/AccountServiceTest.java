@@ -32,7 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import formula.bollo.config.JwtConfig;
 import formula.bollo.config.TruncatingBCryptPasswordEncoder;
 import formula.bollo.entity.Account;
-import formula.bollo.impl.AccountImpl;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.repository.AccountRepository;
 
@@ -45,7 +45,7 @@ class AccountServiceTest {
     private AccountRepository accountRepository;
 
     @Mock
-    private AccountImpl accountImpl;
+    private AccountMapper accountMapper;
 
     @Mock
     private JwtConfig jwtConfig;
@@ -59,7 +59,10 @@ class AccountServiceTest {
 
     @BeforeEach
     void beforeAll() {
-        accountService = new AccountService(accountRepository, accountImpl, jwtConfig, emailService, Runnable::run);
+        org.mockito.Mockito.lenient().when(accountMapper.accountDTOToAccount(any())).thenAnswer(call ->
+                org.mapstruct.factory.Mappers.getMapper(formula.bollo.mapper.AccountMapper.class)
+                        .accountDTOToAccount(call.getArgument(0)));
+        accountService = new AccountService(accountRepository, accountMapper, jwtConfig, emailService, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         accountDTO = new AccountDTO();
         account = new Account();
     }
@@ -75,6 +78,33 @@ class AccountServiceTest {
 
         assertEquals("Las credenciales no son válidas", response.getBody());
         assertEquals(401, response.getStatusCode().value());
+    }
+
+    @Test
+    void registrationNormalizesAZeroIdReturnedByTheMapper() {
+        AccountDTO input = new AccountDTO(0L, "ana", "password", 0, "ana@example.com");
+        Account mapped = new Account(0L, "ana", "password", 0, "ana@example.com");
+        when(accountMapper.accountDTOToAccount(input)).thenReturn(mapped);
+
+        assertEquals(200, accountService.register(input, "192.0.2.1").getStatusCode().value());
+
+        var saved = org.mockito.ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(saved.capture());
+        assertNull(saved.getValue().getId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"password", "legacy-password", "áááááááááááááááááááááááááááááááááááááááá"})
+    void registrationEncodesTheDtoPasswordBeforeSaving(String password) {
+        AccountDTO input = new AccountDTO(null, "ana", password, 0, "ana@example.com");
+        Account mapped = new Account(null, "ana", password, 0, "ana@example.com");
+        when(accountMapper.accountDTOToAccount(input)).thenReturn(mapped);
+
+        assertEquals(200, accountService.register(input, "192.0.2.1").getStatusCode().value());
+
+        var saved = org.mockito.ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(saved.capture());
+        assertEquals(true, realEncoder.matches(password, saved.getValue().getPassword()));
     }
 
     @Test
@@ -178,7 +208,7 @@ class AccountServiceTest {
 
         assertNull(accountDTO.getId());
         assertEquals(0, accountDTO.getAdmin());
-        verify(accountImpl).accountDTOToAccount(accountDTO);
+        verify(accountMapper).accountDTOToAccount(accountDTO);
     }
 
     @Test
@@ -189,14 +219,14 @@ class AccountServiceTest {
         AccountDTO persistedDTO = new AccountDTO(42L, "ana", "hash", 0, "ana@example.com");
         JwtConfig realJwt = new JwtConfig();
         ReflectionTestUtils.setField(realJwt, "secret", "0123456789012345678901234567890123456789012345678901234567890123");
-        AccountService service = new AccountService(accountRepository, accountImpl, realJwt, emailService, Runnable::run);
-        when(accountImpl.accountDTOToAccount(input)).thenAnswer(invocation -> {
+        AccountService service = new AccountService(accountRepository, accountMapper, realJwt, emailService, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        when(accountMapper.accountDTOToAccount(input)).thenAnswer(invocation -> {
             assertNull(input.getId());
             assertEquals(0, input.getAdmin());
             return pending;
         });
         when(accountRepository.save(pending)).thenReturn(persisted);
-        when(accountImpl.accountToAccountDTO(persisted)).thenReturn(persistedDTO);
+        when(accountMapper.accountToAccountDTO(persisted)).thenReturn(persistedDTO);
 
         ResponseEntity<String> response = service.register(input, "192.0.2.1");
 
@@ -233,7 +263,7 @@ class AccountServiceTest {
                 null, purpose, "192.0.2.1");
 
         assertEquals(400, response.getStatusCode().value());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @Test
@@ -262,7 +292,7 @@ class AccountServiceTest {
         account = new Account(1L, "Avantifer", "123", 1, "email@mail.com");
 
         when(accountRepository.findByEmail(anyString())).thenReturn(Arrays.asList(account));
-        when(accountImpl.accountToAccountDTO(any())).thenReturn(accountDTO);
+        when(accountMapper.accountToAccountDTO(any())).thenReturn(accountDTO);
 
         ResponseEntity<String> response = accountService.recoverPassword("email@mail", "192.0.2.1");
 
@@ -278,7 +308,7 @@ class AccountServiceTest {
         ReflectionTestUtils.setField(accountService, "frontendUrl", "http://localhost:4200");
 
         when(accountRepository.findByEmail(anyString())).thenReturn(Arrays.asList(account));
-        when(accountImpl.accountToAccountDTO(any())).thenReturn(accountDTO);
+        when(accountMapper.accountToAccountDTO(any())).thenReturn(accountDTO);
         when(jwtConfig.generateRecoveryToken(any())).thenReturn("tok");
 
         accountService.recoverPassword("email@mail", "192.0.2.1");
@@ -294,7 +324,7 @@ class AccountServiceTest {
         AccountDTO input = new AccountDTO(null, "ana", password, 0, "ana@example.com");
         assertEquals(400, accountService.register(input, "192.0.2.1").getStatusCode().value());
         assertEquals(400, accountService.changePassword(() -> "ana", password, null, "recovery", "192.0.2.1").getStatusCode().value());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @ParameterizedTest
@@ -302,7 +332,7 @@ class AccountServiceTest {
     @ValueSource(strings = {" ", "abcdefghijklmnopqrstuvwxyz"})
     void invalidUsernameIsRejectedBeforePersistence(String username) {
         assertEquals(400, accountService.register(new AccountDTO(null, username, "password", 0, "ana@example.com"), "192.0.2.1").getStatusCode().value());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @ParameterizedTest
@@ -310,14 +340,14 @@ class AccountServiceTest {
     @ValueSource(strings = {" ", "invalid", "ana@", "@example.com", "ana a@example.com", "ana..a@example.com", ".ana@example.com", "ana@-example.com"})
     void invalidEmailIsRejectedBeforePersistence(String email) {
         assertEquals(400, accountService.register(new AccountDTO(null, "ana", "password", 0, email), "192.0.2.1").getStatusCode().value());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @Test
     void emailLongerThanEntityColumnIsRejected() {
         String email = "a".repeat(90) + "@example.com";
         assertEquals(400, accountService.register(new AccountDTO(null, "ana", "password", 0, email), "192.0.2.1").getStatusCode().value());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @Test
@@ -332,7 +362,7 @@ class AccountServiceTest {
     @Test
     void oneCharacterPasswordIsRejectedForRegistration() {
         assertEquals(400, accountService.register(new AccountDTO(null, "ana", "x", 0, "ana@example.com"), "192.0.2.1").getStatusCode().value());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @Test
@@ -342,7 +372,7 @@ class AccountServiceTest {
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("La contraseña debe tener al menos 8 caracteres", response.getBody());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @Test
@@ -351,13 +381,13 @@ class AccountServiceTest {
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("La contraseña debe tener al menos 8 caracteres", response.getBody());
-        verifyNoInteractions(accountRepository, accountImpl, jwtConfig);
+        verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
     @Test
     void concurrentUniqueConstraintViolationReturnsConflict() {
         Account pending = new Account();
-        when(accountImpl.accountDTOToAccount(any())).thenReturn(pending);
+        when(accountMapper.accountDTOToAccount(any())).thenReturn(pending);
         when(accountRepository.save(pending)).thenThrow(new DataIntegrityViolationException("duplicate"));
         assertEquals(409, accountService.register(new AccountDTO(null, "ana", "password", 0, "ana@example.com"), "192.0.2.1").getStatusCode().value());
         verifyNoInteractions(jwtConfig);
@@ -375,7 +405,7 @@ class AccountServiceTest {
         AccountDTO found = new AccountDTO(1L, "private@example.com", "hash", 0, "private@example.com");
         Account entity = new Account(1L, "private@example.com", "hash", 0, "private@example.com");
         when(accountRepository.findByEmail("private@example.com")).thenReturn(Arrays.asList(entity));
-        when(accountImpl.accountToAccountDTO(entity)).thenReturn(found);
+        when(accountMapper.accountToAccountDTO(entity)).thenReturn(found);
         ResponseEntity<String> known = null;
         ResponseEntity<String> unknown = null;
         for (int i = 0; i < 3; i++) {

@@ -6,7 +6,7 @@ import { ChartModule } from 'primeng/chart';
 import { DialogModule } from 'primeng/dialog';
 import { catchError, defaultIfEmpty, finalize, forkJoin, lastValueFrom, map, Observable, of, Subject, Subscription, takeUntil } from 'rxjs';
 import { colorsMappings, ERROR_PRICE_FETCH, ERROR_RACE_FETCH, getLineChartOptions } from '../../../constants';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { FantasyElection } from '../../../../shared/models/fantasyElection';
 import { FantasyPricesDriver } from '../../../../shared/models/fantasyPricesDriver';

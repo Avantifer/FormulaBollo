@@ -7,7 +7,7 @@ import { Race } from '../../../../shared/models/race';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
 import { RaceApiService } from '../../../../shared/services/api/race-api.service';
 import { CacheService } from '../../../../shared/services/cache.service';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { AdminResultsComponent } from './admin-results.component';
 
 describe('Admin results server validation messages over HTTP', () => {
@@ -52,7 +52,7 @@ describe('Admin results server validation messages over HTTP', () => {
     fixture.detectChanges();
   }
 
-  const steps = ['/results/save', '/races/save', '/fantasy/saveDriverTeamPoints', '/fantasy/saveDriverTeamPrices'];
+  const steps = ['/races/close'];
 
   it('sends the complete snapshot once, clears the API cache and shows exactly one success toast', async () => {
     const component = fixture.componentInstance;

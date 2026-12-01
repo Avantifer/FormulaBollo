@@ -3,7 +3,7 @@ import { Component, inject, signal, Signal } from '@angular/core';
 import { ConfigurationApiService } from '../../../../shared/services/api/configuration-api.service';
 import { Configuration } from '../../../../shared/models/configuration';
 import { catchError, tap } from 'rxjs';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { ERROR_CONFIGURATION_FETCH } from '../../../constants';
 import { SkeletonModule } from 'primeng/skeleton';
 

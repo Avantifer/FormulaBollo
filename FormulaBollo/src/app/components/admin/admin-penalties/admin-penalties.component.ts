@@ -3,7 +3,7 @@ import { SelectDriversComponent } from '../../../../shared/components/select-dri
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { SelectPenaltySeveritiesComponent } from '../../../../shared/components/select-penalty-severities/select-penalty-severities.component';
 import { Season } from '../../../../shared/models/season';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { PenaltySeverity } from '../../../../shared/models/penaltySeverity';
 import { Driver } from '../../../../shared/models/driver';
 import { Race } from '../../../../shared/models/race';

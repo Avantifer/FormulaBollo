@@ -6,7 +6,7 @@ import { Driver } from '../../models/driver';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { Season } from '../../models/season';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { ERROR_DRIVER_FETCH } from '../../../app/constants';
 import { SpaceToUnderscorePipe } from '../../pipes/spaceToUnderscore.pipe';
 

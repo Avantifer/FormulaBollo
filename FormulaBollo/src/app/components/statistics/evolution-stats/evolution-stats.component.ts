@@ -7,7 +7,7 @@ import { Season } from '../../../../shared/models/season';
 import { StatisticsOverview } from '../../../../shared/models/statistics';
 import { StatisticsApiService } from '../../../../shared/services/api/statistics-api.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { colorsMappings } from '../../../constants';
 import { LINE_DASHES } from '../chart-labels';
 import { isVacant } from '../general-stats/general-stats.charts';

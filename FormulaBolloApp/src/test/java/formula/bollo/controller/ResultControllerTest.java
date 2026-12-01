@@ -2,7 +2,6 @@ package formula.bollo.controller;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -20,7 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.config.ResponseStatusExceptionHandler;
-import formula.bollo.impl.ResultImpl;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.entity.Result;
 import formula.bollo.model.*;
 import formula.bollo.repository.ResultRepository;
@@ -29,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class ResultControllerTest {
     private final ResultRepository repository = mock(ResultRepository.class);
-    private final ResultImpl mapper = mock(ResultImpl.class);
+    private final ResultMapper mapper = mock(ResultMapper.class);
     private final ResultService service = mock(ResultService.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
@@ -82,30 +81,6 @@ class ResultControllerTest {
 
     private List<Long> ids(int count) {
         return LongStream.rangeClosed(1, count).boxed().toList();
-    }
-
-    @Test
-    void validResultsAreSavedWithTheRequestBody() throws Exception {
-        List<ResultDTO> batch = validBatch();
-        when(service.saveResults(batch)).thenReturn(ResponseEntity.ok("Resultados guardados correctamente"));
-
-        mvc.perform(put("/results/save").contentType("application/json").content(json.writeValueAsString(batch)))
-                .andExpect(status().isOk())
-                .andExpect(content().string("Resultados guardados correctamente"));
-
-        verify(service).saveResults(batch);
-        verifyNoInteractions(repository, mapper);
-    }
-
-    @Test
-    void badRequestFromSaveServiceIsPreserved() throws Exception {
-        List<ResultDTO> batch = validBatch();
-        when(service.saveResults(batch)).thenReturn(ResponseEntity.badRequest().body("Lote inválido"));
-
-        mvc.perform(put("/results/save").contentType("application/json").content(json.writeValueAsString(batch)))
-                .andExpect(status().isBadRequest()).andExpect(content().string("Lote inválido"));
-
-        verify(service).saveResults(batch);
     }
 
     @Test

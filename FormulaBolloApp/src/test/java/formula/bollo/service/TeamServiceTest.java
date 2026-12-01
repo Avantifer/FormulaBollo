@@ -19,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import formula.bollo.entity.*;
 import formula.bollo.enums.PositionChange;
-import formula.bollo.impl.*;
 import formula.bollo.model.*;
 import formula.bollo.repository.*;
 import formula.bollo.mapper.*;
@@ -39,7 +38,7 @@ class TeamServiceTest {
         when(resultRepository.findByDriverIds(List.of(1L))).thenReturn(List.of(
                 new Result(1L, latest, driver, null, 0, 0), new Result(2L, tied, driver, null, 0, 0),
                 new Result(3L, older, driver, null, 0, 0)));
-        when(teamImpl.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Team", "", "", null));
+        when(teamMapper.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Team", "", "", null));
 
         teamService.getTeamWithDriversDTO(List.of(driver));
 
@@ -61,11 +60,11 @@ class TeamServiceTest {
     @Mock
     private TeamRepository teamRepository;
     @Mock
-    private TeamImpl teamImpl;
+    private TeamMapper teamMapper;
     @Mock
-    private DriverImpl driverImpl;
+    private DriverMapper driverMapper;
     @Mock
-    private ResultImpl resultImpl;
+    private ResultMapper resultMapper;
     @Mock
     private DriverService driverService;
 
@@ -157,9 +156,9 @@ class TeamServiceTest {
         final TeamService service;
 
         BatchFixture() {
-            TeamImpl teamMapper = new TeamImpl(Mappers.getMapper(TeamMapper.class));
-            DriverImpl driverMapper = new DriverImpl(Mappers.getMapper(DriverMapper.class));
-            ResultImpl resultMapper = new ResultImpl(Mappers.getMapper(ResultMapper.class));
+            TeamMapper teamMapper = Mappers.getMapper(TeamMapper.class);
+            DriverMapper driverMapper = Mappers.getMapper(DriverMapper.class);
+            ResultMapper resultMapper = Mappers.getMapper(ResultMapper.class);
             DriverService driverCalculator = new DriverService(resultsRepository, championships, penalties,
                     sprintsRepository, driverMapper, resultMapper,
                     new ResultService(resultsRepository, sprintsRepository, resultMapper, driverMapper));
@@ -195,8 +194,6 @@ class TeamServiceTest {
             lenient().when(constructors.countByTeam(anyList())).thenAnswer(call -> teams.stream()
                     .filter(team -> call.<List<Long>>getArgument(0).contains(team.getId()) && team.getId() % 2 == 1)
                     .map(team -> new Object[] { team.getId(), 2L }).toList());
-            lenient().when(constructors.findByTeamId(anyList())).thenAnswer(call ->
-                    call.<List<Long>>getArgument(0).stream().mapToInt(id -> id % 2 == 1 ? 2 : 0).sum());
             lenient().when(resultsRepository.findForTeamInfoByDriverIds(anyList())).thenAnswer(call -> results.stream()
                     .filter(result -> call.<List<Long>>getArgument(0).contains(result.getDriver().getId())).toList());
             lenient().when(resultsRepository.findWithRaceAndPositionByDriverIds(anyList())).thenAnswer(call -> results.stream()
@@ -213,14 +210,6 @@ class TeamServiceTest {
                     .filter(id -> id % 3 == 0).map(id -> new Object[] { id, 1L }).toList());
             lenient().when(championships.findByDriverIds(anyList())).thenAnswer(call ->
                     (int) call.<List<Long>>getArgument(0).stream().filter(id -> id % 3 == 0).count());
-            lenient().when(resultsRepository.last5ResultsByTeamIds(anyList())).thenAnswer(call -> {
-                List<Result> matching = results.stream()
-                        .filter(result -> call.<List<Long>>getArgument(0).contains(result.getDriver().getTeam().getId())).toList();
-                return matching.stream().filter(result -> matching.stream().anyMatch(other ->
-                                other.getRace().getId().equals(result.getRace().getId()) && other.getPosition() != null))
-                        .sorted(Comparator.comparing((Result result) -> result.getRace().getDateStart())
-                                .thenComparing(Result::getId).reversed()).limit(15).toList();
-            });
         }
     }
 
@@ -242,9 +231,9 @@ class TeamServiceTest {
         when(resultRepository.findByDriverIds(anyList())).thenReturn(List.of(result, result2));
         when(sprintRepository.findByDriverIds(anyList())).thenReturn(List.of(sprint, sprint2));
 
-        when(teamImpl.teamToTeamDTO(any())).thenReturn(new TeamDTO(1L, "Team A", "", "", null));
-        when(driverImpl.driverToDriverDTO(driver)).thenReturn(new DriverDTO(1L, "Driver A", 33, "", null, null));
-        when(driverImpl.driverToDriverDTO(driver2)).thenReturn(new DriverDTO(2L, "Driver B", 44, "", null, null));
+        when(teamMapper.teamToTeamDTO(any())).thenReturn(new TeamDTO(1L, "Team A", "", "", null));
+        when(driverMapper.driverToDriverDTO(driver)).thenReturn(new DriverDTO(1L, "Driver A", 33, "", null, null));
+        when(driverMapper.driverToDriverDTO(driver2)).thenReturn(new DriverDTO(2L, "Driver B", 44, "", null, null));
 
         List<TeamWithDriversDTO> response = teamService.getTeamWithDriversDTO(drivers);
 
@@ -262,8 +251,9 @@ class TeamServiceTest {
                 new Position(1L, 1, 25), 1, 1);
 
         when(driverRepository.findByTeamId(1L)).thenReturn(List.of(driver));
-        when(teamImpl.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Ferrari", "", "", null));
-        when(constructorRepository.findByTeamId(List.of(1L))).thenReturn(2);
+        when(teamMapper.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Ferrari", "", "", null));
+        when(constructorRepository.countByTeam(List.of(1L)))
+                .thenReturn(Collections.singletonList(new Object[] {1L, 2L}));
         when(driverService.getAllInfoDriver(List.of(driver)))
                 .thenReturn(new DriverInfoDTO(null, 0, 0, 0, 100, 1, 1, 0, 0, 0, 0, null));
 
@@ -273,8 +263,8 @@ class TeamServiceTest {
         resultDTO.setFastlap(1);
         resultDTO.setPole(1);
 
-        when(resultRepository.last5ResultsByTeamIds(anyList())).thenReturn(List.of(result));
-        when(resultImpl.convertResultsToResultsDTO(anyList())).thenReturn(List.of(resultDTO));
+        when(resultRepository.findForTeamInfoByDriverIds(anyList())).thenReturn(List.of(result));
+        when(resultMapper.convertResultsToResultsDTO(anyList())).thenReturn(List.of(resultDTO));
 
         TeamInfoDTO info = teamService.getAllInfoTeam(List.of(team));
 
@@ -288,8 +278,9 @@ class TeamServiceTest {
     void getAllInfoTeam_EmptyDrivers_ShouldReturnWithoutDriverInfo() {
         Team team = new Team(1L, "Red Bull", "", "", null);
 
-        when(teamImpl.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Red Bull", "", "", null));
-        when(constructorRepository.findByTeamId(List.of(1L))).thenReturn(1);
+        when(teamMapper.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Red Bull", "", "", null));
+        when(constructorRepository.countByTeam(List.of(1L)))
+                .thenReturn(Collections.singletonList(new Object[] {1L, 1L}));
         when(driverRepository.findByTeamId(1L)).thenReturn(Collections.emptyList());
         when(driverService.getAllInfoDriver(Collections.emptyList())).thenReturn(null);
 

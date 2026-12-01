@@ -1,7 +1,7 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { WebSocketSubject, WebSocketSubjectConfig, webSocket } from 'rxjs/webSocket';
 import { defer, Observable, repeat, retry, share, Subject, takeUntil, tap, timer } from 'rxjs';
-import { environment } from '../../enviroments/enviroment';
+import { environment } from '../../environments/environment';
 
 export const CACHE_SOCKET_FACTORY = new InjectionToken<(config: WebSocketSubjectConfig<number>) => WebSocketSubject<number>>(
   'Cache socket factory', { providedIn: 'root', factory: () => config => webSocket<number>(config) }

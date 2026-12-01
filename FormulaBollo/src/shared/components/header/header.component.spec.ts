@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ApplicationInitStatus } from '@angular/core';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { Event as RouterEvent, NavigationCancel, NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -40,6 +42,8 @@ describe('HeaderComponent navigation and layout', () => {
       imports: [HeaderComponent, Toast],
       providers: [...appConfig.providers, ...provideComponentTesting()],
     }).compileComponents();
+    TestBed.inject(HttpTestingController).expectOne(request => request.url.endsWith('/seasons/actual')).flush(null);
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     router = TestBed.inject(Router);
     url = spyOnProperty(router, 'url', 'get').and.returnValue('/drivers');
     admin = spyOn(TestBed.inject(AuthJWTService), 'checkAdmin').and.returnValue(false);

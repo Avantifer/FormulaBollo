@@ -1,7 +1,10 @@
-# Despliegue de la migración (Spring Boot 4 + Angular 21)
+# Despliegue (Spring Boot 4 + Angular 21)
 
-Lista de comprobación para pasar la rama `migration/boot4-angular21` a producción. Hazla primero en un
-entorno de pruebas con un **volcado reciente** de producción y repite los pasos 3 a 5 en producción.
+Lista de comprobación para publicar la rama `master` en producción. Hazla primero en un entorno de pruebas con
+un **volcado reciente** de producción y repite los pasos 3 a 5 en producción.
+
+**Estado en el servidor:** las casillas de esta guía están sin marcar porque nada se ha comprobado allí. Marca
+cada una cuando la hagas.
 
 ## 1. Antes de tocar nada
 
@@ -37,7 +40,89 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
       otro nombre y actualiza `home.component.html`, su test y el script de precarga de `index.html`.
       Sin el archivo la portada no se rompe (se queda con fondo liso), pero el navegador pide la imagen y recibe un 404.
 
+## 2a. Perfil `pro`, ficheros fuera del jar y certificado
+
+El jar ya **no** incluye `application-*.properties` ni ficheros de claves (`*.p12`, `*.pem`, `*.jks`...). Si publicas
+el jar nuevo sin mover antes el perfil, la aplicación no arranca. Todo esto se hace en el servidor y en este orden.
+
+**Servidor actual, leído el 2026-12-01 (solo lectura, con un usuario sin permisos de escritura):**
+
+- El servicio es `formulabollo.service` (no `bollo`). Corre como `root` con
+  `ExecStart=/usr/bin/java -jar /opt/formulabollo/bollo-1.0.0.jar`, sin argumentos, sin `Environment=` y sin
+  `WorkingDirectory`. `/etc/environment` solo define `PATH`.
+- El jar en marcha es de octubre de 2025 y contiene `application-dev.properties` y `application-pro.properties`, pero
+  **no** `application.properties`. Con esa orden de arranque no se explica cómo se activa `pro`: no se ha podido
+  averiguar. El jar nuevo no depende de eso, porque la orden de abajo activa el perfil de forma explícita.
+- `server.ssl.key-store` apunta a un `keystore.p12` que genera el cron de root cada día (ver más abajo). No hace
+  falta cambiar de mecanismo de certificado.
+- El cron de root reinicia el servicio dos veces al día (03:05, tras regenerar el `.p12`, y 05:00).
+
+### Perfil fuera del jar
+
+- [ ] Guarda el jar en marcha: `cp -p /opt/formulabollo/bollo-1.0.0.jar /opt/formulabollo/bollo-1.0.0.jar.anterior`.
+      Anota también la unidad de systemd actual (`systemctl cat formulabollo`).
+- [ ] Saca el perfil del jar **que está en marcha** (no copies el de tu equipo, puede estar desfasado):
+
+      ```bash
+      mkdir -p /opt/formulabollo/config
+      (umask 077; unzip -p /opt/formulabollo/bollo-1.0.0.jar.anterior BOOT-INF/classes/application-pro.properties \
+        > /opt/formulabollo/config/application-pro.properties)
+      test -s /opt/formulabollo/config/application-pro.properties && echo copiado
+      ```
+
+      Si `unzip` no encuentra la entrada, el perfil ya vive fuera: localízalo antes de seguir. El fichero debe
+      pertenecer al usuario que ejecuta la aplicación y no ser legible por otros (`chmod 600`).
+- [ ] Activa el perfil y la carpeta en la orden de arranque. `application.properties` no activa ningún perfil. La
+      ruta es absoluta y termina en `/`; `./config/` dependería del directorio de trabajo. En
+      `/etc/systemd/system/formulabollo.service` cambia solo la línea `ExecStart` y recarga systemd
+      (`systemctl daemon-reload`):
+
+      ```ini
+      ExecStart=/usr/bin/java -jar /opt/formulabollo/bollo-1.0.0.jar --spring.profiles.active=pro --spring.config.additional-location=file:/opt/formulabollo/config/
+      ```
+
+- [ ] Sustituye el jar y reinicia. Comprueba: `unzip -l /opt/formulabollo/bollo-1.0.0.jar | grep -E 'application-(dev|pro)|\.p12'`
+      no devuelve nada; el log de arranque dice `The following 1 profile is active: "pro"`; pasan las pruebas del
+      paso 4. El cron de las 03:05 que genera el `.p12` sigue valiendo sin cambios: `server.ssl.key-store` va en el
+      perfil extraído.
+
+**Vuelta atrás:** restaura la línea `ExecStart` anterior, copia `bollo-1.0.0.jar.anterior` sobre `bollo-1.0.0.jar`,
+`systemctl daemon-reload` y reinicia (ese jar lleva el perfil dentro).
+
+### Certificado PEM con recarga (opcional, no hace falta ahora)
+
+Con el cron actual (renovación a las 03:00, `.p12` y reinicio a las 03:05) el certificado ya se actualiza solo.
+Esta variante solo evitaría reiniciar y el paso manual del `.p12`; **no la apliques sin necesidad**. Se probó en
+local con un certificado de prueba, no en el servidor. Si la usas, el servicio corre como `root`, así que leer
+`privkey.pem` no es un problema.
+
+- [ ] Copia el perfil: `cp -p application-pro.properties application-pro.properties.anterior`.
+- [ ] Comprueba que el usuario de la aplicación puede leer la clave:
+      `sudo -u <usuario> head -c0 /etc/letsencrypt/live/<dominio>/privkey.pem && echo legible`. `<dominio>` es la
+      carpeta de `live/` que ya usa `server.ssl.key-store` (puede llevar un sufijo como `-0001`).
+- [ ] En el perfil, quita `server.ssl.key-store` y `server.ssl.key-store-password` (y cualquier otra
+      `server.ssl.key-*`), deja `server.port` y añade:
+
+      ```properties
+      server.ssl.bundle=web
+      spring.ssl.bundle.pem.web.keystore.certificate=file:/etc/letsencrypt/live/<dominio>/fullchain.pem
+      spring.ssl.bundle.pem.web.keystore.private-key=file:/etc/letsencrypt/live/<dominio>/privkey.pem
+      spring.ssl.bundle.pem.web.reload-on-update=true
+      ```
+
+- [ ] Reinicia y comprueba el certificado servido:
+      `echo | openssl s_client -connect localhost:8443 -servername <host> 2>/dev/null | openssl x509 -noout -serial -dates`.
+- [ ] **Sin comprobar en el servidor:** la recarga con los enlaces simbólicos `live/` → `archive/` de Let's Encrypt.
+      Tras la siguiente renovación repite la orden anterior; el número de serie debe cambiar sin reiniciar. Si no
+      cambia, añade un *deploy hook* de certbot que reinicie el servicio
+      (`/etc/letsencrypt/renewal-hooks/deploy/`).
+
+**Vuelta atrás:** restaura `application-pro.properties.anterior` (con el `.p12` en su sitio) y reinicia.
+
 ## 2b. Cambios de contrato que obligan a desplegar backend y frontend a la vez
+
+- El frontend pide la temporada actual a `GET /seasons/actual` al arrancar. Si la petición falla o la temporada
+  configurada no existe en `season`, usa el valor de reserva de `src/environments/environment*.ts`.
 
 - `POST /account/changePassword` ahora recibe `{"password": "..."}` en el **cuerpo** y exige el token del enlace
   del correo (o de sesión) en `Authorization: Bearer`. El usuario afectado es siempre el del token; ya no hay
@@ -110,7 +195,10 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
   (antes era la de una sola temporada) y las últimas 5 carreras se unen por fecha. En Fantasy, la variación de precio y
   los puntos de una carrera pasada se calculan con las carreras anteriores de su temporada; antes mostraban siempre los
   datos de la última. Comprobado contra MariaDB real con SQL como referencia.
-- `POST /fantasy/saveDriverTeamPrices` busca la carrera siguiente por fecha dentro de la temporada, no como `raceId + 1`.
+- **Rutas eliminadas** (las sustituye `PUT /races/close`): `POST /fantasy/saveDriverTeamPoints`,
+  `POST /fantasy/saveDriverTeamPrices` y `PUT /results/save`. Se conservan `PUT /races/save`, `PUT /sprints/save`,
+  `PUT /penalties/save` y `POST /cache/update` (este último, manual, por decisión D9). El frontend no las usaba.
+- El paso de precios del cierre (antes `POST /fantasy/saveDriverTeamPrices`) busca la carrera siguiente por fecha dentro de la temporada, no como `raceId + 1`.
   Tras la última carrera responde 200 «Era la última carrera de la temporada…» (antes 404); 404 solo si la carrera no
   existe. Los precios de la carrera 31 que ya estaban guardados no coinciden con los que se regeneran desde la 30 (ni
   siquiera con el código anterior): vienen de datos editados después de calcularlos. No se ha tocado ningún dato.
@@ -151,8 +239,9 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
       `SPRING_MAIL_PASSWORD`.
 - [ ] **Logs en INFO.** Quita `logging.level.org.springframework.web=DEBUG` del perfil de producción: registra el
       detalle de cada petición y los ficheros crecen sin necesidad.
-- [ ] **Temporada actual.** Vive en dos sitios: la variable de entorno `SEASON_ACTUAL` del backend (por defecto 3) y
-      `environment.seasonActual` del frontend. Al empezar una temporada cambia las dos y despliega el frontend.
+- [ ] **Temporada actual.** Se decide solo en el servidor: la variable de entorno `SEASON_ACTUAL` del backend (por
+      defecto 3). Al empezar una temporada, crea su fila en `season`, cambia la variable y reinicia el backend; no
+      hace falta publicar el frontend.
 - [ ] **Cabeceras de seguridad en el servidor web del frontend.** La sesión es un JWT en `localStorage` y no hay
       CSP. Empieza en modo informe y revisa la consola del navegador antes de hacerla obligatoria:
 
@@ -171,9 +260,11 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
 - [ ] Para la aplicación.
 - [ ] **Comprueba el esquema antes de nada:** `SHOW TABLES LIKE 'schema_migration'` (y su contenido),
       `SHOW COLUMNS FROM season LIKE 'year'`, `SHOW CREATE TABLE account` y `fantasy_election`.
-- [ ] **V001 solo para una base con el esquema anterior** (si `season.year` ya existe, **sáltatela**; el volcado de
-      producción del 18/11/2026 ya lo tiene). Detalle en `FormulaBolloApp/db/migration/README.md`.
-- [ ] **Temporada actual**: el frontend usa la 3 (`environment.seasonActual`). Confirma que existe en `season`.
+- [ ] **V001 no se ejecuta en producción**: ya está archivada en `FormulaBolloApp/db/migration/archive/` (decisión
+      D9). La base de producción ya tiene su esquema (`season.year`, columnas de `race`...; comprobado en solo lectura
+      el 2026-12-01). Todavía no tiene la tabla `schema_migration`: la crea V002. Detalle en
+      `FormulaBolloApp/db/migration/README.md`.
+- [ ] **Temporada actual**: confirma que la de `SEASON_ACTUAL` (por defecto 3) existe en `season`.
 - [ ] **V002: claves únicas (auditoría del backend).** Sin ellas un doble envío podía duplicar resultados (hay
       duplicados reales en la copia local) y sumar puntos de más. Con la aplicación parada y copia hecha
       (`mariadb-dump --single-transaction <bd> > antes_V002.sql`):
@@ -199,7 +290,7 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
 - [ ] **`jwt.secret` de 32 bytes o más.** La aplicación ya no arranca con un secreto más corto (antes arrancaba y
       cada login daba 500).
 - [ ] **Logs.** Se conservan 30 días (antes 5) y los saltos de línea de los mensajes se sustituyen por un espacio.
-- [ ] Arranca la aplicación nueva.
+- [ ] Arranca la aplicación nueva con el perfil `pro` y la configuración externa (paso 2a).
 
 ## 4. Pruebas de humo (en el entorno de pruebas y otra vez en producción)
 
@@ -212,6 +303,7 @@ Sustituye `$B` por la URL del backend.
 | En `/admin/prices`, guardar precios entre 1.000.000 y 30.000.000 con ADMIN | PUT 200 con mensaje; conserva los no enviados, publica versión de caché y refresca estadísticas; el formulario no se recarga |
 | PUT de precios vacío, duplicado, ajeno a la temporada o fuera de límites | 400 sin escribir; carrera desconocida 404 y temporada no actual 409 |
 | `curl -s -o /dev/null -w "%{http_code}" $B/seasons/all` | 200 |
+| `curl -s $B/seasons/actual` | la temporada de `SEASON_ACTUAL` (cuerpo vacío si no existe en `season`) |
 | `curl -s -o /dev/null -w "%{http_code}" "$B/drivers/all?season=3"` | 200 |
 | `curl -s "$B/drivers/teamHistory?driverName=Robe"` | lista de 4 entradas: T1 Ferrari, T2 Alpine, T3 Kick Sauber, T3 Ferrari |
 | `curl -s -o /dev/null -w "%{http_code}" "$B/intro/introImage-v4.avif"` | 200 |
@@ -258,8 +350,8 @@ Pendientes de la auditoría global:
 
 - Aplicación: vuelve al `.jar` y a la configuración anteriores.
 - Base de datos: `V003__rollback.sql` y `V002__rollback.sql` quitan las claves (V003 es obligatorio antes de volver al
-  backend anterior); `V001__rollback.sql` solo si aplicaste V001 (válido justo
-  tras migrar; ver el README de migración para sus límites). O restaura la copia previa.
+  backend anterior); `archive/V001__rollback.sql` solo si hubieras aplicado V001 (no es el caso de producción; ver el
+  README de migración para sus límites). O restaura la copia previa.
 
 ## 7. Limpieza (cuando todo esté validado)
 

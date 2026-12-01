@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.config.ResponseStatusExceptionHandler;
-import formula.bollo.impl.RaceImpl;
+import formula.bollo.mapper.RaceMapper;
 import formula.bollo.model.RaceDTO;
 import formula.bollo.model.SeasonDTO;
 import formula.bollo.repository.RaceRepository;
@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class RaceControllerTest {
     private final RaceRepository repository = mock(RaceRepository.class);
-    private final RaceImpl mapper = mock(RaceImpl.class);
+    private final RaceMapper mapper = mock(RaceMapper.class);
     private final RaceService service = mock(RaceService.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;

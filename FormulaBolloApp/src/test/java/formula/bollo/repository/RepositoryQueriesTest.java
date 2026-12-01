@@ -16,7 +16,6 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 
 import formula.bollo.controller.RaceController;
 import formula.bollo.entity.*;
-import formula.bollo.impl.RaceImpl;
 import formula.bollo.mapper.RaceMapper;
 import formula.bollo.model.RaceDTO;
 import jakarta.persistence.EntityManager;
@@ -112,7 +111,7 @@ class RepositoryQueriesTest {
         assertThat(races.findActualBySeason(1)).contains(oldNext);
         assertThat(races.findActualBySeason(2)).contains(next);
 
-        var controller = new RaceController(races, new RaceImpl(Mappers.getMapper(RaceMapper.class)), null);
+        var controller = new RaceController(races, Mappers.getMapper(RaceMapper.class), null);
         assertThat(controller.getAllFinishedAndActual(2)).extracting(RaceDTO::getName)
                 .containsExactly("Earlier", "Retired", "Latest", "Next");
     }
@@ -148,12 +147,6 @@ class RepositoryQueriesTest {
         results.deleteByRaceId(id(latest.getId()));
         assertThat(results.findByRaceId(id(latest.getId()))).isEmpty();
         assertThat(results.findByRaceId(id(earlier.getId()))).hasSize(1);
-    }
-
-    @Test
-    void latestTeamResultsOrderByRaceDateAndExcludeRacesWithOnlyRetirements() {
-        assertThat(results.last5ResultsByTeamIds(List.of(team.getId())))
-                .extracting(result -> result.getRace().getName()).containsExactly("Latest", "Earlier");
     }
 
     @Test

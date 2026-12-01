@@ -23,8 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Season;
-import formula.bollo.impl.RaceImpl;
-import formula.bollo.impl.SeasonImpl;
+import formula.bollo.mapper.RaceMapper;
+import formula.bollo.mapper.SeasonMapper;
 import formula.bollo.model.RaceDTO;
 import formula.bollo.model.SeasonDTO;
 import formula.bollo.repository.RaceRepository;
@@ -43,10 +43,10 @@ class RaceServiceTest {
     private RaceRepository raceRepository;
 
     @Mock
-    private SeasonImpl seasonImpl;
+    private SeasonMapper seasonMapper;
 
     @Mock
-    private RaceImpl raceImpl;
+    private RaceMapper raceMapper;
 
     @Test
     void saveRaceSeasonEmpty() {
@@ -57,7 +57,7 @@ class RaceServiceTest {
 
         assertEquals(400, error.getStatusCode().value());
         assertEquals("No existe la temporada 1", error.getReason());
-        verifyNoInteractions(raceRepository, raceImpl, seasonImpl);
+        verifyNoInteractions(raceRepository, raceMapper, seasonMapper);
     }
 
     @Test
@@ -78,7 +78,7 @@ class RaceServiceTest {
         assertEquals("Temporada 1", race.getSeason().getName());
         assertEquals(2023, race.getSeason().getYear());
         verify(raceRepository).saveAndFlush(race);
-        verifyNoInteractions(seasonImpl);
+        verifyNoInteractions(seasonMapper);
     }
 
     @Test
@@ -90,7 +90,7 @@ class RaceServiceTest {
 
         when(seasonRepository.findByNumber(anyInt())).thenReturn(season);
         Race mappedRace = new Race();
-        when(raceImpl.raceDTOToRace(raceDTO)).thenReturn(mappedRace);
+        when(raceMapper.raceDTOToRace(raceDTO)).thenReturn(mappedRace);
 
         ResponseEntity<String> responseEntity = raceService.saveRace(raceDTO);
 
@@ -106,7 +106,7 @@ class RaceServiceTest {
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> raceService.saveRace(input));
 
         assertEquals(400, error.getStatusCode().value());
-        verifyNoInteractions(seasonRepository, raceRepository, raceImpl, seasonImpl);
+        verifyNoInteractions(seasonRepository, raceRepository, raceMapper, seasonMapper);
     }
 
     @Test
@@ -118,7 +118,7 @@ class RaceServiceTest {
             ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> raceService.saveRace(input));
             assertEquals(400, error.getStatusCode().value());
         }
-        verifyNoInteractions(seasonRepository, raceRepository, raceImpl, seasonImpl);
+        verifyNoInteractions(seasonRepository, raceRepository, raceMapper, seasonMapper);
     }
 
     @Test

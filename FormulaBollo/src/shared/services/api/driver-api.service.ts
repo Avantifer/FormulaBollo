@@ -1,7 +1,7 @@
 import { HttpClient } from "@angular/common/http";
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { Driver } from "../../models/driver";
 import { DriverInfo } from "../../models/driverInfo";
 import { DriverTeamHistoryEntry } from "../../models/driverTeamHistoryEntry";

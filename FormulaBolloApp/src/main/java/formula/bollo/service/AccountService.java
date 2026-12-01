@@ -14,12 +14,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import formula.bollo.config.JwtConfig;
-import formula.bollo.config.TruncatingBCryptPasswordEncoder;
 import formula.bollo.entity.Account;
-import formula.bollo.impl.AccountImpl;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.repository.AccountRepository;
 import formula.bollo.utils.Constants;
@@ -28,7 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class AccountService {
-    private final TruncatingBCryptPasswordEncoder passwordEncoder = new TruncatingBCryptPasswordEncoder();
+    private final PasswordEncoder passwordEncoder;
     private static final String REGISTRATION_CONFLICT = "El usuario o el correo no están disponibles";
     private static final Pattern USERNAME = Pattern.compile("^[\\p{L}\\p{N}_ .-]{3,25}$");
     private static final Pattern INVISIBLE_LETTERS = Pattern.compile("[\u115F\u1160\u3164\uFFA0]");
@@ -50,7 +50,7 @@ public class AccountService {
 
     private AccountRepository accountRepository;
 
-    private AccountImpl accountImpl;
+    private AccountMapper accountMapper;
 
     private JwtConfig jwtConfig;
 
@@ -62,13 +62,15 @@ public class AccountService {
     @Value("${frontend.url:" + Constants.PRODUCTION_FRONTEND + "}")
     private String frontendUrl = Constants.PRODUCTION_FRONTEND;
 
-    public AccountService(AccountRepository accountRepository, AccountImpl accountImpl, JwtConfig jwtConfig,
-            EmailService emailService, @Qualifier("recoveryMailExecutor") Executor recoveryMailExecutor) {
+    public AccountService(AccountRepository accountRepository, AccountMapper accountMapper, JwtConfig jwtConfig,
+            EmailService emailService, @Qualifier("recoveryMailExecutor") Executor recoveryMailExecutor,
+            PasswordEncoder passwordEncoder) {
         this.accountRepository = accountRepository;
-        this.accountImpl = accountImpl;
+        this.accountMapper = accountMapper;
         this.jwtConfig = jwtConfig;
         this.emailService = emailService;
         this.recoveryMailExecutor = recoveryMailExecutor;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
@@ -107,7 +109,7 @@ public class AccountService {
             return new ResponseEntity<>("Las credenciales no son válidas", HttpStatusCode.valueOf(401));
         }
 
-        AccountDTO adminDTO = this.accountImpl.accountToAccountDTO(account.get(0));
+        AccountDTO adminDTO = this.accountMapper.accountToAccountDTO(account.get(0));
         String token = jwtConfig.generateToken(adminDTO);
 
         return new ResponseEntity<>(token, HttpStatusCode.valueOf(200));
@@ -159,11 +161,11 @@ public class AccountService {
 
         Account savedAccount;
         try {
-            savedAccount = accountRepository.save(this.accountImpl.accountDTOToAccount(accountDTO));
+            savedAccount = accountRepository.save(accountDTOToAccount(accountDTO));
         } catch (DataIntegrityViolationException exception) {
             return ResponseEntity.status(409).body(REGISTRATION_CONFLICT);
         }
-        String token = jwtConfig.generateToken(this.accountImpl.accountToAccountDTO(savedAccount));
+        String token = jwtConfig.generateToken(this.accountMapper.accountToAccountDTO(savedAccount));
 
         return new ResponseEntity<>(token, HttpStatusCode.valueOf(200));
     }
@@ -232,7 +234,7 @@ public class AccountService {
         if (account.isEmpty()) {
             log.info("Solicitud de recuperacion de contraseña procesada");
         } else {
-            AccountDTO accountDTO = this.accountImpl.accountToAccountDTO(account.get(0));
+            AccountDTO accountDTO = this.accountMapper.accountToAccountDTO(account.get(0));
             try {
                 recoveryMailExecutor.execute(() -> sendEmail(accountDTO));
             } catch (RejectedExecutionException exception) {
@@ -243,6 +245,17 @@ public class AccountService {
         // Misma respuesta exista o no la cuenta, para no revelar qué correos están registrados.
         return new ResponseEntity<>("Si el correo está registrado, recibirás un mensaje con el enlace para recuperar la contraseña",
                 HttpStatusCode.valueOf(200));
+    }
+
+    private Account accountDTOToAccount(AccountDTO accountDTO) {
+        Account account = this.accountMapper.accountDTOToAccount(accountDTO);
+        if (account.getId() != null && account.getId() == 0) {
+            account.setId(null);
+        }
+        if (accountDTO.getPassword() != null) {
+            account.setPassword(this.passwordEncoder.encode(accountDTO.getPassword()));
+        }
+        return account;
     }
 
     private boolean validPassword(String password) {

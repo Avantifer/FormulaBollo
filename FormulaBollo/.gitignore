@@ -41,5 +41,6 @@ testem.log
 .DS_Store
 Thumbs.db
 
-# Enviroments
+# Environments
+environment.secret.ts
 enviroment.secret.ts

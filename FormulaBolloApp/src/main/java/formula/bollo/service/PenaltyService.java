@@ -13,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Penalty;
-import formula.bollo.impl.PenaltyImpl;
+import formula.bollo.mapper.PenaltyMapper;
 import formula.bollo.model.PenaltyDTO;
 import formula.bollo.repository.PenaltyRepository;
 
@@ -22,11 +22,11 @@ public class PenaltyService {
 
     private PenaltyRepository penaltyRepository;
 
-    private PenaltyImpl penaltyImpl;
+    private PenaltyMapper penaltyMapper;
 
-    public PenaltyService(PenaltyRepository penaltyRepository, PenaltyImpl penaltyImpl) {
+    public PenaltyService(PenaltyRepository penaltyRepository, PenaltyMapper penaltyMapper) {
         this.penaltyRepository = penaltyRepository;
-        this.penaltyImpl = penaltyImpl;
+        this.penaltyMapper = penaltyMapper;
     }
 
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
@@ -65,7 +65,7 @@ public class PenaltyService {
                     || dto.getSeason() == null || dto.getSeason().getId() == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Penalizacion incompleta");
             }
-            Penalty penalty = penaltyImpl.penaltyDTOToPenalty(dto);
+            Penalty penalty = penaltyMapper.penaltyDTOToPenalty(dto);
             if (penalty == null || penalty.getReason() == null || penalty.getRace() == null
                     || penalty.getRace().getId() == null || penalty.getDriver() == null
                     || penalty.getDriver().getId() == null || penalty.getPenaltySeverity() == null
