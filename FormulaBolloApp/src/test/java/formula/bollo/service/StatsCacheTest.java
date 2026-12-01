@@ -21,11 +21,11 @@ import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
-import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import formula.bollo.impl.DriverImpl;
@@ -38,6 +38,7 @@ import formula.bollo.impl.FantasyPriceImpl;
 import formula.bollo.controller.FantasyController;
 import formula.bollo.controller.StatisticsController;
 import formula.bollo.config.WebSocketConfig;
+import formula.bollo.config.CacheConfig;
 import formula.bollo.repository.CacheRepository;
 import formula.bollo.repository.DriverRepository;
 import formula.bollo.repository.TeamRepository;
@@ -62,7 +63,7 @@ import formula.bollo.utils.Constants;
 class StatsCacheTest {
 
     @Configuration
-    @EnableCaching
+    @Import(CacheConfig.class)
     static class Config {
         @Bean
         CacheManager cacheManager() {
@@ -132,7 +133,7 @@ class StatsCacheTest {
         final CountDownLatch bodyEntered = new CountDownLatch(1);
         final CountDownLatch releaseBody = new CountDownLatch(1);
 
-        @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true, key = "#root.args[0]")
+        @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
         public int load(String key) throws InterruptedException {
             calls.incrementAndGet();
             bodyEntered.countDown();
@@ -156,9 +157,6 @@ class StatsCacheTest {
     private StatisticsController statisticsController;
 
     @Autowired
-    private CacheManager cacheManager;
-
-    @Autowired
     private CacheNotifier cacheNotifier;
 
     @Autowired
@@ -177,12 +175,10 @@ class StatsCacheTest {
         fantasyController.getFantasyClasification(42);
         verify(raceRepository, times(1)).findBySeason(41);
         verify(raceRepository, times(1)).findBySeason(42);
-        assertTrue(cacheManager.getCache(Constants.CACHE_STATS).get("fantasyClasification:41") != null);
         assertEquals(41, dataset.getSeason());
 
         cacheNotifier.publish();
 
-        assertTrue(cacheManager.getCache(Constants.CACHE_STATS).get("fantasyClasification:41") == null);
         fantasyController.getFantasyClasification(41);
         fantasyController.getFantasyClasification(42);
         verify(raceRepository, times(2)).findBySeason(41);
@@ -198,11 +194,9 @@ class StatsCacheTest {
         assertEquals(java.util.List.of(), records.getTeamRecords());
         assertEquals(java.util.List.of(), records.getHolderCounts());
         verify(resultRepository, times(1)).findForStatistics(0);
-        assertTrue(cacheManager.getCache(Constants.CACHE_STATS).get("statistics:records") != null);
 
         cacheNotifier.publish();
 
-        assertTrue(cacheManager.getCache(Constants.CACHE_STATS).get("statistics:records") == null);
         statisticsController.getRecords();
         verify(resultRepository, times(2)).findForStatistics(0);
     }

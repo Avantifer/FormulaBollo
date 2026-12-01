@@ -26,7 +26,7 @@ export class StatisticsApiService {
 
   getHeadToHead(season: number, a: string, b: string): Observable<StatisticsHeadToHead> {
     const params = this.baseApiService.createParams({ season, a, b });
-    return this.cacheService.getOrLoad('statisticsHeadToHead-v1-' + season + '-' + a + '-' + b, () =>
+    return this.cacheService.getOrLoad('statisticsHeadToHead-v1-' + JSON.stringify([season, a, b]), () =>
       this.httpClient.get<StatisticsHeadToHead>(environment.apiUrl + '/statistics/headToHead', { params }));
   }
 }

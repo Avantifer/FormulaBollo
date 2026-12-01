@@ -407,7 +407,6 @@ public class FantasyService {
      * @return a ResponseEntity containing a success message if the election is
      *         saved correctly
      */
-    @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveFantasyElection(FantasyElectionDTO fantasyElectionDTO, String username) {
         if (fantasyElectionDTO == null || fantasyElectionDTO.getRace() == null

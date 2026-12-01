@@ -161,7 +161,7 @@ public class ResultService {
      * @return A list of DriverPointsDTO objects, representing each driver's total
      *         points for the season.
      */
-    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true, key = "#root.methodName + T(java.util.Arrays).toString(#root.args)")
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public List<DriverPointsDTO> getTotalResultsPerDriver(Integer seasonNumber, Integer numResults) {
         if (numResults != null && numResults < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El numero de resultados no puede ser negativo");
@@ -205,7 +205,7 @@ public class ResultService {
      * @return A list of DriverPointsDTO objects, representing each driver's total
      *         points for the season.
      */
-    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true, key = "#root.methodName + T(java.util.Arrays).toString(#root.args)")
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     @Transactional
     public List<DriverPointsDTO> getTotalResultsSpecificPerDriver(Integer seasonNumber, List<Long> ids) {
         List<Result> results;

@@ -98,7 +98,7 @@ describe('StatisticsApiService', () => {
     expect(received).toHaveBeenCalledWith(response);
     service.getHeadToHead(3, 'Piloto 01', 'Piloto 02').subscribe();
     http.expectNone(request => request.url.endsWith('/statistics/headToHead'));
-    expect(cache).toHaveBeenCalledWith('statisticsHeadToHead-v1-3-Piloto 01-Piloto 02', jasmine.any(Function));
+    expect(cache).toHaveBeenCalledWith('statisticsHeadToHead-v1-[3,"Piloto 01","Piloto 02"]', jasmine.any(Function));
     const cases: [number, string, string][] = [[3, 'Piloto 02', 'Piloto 01'], [2, 'Piloto 01', 'Piloto 02'], [3, 'Piloto 01', 'Piloto 03']];
     for (const [season, a, b] of cases) {
       service.getHeadToHead(season, a, b).subscribe();

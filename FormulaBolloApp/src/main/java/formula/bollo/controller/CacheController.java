@@ -35,7 +35,6 @@ public class CacheController {
 
     @Operation(summary = "Update cache version", tags = Constants.TAG_CACHE)
     @PostMapping("/update")
-    @Transactional
     public ResponseEntity<Void> updateCache() {
         cacheNotifier.publish();
         return ResponseEntity.ok().build();

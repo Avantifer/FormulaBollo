@@ -27,7 +27,6 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.cache.CacheManager;
-import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -44,6 +43,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import formula.bollo.config.ResponseStatusExceptionHandler;
+import formula.bollo.config.CacheConfig;
 import formula.bollo.config.CacheVersionInterceptor;
 import formula.bollo.config.CacheVersionWebConfig;
 import formula.bollo.config.WebSocketConfig.CacheWebSocketHandler;
@@ -64,12 +64,11 @@ import jakarta.persistence.EntityManager;
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({FantasyController.class, FantasyService.class, CacheService.class, CacheNotifier.class,
-        CacheVersionInterceptor.class, CacheVersionWebConfig.class,
+        CacheVersionInterceptor.class, CacheVersionWebConfig.class, CacheConfig.class,
         FantasyPriceContractJpaTest.Config.class})
 @Isolated
 class FantasyPriceContractJpaTest {
     @TestConfiguration
-    @EnableCaching
     static class Config {
         @Bean Clock clock() { return Clock.fixed(Instant.parse("2025-01-01T00:00:00Z"), ZoneOffset.UTC); }
         @Bean CacheManager cacheManager() { return new ConcurrentMapCacheManager(Constants.CACHE_STATS); }
@@ -487,6 +486,39 @@ class FantasyPriceContractJpaTest {
                     .content(body("{\"id\":" + ana.getId() + ",\"price\":6000000}", "")))
                     .andReturn().getResponse().getStatus();
             assertAll(() -> assertThat(response).isEqualTo(409), () -> assertThat(snapshot()).isEqualTo(before));
+        });
+    }
+
+    @Test
+    void successfulPrivateElectionSavePreservesCachedStatistics() throws Exception {
+        pricePair(ana, team, race, 6_000_000);
+        Account owner = persist(new Account(null, "LumaOwner", "test-hash", 0, "luma-owner@example.test"));
+        var election = new formula.bollo.model.FantasyElectionDTO();
+        election.setDriverOne(driverMapper.driverToDriverDTO(ana));
+        election.setDriverTwo(driverMapper.driverToDriverDTO(bea));
+        election.setDriverThree(driverMapper.driverToDriverDTO(absent));
+        election.setTeamOne(teamMapper.teamToTeamDTO(team));
+        election.setTeamTwo(teamMapper.teamToTeamDTO(otherTeam));
+        var raceDto = new formula.bollo.model.RaceDTO();
+        raceDto.setId(race.getId());
+        election.setRace(raceDto);
+
+        withCommittedFixtures(() -> {
+            assertThat(org.springframework.aop.support.AopUtils.isAopProxy(service)).isTrue();
+            var stats = cacheManager.getCache(Constants.CACHE_STATS);
+            stats.put("election-stats", "published statistics");
+            assertThat(stats.get("election-stats", String.class)).isEqualTo("published statistics");
+
+            var response = service.saveFantasyElection(election, owner.getUsername());
+
+            assertThat(response.getStatusCode().value()).isEqualTo(200);
+            Long saved = new TransactionTemplate(transactionManager).execute(status ->
+                    em.createQuery("select count(e) from FantasyElection e where e.account.id = :owner", Long.class)
+                            .setParameter("owner", owner.getId()).getSingleResult());
+            assertThat(saved).as("Election committed successfully").isEqualTo(1L);
+            assertThat(stats.get("election-stats", String.class))
+                    .as("A successful private election save must preserve published statistics")
+                    .isEqualTo("published statistics");
         });
     }
 
