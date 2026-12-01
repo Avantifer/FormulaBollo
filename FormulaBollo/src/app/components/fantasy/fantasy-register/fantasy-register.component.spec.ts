@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { provideComponentTesting } from '../../../../testing/component-test-providers';
 import { SeasonApiService } from '../../../../shared/services/api/season-api.service';
 import { FantasyRegisterComponent } from './fantasy-register.component';
+import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
 
 describe('FantasyRegisterComponent', () => {
   let fixture: ComponentFixture<FantasyRegisterComponent>;
@@ -22,6 +23,24 @@ describe('FantasyRegisterComponent', () => {
     fixture = TestBed.createComponent(FantasyRegisterComponent); http = TestBed.inject(HttpTestingController); fixture.detectChanges();
   });
   afterEach(() => { fixture.destroy(); http.verify(); localStorage.clear(); });
+
+  it('informa del uso de los datos antes de enviar, también con el formulario incompleto', () => {
+    const notice = fixture.nativeElement.querySelector('#privacy-notice');
+    expect(notice?.textContent).toContain('Guardamos tu usuario, tu correo y tus elecciones de Fantasy para que puedas jugar. Puedes eliminar tu cuenta cuando quieras desde Tu equipo.');
+    expect(notice?.compareDocumentPosition(fixture.nativeElement.querySelector('[type="submit"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#legal-notice')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[type="checkbox"]')).toBeNull();
+    complete();
+    expect(fixture.nativeElement.querySelector('#privacy-notice')).not.toBeNull();
+  });
+
+  it('muestra el texto legal adicional solo cuando está disponible', () => {
+    fixture.destroy();
+    fixture = TestBed.createComponent(FantasyRegisterComponent);
+    Object.defineProperty(fixture.componentInstance, 'legalNoticeText', { value: 'Texto facilitado por el titular' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#legal-notice')?.textContent).toBe('Texto facilitado por el titular');
+  });
 
   it('marks requirements while typing, preserves exact errors and rejects mismatches', () => {
     expect(fixture.nativeElement.querySelector('[type="submit"]').disabled).toBeTrue();
@@ -48,11 +67,15 @@ describe('FantasyRegisterComponent', () => {
   });
 
   it('keeps automatic authentication and navigation after successful registration', () => {
+    const toast = spyOn(TestBed.inject(MessageInfoService), 'showSuccess');
     complete(); fixture.nativeElement.querySelector('[type="submit"]').click();
     const request = http.expectOne(req => req.url.endsWith('/account/register'));
     expect(request.request.body.email).toBe('user@example.com'); request.flush('test-token'); fixture.detectChanges();
     expect(localStorage.getItem('auth')).toBe('test-token');
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/fantasy']);
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Te has registrado correctamente');
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Confirma tu correo con el enlace que te hemos enviado para poder guardar tu equipo.');
+    expect(fixture.nativeElement.textContent).not.toContain('elige tus 3 pilotos');
+    expect(toast).toHaveBeenCalledOnceWith('Te has registrado correctamente. Confirma tu correo con el enlace que te hemos enviado para poder guardar tu equipo.');
   });
 });

@@ -15,6 +15,36 @@ class JwtConfigTest {
     private final JwtConfig jwt = new JwtConfig();
 
     @Test
+    void confirmationTokenLastsFortyEightHoursAndCannotAuthenticate() {
+        configureSecret();
+        String token = jwt.generateConfirmationToken(account());
+        var claims = jwt.extractAllClaims(token);
+        assertEquals("confirm", claims.get("purpose", String.class));
+        assertEquals(172800000L, claims.getExpiration().getTime() - claims.getIssuedAt().getTime());
+        assertEquals("ana", jwt.extractConfirmationUsername(token, account()));
+        assertFalse(jwt.validateToken(token, User.withUsername("ana").password("hash").authorities("USER").build()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"signature", "expired", "purpose", "fingerprint", "username", "expiration", "malformed"})
+    void rejectsInvalidConfirmationLinks(String invalid) {
+        configureSecret();
+        var claims = new java.util.HashMap<String, Object>(jwt.extractAllClaims(jwt.generateConfirmationToken(account())));
+        switch (invalid) {
+            case "expired" -> claims.put("exp", java.util.Date.from(java.time.Instant.now().minusSeconds(1)));
+            case "purpose" -> claims.put("purpose", "session");
+            case "fingerprint" -> claims.put("credentialFingerprint", "old");
+            case "username" -> claims.put("sub", "otra");
+            case "expiration" -> claims.remove("exp");
+        }
+        String token = io.jsonwebtoken.Jwts.builder().claims(claims).signWith("signature".equals(invalid)
+                ? io.jsonwebtoken.security.Keys.hmacShaKeyFor("x".repeat(64).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                : jwt.getKey()).compact();
+        String link = "malformed".equals(invalid) ? "invalid" : token;
+        assertThrows(io.jsonwebtoken.JwtException.class, () -> jwt.extractConfirmationUsername(link, account()));
+    }
+
+    @Test
     void newSessionTokensExpireAfterSevenDays() {
         configureSecret();
         var claims = jwt.extractAllClaims(jwt.generateToken(account()));

@@ -37,6 +37,7 @@ sql < "$script_dir/v004_before.sql"
 # Comprobar también las claves únicas que existen después de V002/V003.
 sql < "$migration_dir/V002__unique_keys.sql"
 sql < "$migration_dir/V003__unique_keys.sql"
+sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
 assert_equal() {
     if [[ "$1" != "$2" ]]; then
         printf 'V004 ERROR: %s\nEsperado:\n%s\nObtenido:\n%s\n' "$3" "$2" "$1" >&2

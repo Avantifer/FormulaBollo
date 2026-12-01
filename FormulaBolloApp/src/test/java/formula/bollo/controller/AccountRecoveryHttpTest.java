@@ -54,7 +54,9 @@ class AccountRecoveryHttpTest {
     void setup() {
         context = new AnnotationConfigApplicationContext(RecoveryMailConfig.class);
         recoveryMailExecutor = context.getBean("recoveryMailExecutor", ThreadPoolTaskExecutor.class);
-        service = new AccountService(repository, mapper, jwt, emailService, recoveryMailExecutor, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        service = new AccountService(repository, mapper, jwt, emailService, recoveryMailExecutor, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         mvc = MockMvcBuilders.standaloneSetup(new AccountController(service)).build();
     }
 
@@ -69,7 +71,7 @@ class AccountRecoveryHttpTest {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var completed = new CountDownLatch(1);
-        Account account = new Account(1L, "ana", "hash", 0, EMAIL);
+        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null);
         AccountDTO dto = new AccountDTO(1L, "ana", "hash", 0, EMAIL);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
         when(mapper.accountToAccountDTO(account)).thenReturn(dto);
@@ -111,7 +113,7 @@ class AccountRecoveryHttpTest {
     void fullQueueStillReturnsTheSameResponseWithoutLoggingTheEmail(CapturedOutput output) throws Exception {
         var entered = new CountDownLatch(2);
         var release = new CountDownLatch(1);
-        Account account = new Account(1L, "ana", "hash", 0, EMAIL);
+        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
         when(mapper.accountToAccountDTO(account)).thenReturn(new AccountDTO(1L, "ana", "hash", 0, EMAIL));
         try {

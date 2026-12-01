@@ -67,6 +67,11 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
 
                 String purpose = jwtConfig.extractClaim(jwt, claims -> claims.get("purpose", String.class));
+                if ("recovery".equals(purpose) && "DELETE".equals(request.getMethod())
+                        && "/account/me".equals(request.getServletPath()) && jwtConfig.validateToken(jwt, userDetails)) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
                 // El enlace del correo solo permite cambiar la contraseña mediante POST.
                 boolean allowedPurpose = "session".equals(purpose)
                         || ("recovery".equals(purpose) && "POST".equals(request.getMethod())

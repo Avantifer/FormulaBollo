@@ -17,7 +17,7 @@ class AccountDTOTest {
     @Test
     void dtoAndEntityToStringDoNotExposePasswordOrEmail() {
         AccountDTO dto = new AccountDTO(7L, "ana", "secreta123", 0, "a@b.com");
-        Account entity = new Account(7L, "ana", "secreta123", 0, "a@b.com");
+        Account entity = new Account(7L, "ana", "secreta123", 0, "a@b.com", true, null);
 
         for (String value : List.of(dto.toString(), entity.toString())) {
             assertFalse(value.contains("secreta123"));

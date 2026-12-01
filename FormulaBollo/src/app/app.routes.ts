@@ -112,6 +112,16 @@ export const routes: Routes = [
     loadComponent: () => import('./components/fantasy/fantasy-register/fantasy-register.component').then(m => m.FantasyRegisterComponent)
   },
   {
+    path: 'fantasy/confirmEmail/:token',
+    title: 'Confirmar correo',
+    loadComponent: () => import('./components/fantasy/fantasy-confirm-email/fantasy-confirm-email.component').then(m => m.FantasyConfirmEmailComponent)
+  },
+  {
+    path: 'fantasy/confirmEmail',
+    title: 'Confirmar correo',
+    loadComponent: () => import('./components/fantasy/fantasy-confirm-email/fantasy-confirm-email.component').then(m => m.FantasyConfirmEmailComponent)
+  },
+  {
     path: "fantasy/recoverPassword/:token",
     title: 'Recuperar contraseña',
     loadComponent: () => import('./components/fantasy/fantasy-recover-password/fantasy-recover-password.component').then(m => m.FantasyRecoverPasswordComponent),

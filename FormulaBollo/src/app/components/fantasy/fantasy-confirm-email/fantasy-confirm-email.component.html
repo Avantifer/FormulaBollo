@@ -1,0 +1,15 @@
+<app-fantasy-auth-layout title="Tu cuenta Fantasy" help="Confirma tu correo para guardar tu equipo." compactHelp="Confirma tu correo y prepara tu equipo.">
+  <header class="auth-heading mb-[27px]">
+    <p class="font-display text-xs font-semibold uppercase tracking-widest text-ink-soft">Tu cuenta Fantasy</p>
+    <h1 class="my-3 font-display text-[34px] leading-[1.05] font-bold uppercase tracking-[.015em] md:text-[40px]">Confirmar correo</h1>
+  </header>
+  @if (state() === 'loading') {
+    <p role="status" class="rounded-panel border border-rule bg-panel-alt p-4 text-sm text-ink-soft">Confirmando tu correo…</p>
+  } @else {
+    <section [attr.role]="state() === 'confirmed' ? 'status' : 'alert'" class="rounded-panel border border-rule border-l-4 bg-panel-alt p-4" [class]="state() === 'confirmed' ? 'border-l-sector-up' : 'border-l-warn'">
+      <h2 #resultHeading tabindex="-1" class="font-display text-xl font-semibold uppercase">{{ state() === 'confirmed' ? 'Correo confirmado' : state() === 'invalid' ? 'El enlace no es válido o ha caducado' : 'No se ha podido confirmar tu correo' }}</h2>
+      <p class="mt-3 text-sm leading-relaxed text-ink-soft">{{ state() === 'confirmed' ? 'Ya puedes guardar tu equipo.' : 'Desde Tu equipo puedes pedir otro enlace de confirmación.' }}</p>
+    </section>
+    <a class="auth-primary mt-[18px] flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy hover:brightness-90" routerLink="/fantasy/team">Ir a Tu equipo<i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+  }
+</app-fantasy-auth-layout>

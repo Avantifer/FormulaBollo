@@ -13,6 +13,10 @@ import { MessageInfoService } from '../../../../shared/services/toastInfo.servic
 import { UtilsService } from '../../../../shared/services/utils.service';
 import { ERROR_PRICE_FETCH } from '../../../constants';
 import { FantasyTeamComponent } from './fantasy-team.component';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { AuthJWTService } from '../../../../shared/services/authJWT.service';
+import { environment } from '../../../../environments/environment';
 
 const M = 1_000_000;
 const season = { id: 3, name: 'Temporada 3', number: 3 };
@@ -71,7 +75,7 @@ describe('FantasyTeamComponent', () => {
     });
   });
 
-  afterEach(() => fixture?.destroy());
+  afterEach(() => { fixture?.destroy(); TestBed.inject(HttpTestingController).verify(); localStorage.clear(); });
 
   const saveButton = () => Array.from(root().querySelectorAll('button')).find(button => button.textContent!.includes('Guardar equipo'))!;
   const fillTeam = () => {
@@ -80,6 +84,130 @@ describe('FantasyTeamComponent', () => {
   const election = (): FantasyElection => Object.assign(new FantasyElection(), {
     race, driverOne: drivers[0].driver, driverTwo: drivers[1].driver, driverThree: drivers[2].driver,
     teamOne: teams[0].team, teamTwo: teams[1].team
+  });
+
+  const accountHttp = () => TestBed.inject(HttpTestingController);
+  const button = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === label)!;
+  const signedIn = async (emailConfirmed: boolean | number = true) => {
+    localStorage.setItem('auth', 'session-token');
+    api.getElectionStatus.and.returnValue(of({ enabled: true }));
+    create(); await ready();
+    const request = accountHttp().expectOne(`${environment.apiUrl}/account/me`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
+    if (typeof emailConfirmed === 'number') request.flush('Fallo', { status: emailConfirmed, statusText: 'Error' });
+    else request.flush({ username: 'ana', emailConfirmed });
+    await ready();
+  };
+  const openDelete = async () => { const opener = button('Eliminar mi cuenta'); opener.focus(); press(opener); await ready(); return opener; };
+  const password = (value: string) => {
+    const field = document.querySelector<HTMLInputElement>('#delete-account-password')!;
+    field.value = value; field.dispatchEvent(new Event('input')); fixture.detectChanges();
+  };
+
+  it('no consulta la cuenta ni ofrece borrarla sin sesión', async () => {
+    create(); await ready();
+    accountHttp().expectNone(`${environment.apiUrl}/account/me`);
+    expect(button('Eliminar mi cuenta')).toBeUndefined();
+  });
+
+  it('bloquea el guardado con correo sin confirmar y permite reenviar una sola vez mientras espera', async () => {
+    await signedIn(false); fillTeam();
+    const banner = root().querySelector('[role="status"]');
+    expect(banner?.textContent).toContain('Confirma tu correo para poder guardar tu equipo. Te enviamos un enlace al registrarte.');
+    expect(saveButton().disabled).toBeTrue();
+    component.saveTeam(); expect(api.saveFantasyElection).not.toHaveBeenCalled();
+    const resend = button('Reenviar correo'); press(resend); press(resend);
+    const request = accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
+    expect(resend.disabled).toBeTrue();
+    request.flush('Correo enviado'); await ready();
+    expect(banner?.textContent).toContain('Te hemos enviado un nuevo enlace de confirmación.');
+    expect(resend.disabled).toBeFalse();
+    expect(saveButton().disabled).toBeTrue();
+  });
+
+  for (const status of [429, 500]) {
+    it(`muestra el error de reenvío ${status} y permite reintentarlo`, async () => {
+      await signedIn(false); press(button('Reenviar correo'));
+      accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`).flush('Fallo', { status, statusText: 'Error' });
+      await ready();
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain(status === 429 ? 'Espera unos minutos antes de pedir otro correo.' : 'No se ha podido enviar el correo. Vuelve a intentarlo.');
+      expect(button('Reenviar correo').disabled).toBeFalse();
+    });
+  }
+
+  for (const result of [true, 500] as const) {
+    it(`permite guardar si la cuenta está confirmada o no se puede consultar (${result})`, async () => {
+      await signedIn(result); fillTeam();
+      expect(root().textContent).not.toContain('Confirma tu correo para poder guardar tu equipo.');
+      expect(saveButton().disabled).toBeFalse();
+      const error = new HttpErrorResponse({ status: 403, error: 'Confirma tu correo para jugar' });
+      api.saveFantasyElection.and.returnValue(throwError(() => error));
+      const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      press(saveButton());
+      expect(toast).toHaveBeenCalledOnceWith('Confirma tu correo para jugar', error);
+    });
+  }
+
+  it('explica el borrado, exige contraseña y permite cancelar sin perder la sesión', async () => {
+    await signedIn(); const opener = await openDelete();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Se borrarán tu usuario, tu correo y tu contraseña. Tus elecciones dejarán de aparecer en la clasificación. No se puede deshacer.');
+    expect(dialog.querySelector('label[for="delete-account-password"]')?.textContent).toBe('Contraseña actual');
+    expect(document.activeElement).toBe(dialog.querySelector('#delete-account-password'));
+    expect(button('Eliminar cuenta').disabled).toBeTrue();
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    accountHttp().expectNone(req => req.method === 'DELETE');
+    password('clave actual'); press(button('Cancelar')); await ready();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(localStorage.getItem('auth')).toBe('session-token');
+    expect(document.activeElement).toBe(opener);
+    await openDelete();
+    expect(document.querySelector<HTMLInputElement>('#delete-account-password')?.value).toBe('');
+  });
+
+  it('borra una sola vez, cierra la sesión completa y vuelve a Fantasy', async () => {
+    await signedIn();
+    const auth = TestBed.inject(AuthJWTService); auth.isUserLogged = true;
+    const logout = spyOn(auth, 'logOut').and.callThrough();
+    const toast = spyOn(TestBed.inject(MessageInfoService), 'showSuccess');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    await openDelete(); password('clave actual'); press(button('Eliminar cuenta')); press(button('Eliminar cuenta'));
+    const request = accountHttp().expectOne(`${environment.apiUrl}/account/me`);
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.body).toEqual({ currentPassword: 'clave actual' });
+    expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
+    expect(button('Eliminar cuenta').disabled).toBeTrue();
+    expect(button('Cancelar').disabled).toBeTrue();
+    request.flush('Cuenta eliminada'); await ready();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('auth')).toBeNull(); expect(auth.isUserLogged).toBeFalse();
+    expect(toast).toHaveBeenCalledOnceWith('Cuenta eliminada');
+    expect(navigate).toHaveBeenCalledOnceWith(['/fantasy']);
+  });
+
+  for (const [status, message] of [
+    [400, 'La contraseña no es correcta'],
+    [403, 'Las cuentas de administrador no se pueden eliminar desde aquí'],
+    [429, 'Demasiados intentos, espera unos minutos'],
+    [500, 'No se ha podido eliminar la cuenta. Vuelve a intentarlo.']
+  ] as const) {
+    it(`mantiene el diálogo y la sesión al fallar el borrado con ${status}`, async () => {
+      await signedIn(); await openDelete(); password('clave incorrecta'); press(button('Eliminar cuenta'));
+      accountHttp().expectOne(`${environment.apiUrl}/account/me`).flush('Fallo', { status, statusText: 'Error' });
+      await ready();
+      expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain(message);
+      expect(button('Eliminar cuenta').disabled).toBeFalse();
+      expect(localStorage.getItem('auth')).toBe('session-token');
+    });
+  }
+
+  it('oculta el borrado para administradores usando el token de sesión', async () => {
+    const admin = spyOn(TestBed.inject(AuthJWTService), 'checkAdmin').and.returnValue(true);
+    await signedIn();
+    expect(admin).toHaveBeenCalledWith('session-token');
+    expect(button('Eliminar mi cuenta')).toBeUndefined();
   });
 
   it('fails closed while status is loading and shows the banner only after disabled is known', async () => {

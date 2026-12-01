@@ -6,6 +6,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -70,4 +72,34 @@ public class AccountController {
     }
 
     public record RecoveryRequest(String email) {}
+
+    @PostMapping(path = "/confirmEmail", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> confirmEmail(@RequestBody ConfirmationRequest body) {
+        return accountService.confirmEmail(body.token());
+    }
+
+    public record ConfirmationRequest(String token) {
+        @Override public String toString() { return "ConfirmationRequest[token=***]"; }
+    }
+
+    @PostMapping(path = "/resendConfirmation", produces = MediaType.TEXT_PLAIN_VALUE)
+    public ResponseEntity<String> resendConfirmation(Principal principal, HttpServletRequest request) {
+        return accountService.resendConfirmation(principal,
+                (String) request.getAttribute(JwtRequestFilter.TOKEN_PURPOSE), request.getRemoteAddr());
+    }
+
+    @GetMapping(path = "/me", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<AccountService.AccountStatus> me(Principal principal) {
+        return accountService.me(principal);
+    }
+
+    @DeleteMapping(path = "/me", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> deleteMe(@RequestBody DeletionRequest body, Principal principal, HttpServletRequest request) {
+        return accountService.deleteMe(principal, body.currentPassword(),
+                (String) request.getAttribute(JwtRequestFilter.TOKEN_PURPOSE), request.getRemoteAddr());
+    }
+
+    public record DeletionRequest(String currentPassword) {
+        @Override public String toString() { return "DeletionRequest[currentPassword=***]"; }
+    }
 }

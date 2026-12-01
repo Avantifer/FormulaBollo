@@ -4,6 +4,9 @@ import java.util.List;
 import java.security.Principal;
 import java.text.Normalizer;
 import java.time.Duration;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.regex.Pattern;
@@ -16,12 +19,15 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import io.jsonwebtoken.JwtException;
 
 import formula.bollo.config.JwtConfig;
 import formula.bollo.entity.Account;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.repository.AccountRepository;
+import formula.bollo.repository.FantasyElectionRepository;
 import formula.bollo.utils.Constants;
 import lombok.extern.slf4j.Slf4j;
 
@@ -57,6 +63,9 @@ public class AccountService {
     private EmailService emailService;
 
     private final Executor recoveryMailExecutor;
+    private final Clock clock;
+    private final FantasyElectionRepository fantasyElectionRepository;
+    private final CacheNotifier cacheNotifier;
 
     // Dónde vive el frontend que recibe el enlace del correo; en desarrollo: frontend.url=http://localhost:4200/
     @Value("${frontend.url:" + Constants.PRODUCTION_FRONTEND + "}")
@@ -64,13 +73,17 @@ public class AccountService {
 
     public AccountService(AccountRepository accountRepository, AccountMapper accountMapper, JwtConfig jwtConfig,
             EmailService emailService, @Qualifier("recoveryMailExecutor") Executor recoveryMailExecutor,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder, Clock clock, FantasyElectionRepository fantasyElectionRepository,
+            CacheNotifier cacheNotifier) {
         this.accountRepository = accountRepository;
         this.accountMapper = accountMapper;
         this.jwtConfig = jwtConfig;
         this.emailService = emailService;
         this.recoveryMailExecutor = recoveryMailExecutor;
         this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
+        this.fantasyElectionRepository = fantasyElectionRepository;
+        this.cacheNotifier = cacheNotifier;
     }
 
     /**
@@ -161,13 +174,90 @@ public class AccountService {
 
         Account savedAccount;
         try {
-            savedAccount = accountRepository.save(accountDTOToAccount(accountDTO));
+            Account pending = accountDTOToAccount(accountDTO);
+            pending.setEmailConfirmed(false);
+            savedAccount = accountRepository.save(pending);
         } catch (DataIntegrityViolationException exception) {
             return ResponseEntity.status(409).body(REGISTRATION_CONFLICT);
         }
-        String token = jwtConfig.generateToken(this.accountMapper.accountToAccountDTO(savedAccount));
+        AccountDTO savedDTO = this.accountMapper.accountToAccountDTO(savedAccount);
+        String token = jwtConfig.generateToken(savedDTO);
+        scheduleEmail(savedDTO, true);
 
         return new ResponseEntity<>(token, HttpStatusCode.valueOf(200));
+    }
+
+    @Transactional
+    public ResponseEntity<String> confirmEmail(String token) {
+        try {
+            String username = jwtConfig.extractUsername(token);
+            List<Account> accounts = accountRepository.findByUsernameForUpdate(username);
+            if (!accounts.isEmpty() && accounts.getFirst().getDeletedAt() == null) {
+                Account account = accounts.getFirst();
+                jwtConfig.extractConfirmationUsername(token, accountMapper.accountToAccountDTO(account));
+                if (!account.isEmailConfirmed()) {
+                    account.setEmailConfirmed(true);
+                    accountRepository.save(account);
+                }
+                return ResponseEntity.ok("Correo confirmado");
+            }
+        } catch (JwtException | IllegalArgumentException exception) {
+            // Respuesta común para cualquier enlace inválido, sin registrar su contenido.
+        }
+        return ResponseEntity.badRequest().body("El enlace no es válido o ha caducado");
+    }
+
+    public ResponseEntity<AccountStatus> me(Principal principal) {
+        List<Account> accounts = principal == null ? List.of() : accountRepository.findByUsername(principal.getName());
+        if (accounts.isEmpty() || accounts.getFirst().getDeletedAt() != null) {
+            return ResponseEntity.status(403).build();
+        }
+        Account account = accounts.getFirst();
+        return ResponseEntity.ok(new AccountStatus(account.getUsername(), account.isEmailConfirmed()));
+    }
+
+    public record AccountStatus(String username, boolean emailConfirmed) {}
+
+    @Transactional
+    public ResponseEntity<String> deleteMe(Principal principal, String currentPassword, String purpose, String remoteAddress) {
+        if (principal == null || !"session".equals(purpose)) return ResponseEntity.status(403).build();
+        if (currentPassword == null || currentPassword.isBlank()) {
+            return ResponseEntity.badRequest().body("La contraseña actual es obligatoria");
+        }
+        String username = principal.getName();
+        List<Account> accounts = accountRepository.findByUsernameForUpdate(username);
+        if (accounts.isEmpty()) return ResponseEntity.status(403).build();
+        Account account = accounts.getFirst();
+        if (account.getDeletedAt() != null) return ResponseEntity.ok("Cuenta eliminada");
+        ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account, remoteAddress);
+        if (!checked.getStatusCode().is2xxSuccessful()) return checked;
+        if (account.getAdmin() == 1) {
+            return ResponseEntity.status(403).body("Las cuentas de administrador no se pueden eliminar desde aquí");
+        }
+        boolean hasElections = fantasyElectionRepository.existsByAccountId(account.getId());
+        account.setUsername("~" + account.getId());
+        account.setEmail("~" + account.getId() + "@deleted.invalid");
+        account.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        account.setAdmin(0);
+        account.setEmailConfirmed(false);
+        account.setDeletedAt(LocalDateTime.now(clock));
+        accountRepository.save(account);
+        if (hasElections) cacheNotifier.publish();
+        log.info("Cuenta eliminada: id={}", account.getId());
+        return ResponseEntity.ok("Cuenta eliminada");
+    }
+
+    public ResponseEntity<String> resendConfirmation(Principal principal, String purpose, String remoteAddress) {
+        if (principal == null || !"session".equals(purpose)) return ResponseEntity.status(403).build();
+        List<Account> accounts = accountRepository.findByUsername(principal.getName());
+        if (accounts.isEmpty() || accounts.getFirst().getDeletedAt() != null) return ResponseEntity.status(403).build();
+        Account account = accounts.getFirst();
+        if (!account.isEmailConfirmed()) {
+            ResponseEntity<String> limited = attemptLimiter.recovery(account.getEmail(), remoteAddress);
+            if (limited != null) return limited;
+            scheduleEmail(accountMapper.accountToAccountDTO(account), true);
+        }
+        return ResponseEntity.ok("Te hemos enviado el correo de confirmación");
     }
 
     /**
@@ -199,13 +289,7 @@ public class AccountService {
         }
 
         if (!recovery) {
-            ResponseEntity<String> checked = attemptLimiter.login(username, remoteAddress,
-                    () -> passwordEncoder.matches(currentPassword, account.get(0).getPassword())
-                            ? ResponseEntity.ok("")
-                            : ResponseEntity.status(401).body("La contraseña actual no es válida"));
-            if (checked.getStatusCode().value() == 401) {
-                return ResponseEntity.badRequest().body(checked.getBody());
-            }
+            ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account.get(0), remoteAddress);
             if (!checked.getStatusCode().is2xxSuccessful()) return checked;
         }
 
@@ -235,11 +319,7 @@ public class AccountService {
             log.info("Solicitud de recuperacion de contraseña procesada");
         } else {
             AccountDTO accountDTO = this.accountMapper.accountToAccountDTO(account.get(0));
-            try {
-                recoveryMailExecutor.execute(() -> sendEmail(accountDTO));
-            } catch (RejectedExecutionException exception) {
-                log.warn("Cola de recuperacion llena; no se ha programado el correo");
-            }
+            scheduleEmail(accountDTO, false);
         }
 
         // Misma respuesta exista o no la cuenta, para no revelar qué correos están registrados.
@@ -262,29 +342,39 @@ public class AccountService {
         return password != null && !password.isEmpty();
     }
 
+    private ResponseEntity<String> checkCurrentPassword(String username, String password, Account account, String remoteAddress) {
+        ResponseEntity<String> checked = attemptLimiter.login(username, remoteAddress,
+                () -> passwordEncoder.matches(password, account.getPassword())
+                        ? ResponseEntity.ok("")
+                        : ResponseEntity.status(401).body("La contraseña actual no es válida"));
+        return checked.getStatusCode().value() == 401 ? ResponseEntity.badRequest().body(checked.getBody()) : checked;
+    }
+
     private boolean validNewPassword(String password) {
         return validPassword(password) && !password.isBlank() && password.length() >= 8;
     }
 
-    /**
-     * Sends an email with a password recovery link to the user.
-     *
-     * @param accountDTO The account details of the user requesting password
-     *                   recovery.
-     */
-    private void sendEmail(AccountDTO accountDTO) {
+    private void scheduleEmail(AccountDTO accountDTO, boolean confirmation) {
+        try {
+            recoveryMailExecutor.execute(() -> sendEmail(accountDTO, confirmation));
+        } catch (RejectedExecutionException exception) {
+            log.warn("Cola de {} llena; no se ha programado el correo", confirmation ? "confirmacion" : "recuperacion");
+        }
+    }
+
+    private void sendEmail(AccountDTO accountDTO, boolean confirmation) {
         String base = this.frontendUrl.endsWith("/") ? this.frontendUrl : this.frontendUrl + "/";
         String token = null;
         String link = null;
         Exception failure;
         try {
-            token = this.jwtConfig.generateRecoveryToken(accountDTO);
-            link = base + "fantasy/recoverPassword/" + token;
-            String message = """
-                    Para recuperar la contraseña, haz click en el siguiente enlace:
-                    %s
-                    """.formatted(link);
-            failure = this.emailService.sendSimpleMessage(accountDTO.getEmail(), "Contraseña olvidada", message);
+            token = confirmation ? this.jwtConfig.generateConfirmationToken(accountDTO)
+                    : this.jwtConfig.generateRecoveryToken(accountDTO);
+            link = base + (confirmation ? "fantasy/confirmEmail/" : "fantasy/recoverPassword/") + token;
+            String message = (confirmation ? "Para confirmar tu correo, haz click en el siguiente enlace:\n%s\n"
+                    : "Para recuperar la contraseña, haz click en el siguiente enlace:\n%s\n").formatted(link);
+            failure = this.emailService.sendSimpleMessage(accountDTO.getEmail(),
+                    confirmation ? "Confirma tu correo" : "Contraseña olvidada", message);
         } catch (RuntimeException exception) {
             failure = exception;
         }
@@ -296,9 +386,9 @@ public class AccountService {
                     detail = detail.replace(secret, "[redacted]");
                 }
             }
-            // SMTP diagnostics may contain other mailbox addresses or URLs. Never log the raw exception.
+            // Los errores SMTP pueden incluir otros correos o URLs. Nunca registrar la excepción sin redactar.
             detail = detail.replaceAll("(?i)https?://\\S+|[^\\s<>@]+@[^\\s<>@]+", "[redacted]");
-            log.error("Error al enviar recuperacion: cuenta={}, causa={}: {}", accountDTO.getId(),
+            log.error("Error al enviar {}: cuenta={}, causa={}: {}", confirmation ? "confirmacion" : "recuperacion", accountDTO.getId(),
                     root.getClass().getSimpleName(), singleLine(detail));
         }
     }

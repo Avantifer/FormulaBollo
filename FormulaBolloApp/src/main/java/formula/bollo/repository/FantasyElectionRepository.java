@@ -12,6 +12,8 @@ import formula.bollo.entity.FantasyElection;
 
 @Repository
 public interface FantasyElectionRepository extends JpaRepository<FantasyElection, Long> {
+    boolean existsByAccountId(Long accountId);
+
     @Query(value = "SELECT fe FROM FantasyElection fe WHERE fe.account.id = :accountId AND fe.race.id = :raceId")
     Optional<FantasyElection> findByUserIdAndRaceId(int accountId, int raceId);
 
@@ -20,6 +22,7 @@ public interface FantasyElectionRepository extends JpaRepository<FantasyElection
             "teamOne.season", "teamTwo.season" })
     @Query("""
             SELECT fe FROM FantasyElection fe WHERE fe.race.id IN :raceIds
+            AND fe.account.deletedAt IS NULL
             AND fe.driverOne IS NOT NULL AND fe.driverTwo IS NOT NULL AND fe.driverThree IS NOT NULL
             AND fe.teamOne IS NOT NULL AND fe.teamTwo IS NOT NULL
             """)

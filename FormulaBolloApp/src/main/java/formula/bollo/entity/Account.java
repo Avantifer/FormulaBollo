@@ -1,5 +1,7 @@
 package formula.bollo.entity;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -36,4 +38,10 @@ public class Account {
     @Column(name = "email", nullable = false, length = 100, unique = true)
     @ToString.Exclude
     private String email;
+
+    @Column(name = "email_confirmed", nullable = false, columnDefinition = "TINYINT(1)")
+    private boolean emailConfirmed;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 }

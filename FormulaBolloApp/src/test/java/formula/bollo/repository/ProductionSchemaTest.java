@@ -20,7 +20,7 @@ import formula.bollo.entity.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.EntityType;
 
-/** Requires a disposable MariaDB schema loaded with production_schema.sql, V002 and V003. */
+/** Requiere MariaDB desechable con production_schema.sql, V002, V003 y V005. */
 @EnabledIfEnvironmentVariable(named = "PRODUCTION_SCHEMA_JDBC_URL", matches = ".+")
 @DataJpaTest(properties = {
         "spring.datasource.url=${PRODUCTION_SCHEMA_JDBC_URL}",
@@ -61,7 +61,7 @@ class ProductionSchemaTest {
         Season season = new Season(null, "Schema test", 1, 2026);
         Cache cache = new Cache(token.substring(0, 20), 123);
         Account account = new Account(null, token.substring(0, 25), "hash", 1,
-                token + "@example.test");
+                token + "@example.test", true, null);
         em.persist(season);
         em.persist(cache);
         em.persist(account);
@@ -99,12 +99,12 @@ class ProductionSchemaTest {
     void duplicateAccountEmailIsRejected() {
         String token = UUID.randomUUID().toString().replace("-", "");
         String email = token + "@example.test";
-        accounts.saveAndFlush(new Account(null, "a" + token.substring(0, 24), "hash", 0, email));
+        accounts.saveAndFlush(new Account(null, "a" + token.substring(0, 24), "hash", 0, email, true, null));
 
         // A different username and generated id rule out other unique constraints.
         assertThrows(DataIntegrityViolationException.class,
                 () -> accounts.saveAndFlush(new Account(null, "b" + token.substring(0, 24),
-                        "hash", 0, email)));
+                        "hash", 0, email, true, null)));
     }
 
     @Test

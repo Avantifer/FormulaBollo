@@ -9,7 +9,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { AccountApiService } from '../../../../shared/services/api/account-api.service';
 import { Account } from '../../../../shared/models/account';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
-import { SUCCESS_REGISTER } from '../../../constants';
+import { LEGAL_NOTICE_TEXT } from '../privacy-notice';
 import { FantasyAuthLayoutComponent } from '../fantasy-auth-layout/fantasy-auth-layout.component';
 import { FantasyPasswordFieldComponent } from '../fantasy-password-field/fantasy-password-field.component';
 import { FantasyPasswordRequirementsComponent } from '../fantasy-password-requirements/fantasy-password-requirements.component';
@@ -22,6 +22,8 @@ import { FantasyPasswordRequirementsComponent } from '../fantasy-password-requir
   styleUrl: '../fantasy-auth-layout/fantasy-auth-form.scss'
 })
 export class FantasyRegisterComponent {
+  readonly legalNoticeText = LEGAL_NOTICE_TEXT;
+  readonly confirmationMessage = 'Confirma tu correo con el enlace que te hemos enviado para poder guardar tu equipo.';
   private readonly accountApiService = inject(AccountApiService);
   private readonly router = inject(Router);
   private readonly messageInfoService = inject(MessageInfoService);
@@ -63,7 +65,7 @@ export class FantasyRegisterComponent {
         this.pending.set(false);
         this.registered.set(true);
         localStorage.setItem('auth', token);
-        this.messageInfoService.showSuccess(SUCCESS_REGISTER);
+        this.messageInfoService.showSuccess('Te has registrado correctamente. ' + this.confirmationMessage);
         this.router.navigate(['/fantasy']);
       },
       error: error => {
