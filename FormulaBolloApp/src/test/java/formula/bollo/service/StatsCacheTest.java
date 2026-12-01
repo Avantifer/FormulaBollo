@@ -117,7 +117,7 @@ class StatsCacheTest {
             FantasyService service = new FantasyService(mock(AccountRepository.class), races, mock(ResultRepository.class),
                     mock(FantasyElectionRepository.class), driverPrices, teamPrices, driverPoints, teamPoints,
                     mock(FantasyElectionImpl.class), priceMapper, mock(AccountImpl.class),
-                    mock(DriverImpl.class), mock(TeamImpl.class), Clock.systemUTC());
+                    mock(DriverImpl.class), mock(TeamImpl.class), Clock.systemUTC(), true);
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints, priceMapper,
                     mock(FantasyPointsImpl.class), service);
         }

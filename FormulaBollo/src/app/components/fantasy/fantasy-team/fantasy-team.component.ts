@@ -4,7 +4,7 @@ import { ChartData } from 'chart.js';
 import { ButtonModule } from 'primeng/button';
 import { ChartModule } from 'primeng/chart';
 import { DialogModule } from 'primeng/dialog';
-import { catchError, defaultIfEmpty, forkJoin, lastValueFrom, Observable, Subject, Subscription, takeUntil } from 'rxjs';
+import { catchError, defaultIfEmpty, finalize, forkJoin, lastValueFrom, map, Observable, of, Subject, Subscription, takeUntil } from 'rxjs';
 import { colorsMappings, ERROR_FANTASY_ELECTION_NOT_FOUND, ERROR_PRICE_FETCH, ERROR_RACE_FETCH, getLineChartOptions } from '../../../constants';
 import { environment } from '../../../../enviroments/enviroment';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
@@ -18,6 +18,7 @@ import { RaceApiService } from '../../../../shared/services/api/race-api.service
 import { ImageService } from '../../../../shared/services/image.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
+import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
 import {
   bandCounts, bestValueId, Candidate, candidateId, candidateName, emptySlots, emptyTeam, FANTASY_BUDGET, formatDecimals, formatDeparture, formatMoney, formatSignedMoney,
   isDriver, nextEmptySlot, nextSlot, Outcome, outcomeOf, pointsPerMillion, PriceBand, priceBand, remainingBudget, SAVE_BLOCK_MESSAGE,
@@ -85,9 +86,9 @@ export const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 
 export const BAND_OPTIONS: { key: PriceBand | 'all'; label: string }[] = [
   { key: 'all', label: 'Todos' },
-  { key: 'low', label: 'Hasta $5M' },
-  { key: 'mid', label: '$5M a $15M' },
-  { key: 'high', label: 'Más de $15M' }
+  { key: 'low', label: 'Menos de $10M' },
+  { key: 'mid', label: '$10M a $20M' },
+  { key: 'high', label: 'Más de $20M' }
 ];
 
 @Component({
@@ -103,8 +104,14 @@ export class FantasyTeamComponent implements OnDestroy {
   private readonly themeService: ThemeService = inject(ThemeService);
   protected readonly utilsService: UtilsService = inject(UtilsService);
   protected readonly imageService: ImageService = inject(ImageService);
+  private readonly messageInfoService = inject(MessageInfoService);
 
-  readonly electionEnabled = false;
+  readonly electionEnabled = toSignal(this.fantasyApiService.getElectionStatus().pipe(
+    map(status => status?.enabled === true),
+    catchError(() => of(false)),
+    defaultIfEmpty(false)
+  ), { initialValue: null });
+  readonly saving = signal(false);
   readonly budget = FANTASY_BUDGET;
   readonly deadlineHours = SAVE_DEADLINE_HOURS;
   readonly sortOptions = SORT_OPTIONS;
@@ -135,6 +142,9 @@ export class FantasyTeamComponent implements OnDestroy {
   readonly fantasyPricesDrivers = signal<FantasyPricesDriver[]>([]);
   readonly fantasyPricesTeams = signal<FantasyPricesTeam[]>([]);
   readonly team = signal<TeamState>(emptyTeam());
+  private readonly draftElection = signal<FantasyElection | undefined>(undefined);
+  private readonly draftTouched = signal(false);
+  private draftRaceId: number | undefined;
   readonly savedElection = signal<FantasyElection | undefined>(undefined);
   readonly savedState = signal<'loading' | 'ready' | 'none'>('loading');
   readonly announcement = signal('');
@@ -161,7 +171,7 @@ export class FantasyTeamComponent implements OnDestroy {
     const names = this.missing().map(slot => this.slotLabel(slot));
     return names.length ? 'Faltan ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' y ' + names.at(-1) : names[0]) + '.' : '';
   });
-  readonly block = computed(() => saveBlock(this.electionEnabled, this.team(), this.raceSelected?.dateStart, new Date()));
+  readonly block = computed(() => saveBlock(this.electionEnabled() === true, this.team(), this.raceSelected?.dateStart, new Date()));
   readonly blockMessage = computed(() => this.block() ? SAVE_BLOCK_MESSAGE[this.block()!] : null);
   readonly departure = computed(() => this.raceSelected?.dateStart ? formatDeparture(this.raceSelected.dateStart) : '');
 
@@ -253,6 +263,60 @@ export class FantasyTeamComponent implements OnDestroy {
       if (!race || !last) return;
       untracked(() => race.id === last.id ? this.ensurePrices() : this.loadSavedElection(race));
     });
+    effect(() => {
+      const last = this.lastRace();
+      if (this.electionEnabled() !== true || !last || this.selectedRace()?.id !== last.id) return;
+      untracked(() => this.loadDraftElection(last));
+    });
+    effect(() => {
+      const election = this.draftElection();
+      const drivers = this.fantasyPricesDrivers();
+      const teams = this.fantasyPricesTeams();
+      if (!election || this.draftTouched()) return;
+      this.team.set({
+        drivers: [election.driverOne, election.driverTwo, election.driverThree]
+          .map(pick => drivers.find(price => price.driver.id === pick?.id)),
+        teams: [election.teamOne, election.teamTwo]
+          .map(pick => teams.find(price => price.team.id === pick?.id))
+      });
+    });
+  }
+
+  saveTeam(): void {
+    const race = this.raceSelected;
+    if (this.saving() || !this.isLastRace() || !race
+        || saveBlock(this.electionEnabled() === true, this.team(), race.dateStart, new Date())) return;
+    const { drivers, teams } = this.team();
+    this.saving.set(true);
+    this.fantasyApiService.saveFantasyElection({
+      race: { id: race.id },
+      driverOne: { id: drivers[0]!.driver.id },
+      driverTwo: { id: drivers[1]!.driver.id },
+      driverThree: { id: drivers[2]!.driver.id },
+      teamOne: { id: teams[0]!.team.id },
+      teamTwo: { id: teams[1]!.team.id }
+    }).pipe(takeUntil(this.destroy$), finalize(() => this.saving.set(false))).subscribe({
+      next: message => {
+        this.messageInfoService.showSuccess(message);
+        this.announcement.set(message);
+      },
+      error: error => {
+        if (error.status === 401) return;
+        const message = typeof error.error === 'string' && error.error
+          ? error.error : error.error?.message ?? 'No se ha podido guardar tu equipo';
+        this.messageInfoService.showError(message, error);
+        this.announcement.set(message);
+      }
+    });
+  }
+
+  private loadDraftElection(race: Race): void {
+    if (this.draftRaceId === race.id) return;
+    this.draftRaceId = race.id;
+    this.fantasyApiService.getFantasyElection(race.id).pipe(
+      takeUntil(this.destroy$),
+      catchError(error => this.handleElectionError(error))
+    ).subscribe(election => this.draftElection.set(election || undefined));
   }
 
   slotLabel(slot: SlotRef): string {
@@ -261,6 +325,11 @@ export class FantasyTeamComponent implements OnDestroy {
 
   private imageOf(item: Candidate): string {
     return isDriver(item) ? item.driver.driverImage : item.team.carImage;
+  }
+
+  private handleElectionError(error: { status?: number }): Observable<FantasyElection | undefined> {
+    if (error.status === 401) return of(undefined);
+    return this.utilsService.handleError<FantasyElection>(ERROR_FANTASY_ELECTION_NOT_FOUND, error);
   }
 
   private teamNameOf(item: Candidate): string {
@@ -275,6 +344,7 @@ export class FantasyTeamComponent implements OnDestroy {
   }
 
   remove(slot: SlotRef): void {
+    this.draftTouched.set(true);
     const previous = (slot.kind === 'driver' ? this.team().drivers[slot.index] : this.team().teams[slot.index]);
     this.team.update(state => ({
       drivers: state.drivers.map((item, index) => slot.kind === 'driver' && index === slot.index ? undefined : item),
@@ -292,6 +362,7 @@ export class FantasyTeamComponent implements OnDestroy {
   choose(row: CandidateRow): void {
     const slot = this.active();
     if (!slot || !this.isLastRace() || row.state === 'in-team' || row.state === 'no-fit') return;
+    this.draftTouched.set(true);
     const next: TeamState = {
       drivers: this.team().drivers.map((item, index) => slot.kind === 'driver' && index === slot.index ? row.item as FantasyPricesDriver : item),
       teams: this.team().teams.map((item, index) => slot.kind === 'team' && index === slot.index ? row.item as FantasyPricesTeam : item)
@@ -347,12 +418,12 @@ export class FantasyTeamComponent implements OnDestroy {
     this.savedState.set('loading');
     this.electionRequest = this.fantasyApiService.getFantasyElection(race.id).pipe(
       takeUntil(this.destroy$),
-      catchError(error => this.utilsService.handleError<FantasyElection>(ERROR_FANTASY_ELECTION_NOT_FOUND, error)),
+      catchError(error => this.handleElectionError(error)),
       defaultIfEmpty(undefined)
     ).subscribe(election => {
       if (this.selectedRace()?.id !== race.id) return;
       const picks = election ? [election.driverOne, election.driverTwo, election.driverThree, election.teamOne, election.teamTwo] : [];
-      this.savedElection.set(election);
+      this.savedElection.set(election ?? undefined);
       this.savedState.set(picks.some(Boolean) ? 'ready' : 'none');
     });
   }

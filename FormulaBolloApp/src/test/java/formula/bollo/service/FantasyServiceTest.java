@@ -34,7 +34,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
@@ -79,8 +79,32 @@ import formula.bollo.repository.ResultRepository;
 @ExtendWith(MockitoExtension.class)
 class FantasyServiceTest {
 
-    @InjectMocks
+    @Test
+    void teamPointsRoundHalfUpWithoutFloatingPointLoss() {
+        Team team = new Team();
+        team.setId(1L);
+        Driver first = new Driver();
+        first.setTeam(team);
+        Driver second = new Driver();
+        second.setTeam(team);
+        Race race = new Race();
+
+        List<FantasyPointsTeam> points = fantasyService.createTeamsPoints(List.of(
+                new FantasyPointsDriver(1L, first, race, 23),
+                new FantasyPointsDriver(2L, second, race, 8)));
+
+        assertEquals(19, points.getFirst().getPoints());
+    }
+
     private FantasyService fantasyService;
+
+    @BeforeEach
+    void createService() {
+        fantasyService = new FantasyService(accountRepository, raceRepository, resultRepository,
+                fantasyElectionRepository, fantasyPriceDriverRepository, fantasyPriceTeamRepository,
+                fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyElectionImpl,
+                fantasyPriceImpl, accountImpl, driverImpl, teamImpl, clock, true);
+    }
 
     @Mock
     private AccountRepository accountRepository;

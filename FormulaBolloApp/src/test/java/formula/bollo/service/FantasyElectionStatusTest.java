@@ -1,0 +1,92 @@
+package formula.bollo.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import java.util.Properties;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.PropertiesPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
+
+import formula.bollo.controller.FantasyController;
+import formula.bollo.impl.*;
+import formula.bollo.repository.*;
+
+class FantasyElectionStatusTest {
+    private final ApplicationContextRunner context = new ApplicationContextRunner()
+            .withUserConfiguration(FantasyService.class)
+            .withBean(AccountRepository.class, () -> mock(AccountRepository.class))
+            .withBean(RaceRepository.class, () -> mock(RaceRepository.class))
+            .withBean(ResultRepository.class, () -> mock(ResultRepository.class))
+            .withBean(FantasyElectionRepository.class, () -> mock(FantasyElectionRepository.class))
+            .withBean(FantasyPriceDriverRepository.class, () -> mock(FantasyPriceDriverRepository.class))
+            .withBean(FantasyPriceTeamRepository.class, () -> mock(FantasyPriceTeamRepository.class))
+            .withBean(FantasyPointsDriverRepository.class, () -> mock(FantasyPointsDriverRepository.class))
+            .withBean(FantasyPointsTeamRepository.class, () -> mock(FantasyPointsTeamRepository.class))
+            .withBean(FantasyElectionImpl.class, () -> mock(FantasyElectionImpl.class))
+            .withBean(FantasyPriceImpl.class, () -> mock(FantasyPriceImpl.class))
+            .withBean(AccountImpl.class, () -> mock(AccountImpl.class))
+            .withBean(DriverImpl.class, () -> mock(DriverImpl.class))
+            .withBean(TeamImpl.class, () -> mock(TeamImpl.class))
+            .withBean(Clock.class, Clock::systemUTC);
+
+    @Test
+    void disabledRejectsBeforeValidationWithoutRepositoryAccess() {
+        context.withPropertyValues("fantasy.election.enabled=false").run(ctx -> {
+            var error = assertThrows(ResponseStatusException.class,
+                    () -> ctx.getBean(FantasyService.class).saveFantasyElection(null, "ana"));
+            assertEquals(403, error.getStatusCode().value());
+            assertEquals("La elección de Fantasy no está habilitada.", error.getReason());
+            verifyNoInteractions(ctx.getBean(AccountRepository.class), ctx.getBean(RaceRepository.class),
+                    ctx.getBean(ResultRepository.class), ctx.getBean(FantasyElectionRepository.class),
+                    ctx.getBean(FantasyPriceDriverRepository.class), ctx.getBean(FantasyPriceTeamRepository.class),
+                    ctx.getBean(FantasyPointsDriverRepository.class), ctx.getBean(FantasyPointsTeamRepository.class));
+        });
+    }
+
+    @Test
+    void undefinedPropertyDisablesSaving() {
+        context.run(ctx -> {
+            var error = assertThrows(ResponseStatusException.class,
+                    () -> ctx.getBean(FantasyService.class).saveFantasyElection(null, "ana"));
+            assertEquals(403, error.getStatusCode().value());
+        });
+    }
+
+    @Test
+    void applicationPropertyDefaultsToFalse() throws Exception {
+        Properties properties = new Properties();
+        try (var stream = getClass().getResourceAsStream("/application.properties")) {
+            properties.load(stream);
+        }
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().addFirst(new PropertiesPropertySource("application", properties));
+        assertEquals("false", environment.getProperty("fantasy.election.enabled"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void publicEndpointReflectsServiceConfiguration(boolean enabled) {
+        context.withPropertyValues("fantasy.election.enabled=" + enabled).run(ctx -> {
+            FantasyController controller = new FantasyController(null, null, null, null, null, null,
+                    ctx.getBean(FantasyService.class));
+            MockMvcBuilders.standaloneSetup(controller).build().perform(get("/fantasy/electionStatus"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("{\"enabled\":" + enabled + "}"));
+        });
+    }
+}

@@ -267,7 +267,7 @@ class FantasySaveRegressionJpaTest {
                 new FantasyPriceImpl(Mappers.getMapper(FantasyPriceMapper.class)),
                 new AccountImpl(Mappers.getMapper(AccountMapper.class)),
                 new DriverImpl(Mappers.getMapper(DriverMapper.class)),
-                new TeamImpl(Mappers.getMapper(TeamMapper.class)), Clock.systemUTC());
+                new TeamImpl(Mappers.getMapper(TeamMapper.class)), Clock.systemUTC(), true);
     }
 
     private <T> T failingInserts(Class<T> type, T realRepository) {

@@ -56,7 +56,7 @@ class FantasyServiceJpaTest {
                 new FantasyPriceImpl(Mappers.getMapper(FantasyPriceMapper.class)),
                 new AccountImpl(Mappers.getMapper(AccountMapper.class)),
                 new DriverImpl(Mappers.getMapper(DriverMapper.class)), new TeamImpl(Mappers.getMapper(TeamMapper.class)),
-                Clock.systemUTC());
+                Clock.systemUTC(), true);
     }
 
     @Test

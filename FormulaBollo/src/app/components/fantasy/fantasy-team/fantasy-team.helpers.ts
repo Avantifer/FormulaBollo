@@ -98,7 +98,7 @@ export function pointsPerMillion(candidate: Candidate): number {
 }
 
 export function priceBand(price: number): PriceBand {
-  return price <= 5_000_000 ? 'low' : price <= 15_000_000 ? 'mid' : 'high';
+  return price < 10_000_000 ? 'low' : price <= 20_000_000 ? 'mid' : 'high';
 }
 
 export function bandCounts(candidates: Candidate[]): Record<PriceBand | 'all', number> {

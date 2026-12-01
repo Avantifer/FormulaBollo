@@ -3,6 +3,7 @@ package formula.bollo.service;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Clock;
 import java.math.BigDecimal;
@@ -75,6 +76,7 @@ public class FantasyService {
             .thenComparing(Race::getId);
 
     private final Clock clock;
+    private final boolean electionEnabled;
     private AccountRepository accountRepository;
     private RaceRepository raceRepository;
     private ResultRepository resultRepository;
@@ -104,7 +106,8 @@ public class FantasyService {
             AccountImpl accountImpl,
             DriverImpl driverImpl,
             TeamImpl teamImpl,
-            Clock clock) {
+            Clock clock,
+            @Value("${fantasy.election.enabled:false}") boolean electionEnabled) {
         this.accountRepository = accountRepository;
         this.raceRepository = raceRepository;
         this.resultRepository = resultRepository;
@@ -119,6 +122,11 @@ public class FantasyService {
         this.driverImpl = driverImpl;
         this.teamImpl = teamImpl;
         this.clock = clock;
+        this.electionEnabled = electionEnabled;
+    }
+
+    public boolean isElectionEnabled() {
+        return electionEnabled;
     }
 
     private void validateResults(List<Result> results) {
@@ -409,6 +417,9 @@ public class FantasyService {
      */
     @Transactional
     public ResponseEntity<String> saveFantasyElection(FantasyElectionDTO fantasyElectionDTO, String username) {
+        if (!electionEnabled) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La elección de Fantasy no está habilitada.");
+        }
         if (fantasyElectionDTO == null || fantasyElectionDTO.getRace() == null
                 || fantasyElectionDTO.getRace().getId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes indicar la carrera de tu equipo");
@@ -583,15 +594,15 @@ public class FantasyService {
                                     .reversed())
                             .toList();
 
-                    double maxPoints = drivers.get(0).getPoints();
-                    double secondMaxPoints = drivers.size() > 1
+                    int maxPoints = drivers.get(0).getPoints();
+                    int secondMaxPoints = drivers.size() > 1
                             ? Objects.requireNonNullElse(drivers.get(1).getPoints(), 0)
                             : 0;
-                    double combinedPoints = 0.7 * maxPoints + 0.3 * secondMaxPoints;
+                    int combinedPoints = (7 * maxPoints + 3 * secondMaxPoints + 5) / 10;
 
                     FantasyPointsTeam fantasyPointsTeam = new FantasyPointsTeam();
                     fantasyPointsTeam.setTeam(entry.getKey());
-                    fantasyPointsTeam.setPoints((int) Math.round(combinedPoints));
+                    fantasyPointsTeam.setPoints(combinedPoints);
                     fantasyPointsTeam.setRace(race);
 
                     return fantasyPointsTeam;

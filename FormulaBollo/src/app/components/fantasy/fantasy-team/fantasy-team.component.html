@@ -1,6 +1,6 @@
 <div class="flex-1 min-w-0 bg-canvas text-ink">
 	<div class="container mx-auto grid gap-6 px-4 py-6 tabular-nums lg:py-8">
-		@if (!electionEnabled) {
+		@if (electionEnabled() === false) {
 			<div class="rounded-panel border border-l-4 border-rule border-l-warn bg-panel-alt p-4">
 				<div class="flex items-center gap-3">
 					<i class="pi pi-exclamation-triangle text-warn" aria-hidden="true" style="font-size: 20px"></i>
@@ -44,7 +44,7 @@
 			</div>
 
 			<div class="grid min-w-0 gap-2">
-				<button type="button" class="inline-flex min-h-12 items-center justify-center rounded-row border px-6 font-semibold" [disabled]="!!block()" aria-describedby="save-reason"
+				<button type="button" class="inline-flex min-h-12 items-center justify-center rounded-row border px-6 font-semibold" [disabled]="!!block() || saving()" (click)="saveTeam()" [attr.aria-busy]="saving()" aria-describedby="save-reason"
 					[class]="block() ? 'cursor-not-allowed border-ink-soft bg-panel-alt text-ink-soft' : 'cursor-pointer border-fantasy bg-fantasy text-on-fantasy hover:brightness-90'">Guardar equipo</button>
 				<div id="save-reason" class="grid gap-1 text-sm">
 					@if (blockMessage()) {
