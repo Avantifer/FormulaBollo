@@ -539,6 +539,7 @@ for (const excluded of [
             : path === '/penalties/totalPerDriver' || path === '/penalties/perDriverPerRace' || path === '/sprints/race' ? []
             : path === '/fantasy/allDriverPrices' || path === '/fantasy/allTeamPrices' ? []
             : path === '/fantasy/fantasyElection' ? {}
+            : path === '/fantasy/electionStatus' ? { enabled: false }
             : response(req.request, false);
           req.flush(body);
         }

@@ -23,6 +23,9 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
       `https://formulabollo.es`. En desarrollo añade `app.allowed-origins=http://localhost:4200` a
       `application-dev.properties`; en producción solo hace falta si el frontend se sirve desde otro dominio.
 - [ ] `SWAGGER_ENABLED`: déjalo sin definir (Swagger cerrado). Solo `true` en un entorno de pruebas.
+- [ ] `FANTASY_ELECTION_ENABLED`: déjalo sin definir (guardado de equipos Fantasy cerrado). Para abrirlo, ponlo a
+      `true` y reinicia el backend; no hace falta publicar el frontend de nuevo. **No lo abras antes de aplicar V002**
+      (clave única de `fantasy_election`): sin ella un doble envío simultáneo puede duplicar la elección.
 - [ ] Certificado (`.p12`) fuera del repositorio. Si el que estuvo versionado llegó a usarse, rótalo.
 - [ ] Carpeta `images/` donde apunte `spring.web.resources.static-locations`: la base guarda rutas relativas.
 - [ ] Las fuentes (Barlow Condensed y Geist) ya salen de nuestro propio servidor: no hay peticiones a Google Fonts.
@@ -83,6 +86,10 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
   distintos, con precio para esa carrera, y presupuesto de 80.000.000. Si falla responde 400, 403 o 404 con el motivo.
   Revisa que las carreras insertadas a mano tengan `date_start` en UTC: si estuvieran en hora local, el plazo se
   desplazaría 1 o 2 horas.
+- El guardado de equipos Fantasy está cerrado por defecto: `POST /fantasy/saveFantasyElection` responde `403` salvo
+  que `FANTASY_ELECTION_ENABLED=true`. El frontend lee el estado de `GET /fantasy/electionStatus` (público); si la
+  petición falla, el botón queda desactivado.
+- Los puntos Fantasy de escudería se redondean con enteros (el medio punto sube). Solo afecta a cálculos nuevos.
 - Las bonificaciones de pilotos baratos de Fantasy ahora usan la escala real de precios (menos de 10 M y de 10 M a
   20 M). Solo afectan a los puntos que se calculen a partir de ahora: el histórico guardado no se recalcula.
 - Los errores de validación (`400`, `403`, `404` con motivo) llegan ahora al cliente como texto plano, para que el
@@ -240,10 +247,9 @@ Compáralo con la copia de seguridad del paso 1. Si algo no cuadra, restablece l
 
 Pendientes de la auditoría global:
 
-- [ ] **Elección de Fantasy apagada a propósito.** El frontend no la guarda (`electionEnabled = false` en
-      `fantasy-team.component.ts`), pero el backend conserva `POST /fantasy/saveFantasyElection` con su
-      validación de presupuesto y plazo de 12 h y sus pruebas: cualquier cuenta registrada puede llamarlo. Para
-      reactivarla basta cambiar ese indicador; si se decide abandonarla, se elimina el endpoint con sus pruebas.
+- [ ] **Elección de Fantasy apagada a propósito.** El backend rechaza el guardado mientras
+      `FANTASY_ELECTION_ENABLED` no sea `true` (ver 1 y 2b). Si se decide abandonarla, se elimina el endpoint con sus
+      pruebas.
 - [ ] **CI ejecuta las migraciones.** El job `migrations` aplica `V002` y su vuelta atrás sobre un MariaDB real
       con datos de prueba (`FormulaBolloApp/db/migration/test/run_v002.sh`). No sustituye probarlas sobre una copia
       de la base real antes de producción.

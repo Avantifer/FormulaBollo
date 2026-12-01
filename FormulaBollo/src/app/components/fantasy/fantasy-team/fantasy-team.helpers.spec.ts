@@ -100,11 +100,13 @@ describe('Fantasy team helpers', () => {
   it('computes points per million, price bands and counts, and the best value', () => {
     expect(pointsPerMillion(drivers[0])).toBeCloseTo(10);
     expect(pointsPerMillion(driver(8, 'Gratis', 0, 50))).toBe(0);
-    expect(priceBand(5 * M)).toBe('low');
-    expect(priceBand(5 * M + 1)).toBe('mid');
-    expect(priceBand(15 * M)).toBe('mid');
-    expect(priceBand(15 * M + 1)).toBe('high');
-    expect(bandCounts(drivers)).toEqual({ all: 5, low: 3, mid: 1, high: 1 });
+    expect(priceBand(10 * M - 1)).toBe('low');
+    expect(priceBand(10 * M)).toBe('mid');
+    expect(priceBand(10 * M + 1)).toBe('mid');
+    expect(priceBand(20 * M - 1)).toBe('mid');
+    expect(priceBand(20 * M)).toBe('mid');
+    expect(priceBand(20 * M + 1)).toBe('high');
+    expect(bandCounts(drivers)).toEqual({ all: 5, low: 3, mid: 2, high: 0 });
     expect(bestValueId(drivers)).toBe(2);
     expect(bestValueId([])).toBeNull();
     expect(bestValueId([driver(8, 'Cero', 5 * M, 0)])).toBeNull();

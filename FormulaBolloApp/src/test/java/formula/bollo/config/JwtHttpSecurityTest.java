@@ -63,6 +63,14 @@ import org.mockito.ArgumentCaptor;
         "jwt.secret=0123456789012345678901234567890123456789012345678901234567890123",
         "app.allowed-origins=https://formulabollo.es,http://localhost:4200"})
 class JwtHttpSecurityTest {
+    @Test
+    void electionStatusIsPublicWithoutBearerAuthentication() throws Exception {
+        mvc.perform(get("/fantasy/electionStatus"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .json("{\"enabled\":false}"));
+    }
+
     @Autowired WebApplicationContext context;
     @Autowired JwtConfig jwt;
     @Autowired AccountRepository repository;

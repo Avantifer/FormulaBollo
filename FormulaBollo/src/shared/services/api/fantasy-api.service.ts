@@ -13,6 +13,15 @@ import { FantasyPricesTeam } from "../../models/fantasyPricesTeam";
 import { FantasyElection } from "../../models/fantasyElection";
 import { AdminPrices, AdminPricesUpdate } from '../../models/admin-prices';
 
+export interface FantasyElectionSave {
+  race: { id: number };
+  driverOne: { id: number };
+  driverTwo: { id: number };
+  driverThree: { id: number };
+  teamOne: { id: number };
+  teamTwo: { id: number };
+}
+
 @Injectable({
   providedIn: "root",
 })
@@ -23,6 +32,16 @@ export class FantasyApiService {
   private readonly auth: AuthJWTService = inject(AuthJWTService);
 
   private readonly endpoint: string = "/fantasy";
+
+  getElectionStatus(): Observable<{ enabled: boolean }> {
+    return this.httpClient.get<{ enabled: boolean }>(`${environment.apiUrl}${this.endpoint}/electionStatus`);
+  }
+
+  saveFantasyElection(election: FantasyElectionSave): Observable<string> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('auth')}` });
+    return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/saveFantasyElection`, election,
+      { headers, responseType: 'text' });
+  }
 
   getAdminPrices(raceId: number): Observable<AdminPrices> {
     const params = this.baseApiService.createParams({ raceId });
@@ -98,12 +117,12 @@ export class FantasyApiService {
     return this.httpClient.post<string>(`${environment.apiUrl}${this.endpoint}/saveDriverTeamPoints`, {}, { params, headers, responseType: "text" as "json" });
   }
 
-  getFantasyElection(raceId: number): Observable<FantasyElection> {
+  getFantasyElection(raceId: number): Observable<FantasyElection | null> {
     const token = localStorage.getItem('auth');
     if (!this.auth.isLogged() || !token) return throwError(() => new Error('La sesión no es válida'));
     const params = this.baseApiService.createParams({ raceId: raceId });
     const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
-    return this.httpClient.get<FantasyElection>(`${environment.apiUrl}${this.endpoint}/fantasyElection`, { params, headers });
+    return this.httpClient.get<FantasyElection | null>(`${environment.apiUrl}${this.endpoint}/fantasyElection`, { params, headers });
   }
 
 

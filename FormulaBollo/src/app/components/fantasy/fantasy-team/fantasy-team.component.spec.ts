@@ -8,6 +8,9 @@ import { FantasyPointsDriver } from '../../../../shared/models/fantasyPointsDriv
 import { FantasyPricesTeam } from '../../../../shared/models/fantasyPricesTeam';
 import { FantasyElection } from '../../../../shared/models/fantasyElection';
 import { Race } from '../../../../shared/models/race';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
+import { UtilsService } from '../../../../shared/services/utils.service';
 import { ERROR_PRICE_FETCH } from '../../../constants';
 import { FantasyTeamComponent } from './fantasy-team.component';
 
@@ -54,7 +57,8 @@ describe('FantasyTeamComponent', () => {
   const press = (button: HTMLButtonElement) => { button.click(); fixture.detectChanges(); };
 
   beforeEach(() => {
-    api = jasmine.createSpyObj('FantasyApiService', ['getDriverPrices', 'getTeamPrices', 'getDriverPoints', 'getTeamPoints', 'getAllPricesDriver', 'getAllPricesTeam', 'getFantasyElection']);
+    api = jasmine.createSpyObj('FantasyApiService', ['getDriverPrices', 'getTeamPrices', 'getDriverPoints', 'getTeamPoints', 'getAllPricesDriver', 'getAllPricesTeam', 'getFantasyElection', 'getElectionStatus', 'saveFantasyElection']);
+    api.getElectionStatus.and.returnValue(of({ enabled: false }));
     api.getFantasyElection.and.returnValue(of(new FantasyElection()));
     actual$ = of(race);
     TestBed.configureTestingModule({
@@ -68,6 +72,156 @@ describe('FantasyTeamComponent', () => {
   });
 
   afterEach(() => fixture?.destroy());
+
+  const saveButton = () => Array.from(root().querySelectorAll('button')).find(button => button.textContent!.includes('Guardar equipo'))!;
+  const fillTeam = () => {
+    for (const name of ['Moraga', 'Juannudi', 'Bubapu', 'Red Bull', 'Haas']) press(add(name));
+  };
+  const election = (): FantasyElection => Object.assign(new FantasyElection(), {
+    race, driverOne: drivers[0].driver, driverTwo: drivers[1].driver, driverThree: drivers[2].driver,
+    teamOne: teams[0].team, teamTwo: teams[1].team
+  });
+
+  it('fails closed while status is loading and shows the banner only after disabled is known', async () => {
+    const status = new Subject<{ enabled: boolean }>();
+    api.getElectionStatus.and.returnValue(status);
+    create();
+    await ready();
+    expect(saveButton().disabled).toBeTrue();
+    expect(root().textContent).not.toContain('Fantasy no habilitado para esta temporada');
+    status.next({ enabled: false });
+    fixture.detectChanges();
+    expect(root().textContent).toContain('Fantasy no habilitado para esta temporada');
+  });
+
+  for (const status of [0, 404, 500]) {
+    it(`fails closed when the status request fails with ${status}`, async () => {
+      api.getElectionStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+      create();
+      await ready();
+      fillTeam();
+      expect(saveButton().disabled).toBeTrue();
+      expect(root().textContent).toContain('Fantasy no habilitado para esta temporada');
+    });
+  }
+
+  it('saves once from the button, announces server text, and re-reads the saved election on reopening', async () => {
+    api.getElectionStatus.and.returnValue(of({ enabled: true }));
+    const response = new Subject<string>();
+    api.saveFantasyElection.and.returnValue(response);
+    const toast = spyOn(TestBed.inject(MessageInfoService), 'showSuccess');
+    create();
+    await ready();
+    fillTeam();
+    expect(saveButton().disabled).toBeFalse();
+    press(saveButton());
+    press(saveButton());
+    expect(api.saveFantasyElection).toHaveBeenCalledOnceWith({
+      race: { id: 3 }, driverOne: { id: 1 }, driverTwo: { id: 2 }, driverThree: { id: 3 },
+      teamOne: { id: 1 }, teamTwo: { id: 2 }
+    });
+    expect(saveButton().disabled).toBeTrue();
+    response.next('Equipo guardado');
+    response.complete();
+    await ready();
+    expect(saveButton().disabled).toBeFalse();
+    expect(toast).toHaveBeenCalledOnceWith('Equipo guardado');
+    expect(text('[aria-live="polite"]')).toBe('Equipo guardado');
+    fixture.destroy();
+    api.getFantasyElection.and.returnValue(of(election()));
+    create();
+    await ready();
+    expect(api.getFantasyElection).toHaveBeenCalledWith(3);
+    expect(component.team()).toEqual({ drivers: drivers.slice(0, 3), teams: teams.slice(0, 2) });
+  });
+
+  for (const status of [400, 403, 409, 401]) {
+    it(`handles a save error ${status} once and allows retry`, async () => {
+      api.getElectionStatus.and.returnValue(of({ enabled: true }));
+      api.saveFantasyElection.and.returnValue(throwError(() => new HttpErrorResponse({ status, error: 'Mensaje del servidor' })));
+      const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      create();
+      await ready();
+      fillTeam();
+      press(saveButton());
+      expect(api.saveFantasyElection).toHaveBeenCalledTimes(1);
+      expect(saveButton().disabled).toBeFalse();
+      if (status === 401) expect(toast).not.toHaveBeenCalled();
+      else expect(toast).toHaveBeenCalledOnceWith('Mensaje del servidor', jasmine.any(HttpErrorResponse));
+    });
+  }
+
+  for (const first of ['prices', 'election']) {
+    it(`prefills by entity id when ${first} arrives first`, async () => {
+      api.getElectionStatus.and.returnValue(of({ enabled: true }));
+      const saved = new Subject<FantasyElection>();
+      const driverPrices = new Subject<FantasyPricesDriver[]>();
+      const teamPrices = new Subject<FantasyPricesTeam[]>();
+      const actual = new Subject<Race>();
+      actual$ = actual;
+      api.getFantasyElection.and.returnValue(saved);
+      create();
+      api.getAllPricesDriver.and.returnValue(driverPrices);
+      api.getAllPricesTeam.and.returnValue(teamPrices);
+      actual.next(race);
+      fixture.detectChanges();
+      const pricesArrive = async () => {
+        driverPrices.next(drivers.map(item => ({ ...item, id: item.id + 100 })));
+        driverPrices.complete();
+        teamPrices.next(teams.map(item => ({ ...item, id: item.id + 100 })));
+        teamPrices.complete();
+        await ready();
+      };
+      if (first === 'prices') await pricesArrive();
+      saved.next(election());
+      saved.complete();
+      await ready();
+      if (first === 'election') await pricesArrive();
+      expect(component.team().drivers.map(item => item?.driver.id)).toEqual([1, 2, 3]);
+      expect(component.team().teams.map(item => item?.team.id)).toEqual([1, 2]);
+      expect(component.team().drivers[0]?.id).toBe(101);
+    });
+  }
+
+  it('does not overwrite a user draft when a saved election arrives late, including a removed pick', async () => {
+    api.getElectionStatus.and.returnValue(of({ enabled: true }));
+    const saved = new Subject<FantasyElection>();
+    api.getFantasyElection.and.returnValue(saved);
+    create();
+    await ready();
+    press(add('Fernando'));
+    component.remove({ kind: 'driver', index: 0 });
+    saved.next(election());
+    await ready();
+    expect(component.team().drivers[0]).toBeUndefined();
+    expect(component.team().drivers.filter(Boolean)).toEqual([]);
+  });
+
+  it('silently starts an empty draft when the server returns no saved election', async () => {
+    api.getElectionStatus.and.returnValue(of({ enabled: true }));
+    api.getFantasyElection.and.returnValue(of(null));
+    const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
+    create();
+    await ready();
+    expect(api.getFantasyElection).toHaveBeenCalledOnceWith(3);
+    expect(component.missing().length).toBe(5);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('does not show an election error toast for an expired session', async () => {
+    api.getElectionStatus.and.returnValue(of({ enabled: true }));
+    api.getFantasyElection.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    const toast = spyOn(TestBed.inject(UtilsService), 'handleError').and.callThrough();
+    create();
+    await ready();
+    expect(toast).not.toHaveBeenCalled();
+
+    component.onRaceChange(previous as unknown as Race);
+    fixture.detectChanges();
+    await ready();
+    expect(component.savedState()).toBe('none');
+    expect(toast).not.toHaveBeenCalled();
+  });
 
   it('loads the prices of the actual race once and starts on the first driver slot with the whole budget', async () => {
     create();
@@ -196,7 +350,8 @@ describe('FantasyTeamComponent', () => {
     fixture.detectChanges();
     expect(names()[0]).toBe('Bubapu');
     expect(rowOf('Juannudi').querySelector('.sr-only')!.textContent).toContain('Mejor valor');
-    expect(component.counts()).toEqual({ all: 6, low: 3, mid: 1, high: 2 });
+    expect(component.counts()).toEqual({ all: 6, low: 3, mid: 2, high: 1 });
+    expect(component.bandOptions.map(option => option.label)).toEqual(['Todos', 'Menos de $10M', '$10M a $20M', 'Más de $20M']);
   });
 
   it('shows the saved team of a previous race without prices, list or remove buttons', async () => {

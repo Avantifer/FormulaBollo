@@ -4,6 +4,7 @@ import org.springframework.cache.annotation.Cacheable;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -97,6 +98,11 @@ public class FantasyController {
     public ResponseEntity<String> saveDriverTeamPrices(@RequestParam Integer raceId) {
         log.info("Guardo los precios de los equipos y pilotos fantasy de la carrera " + raceId);
         return this.fantasyService.saveDriverTeamPrices(raceId);
+    }
+
+    @GetMapping(path = "/electionStatus", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, Boolean> getElectionStatus() {
+        return Map.of("enabled", fantasyService.isElectionEnabled());
     }
 
     @Operation(summary = "Save fantasy Election", tags = Constants.TAG_FANTASY)

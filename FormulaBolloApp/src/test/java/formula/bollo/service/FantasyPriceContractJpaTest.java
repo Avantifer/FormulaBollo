@@ -57,6 +57,7 @@ import jakarta.persistence.EntityManager;
 
 /** Real repositories and proxied writes; new API is deliberately exercised only over HTTP. */
 @DataJpaTest(properties = {
+        "fantasy.election.enabled=true",
         "spring.datasource.url=jdbc:h2:mem:fantasy-price-contract;MODE=MariaDB;DB_CLOSE_DELAY=-1;NON_KEYWORDS=YEAR",
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa",
         "spring.datasource.password=", "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",

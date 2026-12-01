@@ -9,6 +9,34 @@ describe('Fantasy election ownership', () => {
   beforeEach(() => { localStorage.clear(); TestBed.configureTestingModule({ providers: provideComponentTesting() }); });
   afterEach(() => { TestBed.inject(HttpTestingController).verify(); TestBed.inject(CacheService).clearCache(); localStorage.clear(); });
 
+  it('reads the election status afresh without a cache version change', () => {
+    const api = TestBed.inject(FantasyApiService);
+    const http = TestBed.inject(HttpTestingController);
+    for (const enabled of [false, true]) {
+      const next = jasmine.createSpy('status');
+      api.getElectionStatus().subscribe(next);
+      const request = http.expectOne(r => r.url.endsWith('/fantasy/electionStatus'));
+      expect(request.request.method).toBe('GET');
+      request.flush({ enabled });
+      expect(next).toHaveBeenCalledOnceWith({ enabled });
+    }
+  });
+
+  it('posts the election as JSON with the session bearer and receives server text', () => {
+    localStorage.setItem('auth', 'session-token');
+    const election = { race: { id: 12 }, driverOne: { id: 1 }, driverTwo: { id: 2 },
+      driverThree: { id: 3 }, teamOne: { id: 4 }, teamTwo: { id: 5 } };
+    const next = jasmine.createSpy('saved');
+    TestBed.inject(FantasyApiService).saveFantasyElection(election).subscribe(next);
+    const request = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/fantasy/saveFantasyElection'));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
+    expect(request.request.responseType).toBe('text');
+    expect(request.request.serializeBody()).toBe(JSON.stringify(election));
+    request.flush('Tu equipo ha sido guardado correctamente');
+    expect(next).toHaveBeenCalledOnceWith('Tu equipo ha sido guardado correctamente');
+  });
+
   it('requests the classification once with numberSeason and caches by season and contract version', () => {
     TestBed.inject(CacheService).updateVersion(1);
     const api = TestBed.inject(FantasyApiService);
