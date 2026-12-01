@@ -71,6 +71,7 @@ describe('FantasyComponent', () => {
       expect(text[2]).toContain('vuelta rápida');
       expect(text[2]).toContain('pole');
       expect(text[2]).toContain('DNF');
+      expect(text[2]).toContain('salvo los 3 de la pole');
       expect(text[3]).toContain('misma liga');
       expect(text[3]).toContain('ver el equipo que escogieron');
       for (const image of Array.from(root().querySelectorAll<HTMLImageElement>('details img'))) {

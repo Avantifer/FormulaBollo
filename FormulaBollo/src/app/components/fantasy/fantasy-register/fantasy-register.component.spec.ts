@@ -6,6 +6,7 @@ import { provideComponentTesting } from '../../../../testing/component-test-prov
 import { SeasonApiService } from '../../../../shared/services/api/season-api.service';
 import { FantasyRegisterComponent } from './fantasy-register.component';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
+import { LEGAL_NOTICE_TEXT } from '../privacy-notice';
 
 describe('FantasyRegisterComponent', () => {
   let fixture: ComponentFixture<FantasyRegisterComponent>;
@@ -28,7 +29,8 @@ describe('FantasyRegisterComponent', () => {
     const notice = fixture.nativeElement.querySelector('#privacy-notice');
     expect(notice?.textContent).toContain('Guardamos tu usuario, tu correo y tus elecciones de Fantasy para que puedas jugar. Puedes eliminar tu cuenta cuando quieras desde Tu equipo.');
     expect(notice?.compareDocumentPosition(fixture.nativeElement.querySelector('[type="submit"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('#legal-notice')).toBeNull();
+    expect(LEGAL_NOTICE_TEXT.trim().length).toBeGreaterThan(0);
+    expect(notice?.querySelector('#legal-notice')?.textContent.trim()).toBe(LEGAL_NOTICE_TEXT);
     expect(fixture.nativeElement.querySelector('[type="checkbox"]')).toBeNull();
     complete();
     expect(fixture.nativeElement.querySelector('#privacy-notice')).not.toBeNull();
