@@ -19,6 +19,9 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
       algún sitio, cámbiala en el proveedor.
 - [ ] `frontend.url`: dirección pública del frontend (por defecto `https://formulabollo.es/`). Es la base del
       enlace del correo de recuperación; en desarrollo pon `http://localhost:4200/`.
+- [ ] `app.allowed-origins`: orígenes aceptados por CORS y por el WebSocket, separados por comas. Por defecto solo
+      `https://formulabollo.es`. En desarrollo añade `app.allowed-origins=http://localhost:4200` a
+      `application-dev.properties`; en producción solo hace falta si el frontend se sirve desde otro dominio.
 - [ ] `SWAGGER_ENABLED`: déjalo sin definir (Swagger cerrado). Solo `true` en un entorno de pruebas.
 - [ ] Certificado (`.p12`) fuera del repositorio. Si el que estuvo versionado llegó a usarse, rótalo.
 - [ ] Carpeta `images/` donde apunte `spring.web.resources.static-locations`: la base guarda rutas relativas.
@@ -43,14 +46,31 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
 - Los endpoints de guardado (`/results`, `/sprints`, `/races`, `/penalties`, puntos y precios de Fantasy) suben
   la versión de la caché de los clientes al terminar con éxito, y avisan por WebSocket a los navegadores
   conectados. `POST /cache/update` sigue existiendo pero exige rol ADMIN.
-- Login y recuperación de contraseña tienen límite de intentos (en memoria, se reinicia con cada arranque): 10
-  fallos de login por cuenta+IP y 30 por IP cada 15 min; 3 recuperaciones por correo+IP, 10 por correo en total
-  (frena el bombardeo de un buzón desde muchas IPs) y 20 por IP. Superado el límite responden `429` con
-  `Retry-After`. Se ajusta con `account.rate-limit.{window,login-account,login-ip,recovery-email,recovery-email-total,recovery-ip}`.
-  Usa la IP de `request.getRemoteAddr()`: si hay un proxy inverso delante de Spring, todos los usuarios
-  compartirían IP; en ese caso hay que configurar `server.forward-headers-strategy` antes de desplegar.
+- Login, registro y recuperación de contraseña tienen límite de intentos (en memoria, se reinicia con cada
+  arranque): 10 fallos de login por cuenta+IP y 30 por IP cada 15 min; 10 registros por IP (cuentan los que pasan la
+  validación, terminen en `200` o `409`); 3 recuperaciones por correo+IP, 10 por correo en total (frena el bombardeo
+  de un buzón desde muchas IPs) y 20 por IP. Superado el límite responden `429` con `Retry-After`.
+- Contra un ataque repartido entre muchas IPs, a partir de 50 fallos sobre una cuenta (`login-account-total`) los
+  intentos se espacian: 1 s, el doble con cada nuevo fallo, hasta 60 s. La cuenta no queda bloqueada, y una IP con un
+  login correcto en esa cuenta en los últimos 30 días no sufre ese retraso. El nombre de usuario se cuenta igual que
+  lo compara la base (`utf8mb4_general_ci`: mayúsculas, acentos y `ß`).
+- Los límites se ajustan con
+  `account.rate-limit.{window,login-account,login-ip,login-account-total,register-ip,recovery-email,recovery-email-total,recovery-ip}`.
+  Usan la IP de `request.getRemoteAddr()`: si hay un proxy inverso delante de Spring, todos los usuarios
+  compartirían IP (y cupo de registro); en ese caso hay que configurar `server.forward-headers-strategy` antes de
+  desplegar.
 - `POST /account/register` devuelve `400` si faltan datos o son inválidos (contraseña vacía o de más de 72 bytes,
-  correo mal formado) y `409` si el usuario o el correo ya existen (antes `500`).
+  correo mal formado) y `409` si el usuario o el correo no están disponibles (antes `500`), siempre con el mismo
+  texto, sin decir cuál de los dos. El usuario nuevo debe tener entre 3 y 25 caracteres: letras, números, espacios
+  interiores, puntos, guiones o guiones bajos. Las cuentas existentes y el login no cambian.
+- `POST /account/recoverPassword` recibe `{"email": "..."}` en el **cuerpo**; el parámetro `?email=` responde `400`.
+  El correo se envía en segundo plano (2 hilos, cola de 32): la respuesta no espera al SMTP y es la misma si el envío
+  falla, así que revisa el log. Con la cola llena la solicitud se descarta y se registra; al parar la aplicación se
+  esperan 5 s a los envíos pendientes.
+- `POST /account/changePassword` con un token de sesión exige además `currentPassword`; si falta o es incorrecta
+  responde `400` (y los fallos cuentan para el límite de login). Con el token del correo no cambia.
+- CORS ya no envía `Access-Control-Allow-Credentials` (el frontend no usa cookies). Las peticiones `HEAD` exigen el
+  mismo rol que las `GET`.
 - Resultados y sprints: un lote vacío, con varias carreras o con pilotos repetidos se rechaza con `400` sin borrar nada.
 - Frontend: la configuración de Angular `prod` ahora se llama `production` y es la predeterminada de `npm run build`.
   Si algún script de despliegue usa `--configuration prod`, hay que cambiarlo.
@@ -67,8 +87,8 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
   20 M). Solo afectan a los puntos que se calculen a partir de ahora: el histórico guardado no se recalcula.
 - Los errores de validación (`400`, `403`, `404` con motivo) llegan ahora al cliente como texto plano, para que el
   frontend los muestre. Antes Spring ocultaba el motivo y el usuario veía «Ha ocurrido un error».
-- WebSocket `/ws/cache-version`: solo acepta los orígenes `https://formulabollo.es` y `http://localhost:4200`, con un
-  máximo de 500 conexiones simultáneas. Si el frontend se sirve desde otro dominio hay que añadirlo en `WebSocketConfig`.
+- WebSocket `/ws/cache-version`: solo acepta los orígenes de `app.allowed-origins`, con un máximo de 500 conexiones
+  simultáneas.
   Además hay un máximo de 20 conexiones por IP (`websocket.max-sessions-per-ip`; las IPv6 se cuentan por dirección
   exacta). La IP es la de `session.getRemoteAddress()`: detrás de un proxy inverso todos compartirían el cupo. El
   servidor envía un ping cada 30 s y cierra las conexiones sin respuesta durante 90 s.
@@ -135,7 +155,9 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
 
       `script-src` lleva `'unsafe-inline'` porque `index.html` y la compilación de Angular tienen scripts en línea;
       cuando el informe salga limpio, cámbialo por los hashes `sha256-…` de esos scripts. El token de sesión dura
-      30 días (`JwtConfig.JWT_TOKEN_VALIDITY`): acortarlo es decisión tuya.
+      7 días (`JwtConfig.JWT_TOKEN_VALIDITY`; antes 30) y no hay cierre de sesión en el servidor. Los tokens de
+      30 días emitidos antes del despliegue siguen valiendo hasta caducar, salvo que cambies `jwt.secret` o el
+      usuario cambie su contraseña.
 
 ## 3. Base de datos
 
@@ -165,8 +187,8 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
       precios. Si vuelves al backend anterior, ejecuta antes `V003__rollback.sql`.
 - [ ] **Contraseñas y login.** Registro y cambio de contraseña exigen 8 caracteres o más; el login sigue aceptando las
       cortas de cuentas existentes. Además de los límites por cuenta+IP y por IP hay un tope por cuenta desde cualquier
-      IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido la cuenta atacada
-      (también la de administrador) queda bloqueada hasta que caduque la ventana.
+      IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido los intentos sobre
+      la cuenta atacada (también la de administrador) se espacian de 1 s hasta 60 s, sin bloquearla (ver 2b).
 - [ ] **`jwt.secret` de 32 bytes o más.** La aplicación ya no arranca con un secreto más corto (antes arrancaba y
       cada login daba 500).
 - [ ] **Logs.** Se conservan 30 días (antes 5) y los saltos de línea de los mensajes se sustituyen por un espacio.

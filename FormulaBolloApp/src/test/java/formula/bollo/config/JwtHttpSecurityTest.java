@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executor;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,9 @@ import org.mockito.ArgumentCaptor;
 @Execution(ExecutionMode.SAME_THREAD)
 @SpringJUnitConfig(JwtHttpSecurityTest.Config.class)
 @WebAppConfiguration
-@TestPropertySource(properties = "jwt.secret=0123456789012345678901234567890123456789012345678901234567890123")
+@TestPropertySource(properties = {
+        "jwt.secret=0123456789012345678901234567890123456789012345678901234567890123",
+        "app.allowed-origins=https://formulabollo.es,http://localhost:4200"})
 class JwtHttpSecurityTest {
     @Autowired WebApplicationContext context;
     @Autowired JwtConfig jwt;
@@ -105,7 +108,7 @@ class JwtHttpSecurityTest {
 
     MockHttpServletRequestBuilder change(String token) {
         return route("POST", "/account/changePassword").header("Authorization", "Bearer " + token)
-                .content("{\"password\":\"new-password\"}");
+                .content("{\"password\":\"new-password\",\"currentPassword\":\"old\"}");
     }
 
     @ParameterizedTest
@@ -169,7 +172,7 @@ class JwtHttpSecurityTest {
                 .andExpect(header().string("Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("PUT")))
                 .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("Authorization")))
                 .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("Content-Type")))
-                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
     }
 
     @Test
@@ -198,6 +201,31 @@ class JwtHttpSecurityTest {
         mvc.perform(route("GET", "/fantasy/fantasyElection").param("userId", "999"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(fantasy);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/account/anything", "/account/security-probe", "/fantasy/adminPrices", "/fantasy/fantasyElection"})
+    void anonymousHeadIsRejectedExactlyLikeGet(String path) throws Exception {
+        mvc.perform(route("GET", path)).andExpect(status().isUnauthorized());
+        mvc.perform(route("HEAD", path)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(fantasy);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/account/anything", "/account/security-probe", "/fantasy/adminPrices"})
+    void nonAdminHeadIsForbiddenExactlyLikeGet(String path) throws Exception {
+        mvc.perform(route("GET", path).header("Authorization", "Bearer " + session(user)))
+                .andExpect(status().isForbidden());
+        mvc.perform(route("HEAD", path).header("Authorization", "Bearer " + session(user)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(fantasy);
+    }
+
+    @Test
+    void sessionHeadCanReadItsOwnFantasyElection() throws Exception {
+        mvc.perform(route("HEAD", "/fantasy/fantasyElection").header("Authorization", "Bearer " + session(user)))
+                .andExpect(status().isOk());
+        verify(fantasy).getFantasyElection(1, "ana");
     }
 
     @Test
@@ -245,10 +273,62 @@ class JwtHttpSecurityTest {
         String otherAccount = admin.getUsername();
         String newValue = "new-password";
         mvc.perform(change(session(user))
-                .content("{\"password\":\"" + newValue + "\",\"username\":\"" + otherAccount + "\"}"))
+                .content("{\"password\":\"" + newValue + "\",\"currentPassword\":\"old\",\"username\":\"" + otherAccount + "\"}"))
                 .andExpect(status().isOk());
         assertTrue(encoder.matches("new-password", user.getPassword()));
         assertEquals(adminHash, admin.getPassword());
+        verify(repository).save(user);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"currentPassword\":null}", "{\"currentPassword\":\"\"}", "{\"currentPassword\":\"   \"}"})
+    void sessionPasswordChangeRequiresNonBlankCurrentPassword(String fields) throws Exception {
+        String oldHash = user.getPassword();
+        String body = fields.equals("{}") ? "{\"password\":\"new-password\"}"
+                : "{\"password\":\"new-password\"," + fields.substring(1);
+        mvc.perform(change(session(user)).content(body)).andExpect(status().isBadRequest());
+        assertEquals(oldHash, user.getPassword());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void wrongCurrentPasswordReturns400AndKeepsTheSessionUsable() throws Exception {
+        String token = session(user);
+        String oldHash = user.getPassword();
+        mvc.perform(change(token).content("{\"password\":\"new-password\",\"currentPassword\":\"wrong\"}"))
+                .andExpect(status().isBadRequest());
+        assertEquals(oldHash, user.getPassword());
+        verify(repository, never()).save(any());
+        mvc.perform(route("GET", "/fantasy/fantasyElection").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void wrongCurrentPasswordsAndLoginFailuresShareTheAccountIpLimiter() throws Exception {
+        String token = session(user);
+        String ip = "192.0.2.199";
+        for (int i = 0; i < 9; i++) {
+            mvc.perform(change(token).with(request -> { request.setRemoteAddr(ip); return request; })
+                    .content("{\"password\":\"new-password\",\"currentPassword\":\"wrong\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(route("POST", "/account/login").with(request -> { request.setRemoteAddr(ip); return request; })
+                .content("{\"username\":\"ana\",\"password\":\"wrong\",\"admin\":0}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(change(token).with(request -> { request.setRemoteAddr(ip); return request; }))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        verify(repository, never()).save(any());
+        // Otra IP conserva la posibilidad de cambiarla con la contraseña correcta.
+        mvc.perform(change(token).with(request -> { request.setRemoteAddr("192.0.2.200"); return request; }))
+                .andExpect(status().isOk());
+        assertTrue(encoder.matches("new-password", user.getPassword()));
+    }
+
+    @Test
+    void recoveryTokenChangesPasswordWithoutCurrentPassword() throws Exception {
+        mvc.perform(change(recovery(user)).content("{\"password\":\"new-password\"}"))
+                .andExpect(status().isOk());
+        assertTrue(encoder.matches("new-password", user.getPassword()));
         verify(repository).save(user);
     }
 
@@ -308,7 +388,7 @@ class JwtHttpSecurityTest {
                 .andExpect(status().isOk());
         mvc.perform(route("POST", "/results/totalPerSpecificDrivers").param("season", "1"))
                 .andExpect(status().isOk());
-        mvc.perform(route("POST", "/account/recoverPassword").param("email", "ana@example.com"))
+        mvc.perform(route("POST", "/account/recoverPassword").content("{\"email\":\"ana@example.com\"}"))
                 .andExpect(status().isOk());
         ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
         verify(email).sendSimpleMessage(eq("ana@example.com"), anyString(), message.capture());
@@ -339,7 +419,7 @@ class JwtHttpSecurityTest {
 
         String changedPassword = "changed-" + password;
         mvc.perform(change(session(user)).characterEncoding("UTF-8")
-                .content("{\"password\":\"" + changedPassword + "\"}"))
+                .content("{\"password\":\"" + changedPassword + "\",\"currentPassword\":\"old\"}"))
                 .andExpect(status().isOk());
         assertTrue(encoder.matches(changedPassword, user.getPassword()));
         mvc.perform(route("POST", "/account/login").characterEncoding("UTF-8")
@@ -439,6 +519,7 @@ class JwtHttpSecurityTest {
     @EnableWebSecurity
     @Import({SecurityConfigurer.class, JwtRequestFilter.class, JwtConfig.class, CorsConfig.class, AccountService.class, AccountController.class, AccountSecurityProbe.class})
     static class Config {
+        @Bean Executor recoveryMailExecutor() { return Runnable::run; }
         @Bean AccountRepository repository() { return mock(AccountRepository.class); }
         @Bean AccountImpl mapper() { return new AccountImpl(Mappers.getMapper(AccountMapper.class)); }
         @Bean EmailService email() { return mock(EmailService.class); }

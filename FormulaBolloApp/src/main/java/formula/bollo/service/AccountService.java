@@ -2,10 +2,14 @@ package formula.bollo.service;
 
 import java.util.List;
 import java.security.Principal;
+import java.text.Normalizer;
 import java.time.Duration;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatusCode;
@@ -25,6 +29,9 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class AccountService {
     private final TruncatingBCryptPasswordEncoder passwordEncoder = new TruncatingBCryptPasswordEncoder();
+    private static final String REGISTRATION_CONFLICT = "El usuario o el correo no están disponibles";
+    private static final Pattern USERNAME = Pattern.compile("^[\\p{L}\\p{N}_ .-]{3,25}$");
+    private static final Pattern INVISIBLE_LETTERS = Pattern.compile("[\u115F\u1160\u3164\uFFA0]");
     private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*$");
     private AccountAttemptLimiter attemptLimiter = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, System::nanoTime);
 
@@ -35,9 +42,10 @@ public class AccountService {
             @Value("${account.rate-limit.recovery-email:3}") int recoveryEmail,
             @Value("${account.rate-limit.recovery-ip:20}") int recoveryIp,
             @Value("${account.rate-limit.recovery-email-total:10}") int recoveryEmailTotal,
-            @Value("${account.rate-limit.login-account-total:50}") int loginAccountTotal) {
+            @Value("${account.rate-limit.login-account-total:50}") int loginAccountTotal,
+            @Value("${account.rate-limit.register-ip:10}") int registerIp) {
         attemptLimiter = new AccountAttemptLimiter(Duration.parse(window), loginAccount, loginIp, recoveryEmail, recoveryIp,
-                recoveryEmailTotal, loginAccountTotal, System::nanoTime);
+                recoveryEmailTotal, loginAccountTotal, registerIp, System::nanoTime);
     }
 
     private AccountRepository accountRepository;
@@ -48,16 +56,19 @@ public class AccountService {
 
     private EmailService emailService;
 
+    private final Executor recoveryMailExecutor;
+
     // Dónde vive el frontend que recibe el enlace del correo; en desarrollo: frontend.url=http://localhost:4200/
     @Value("${frontend.url:" + Constants.PRODUCTION_FRONTEND + "}")
     private String frontendUrl = Constants.PRODUCTION_FRONTEND;
 
     public AccountService(AccountRepository accountRepository, AccountImpl accountImpl, JwtConfig jwtConfig,
-            EmailService emailService) {
+            EmailService emailService, @Qualifier("recoveryMailExecutor") Executor recoveryMailExecutor) {
         this.accountRepository = accountRepository;
         this.accountImpl = accountImpl;
         this.jwtConfig = jwtConfig;
         this.emailService = emailService;
+        this.recoveryMailExecutor = recoveryMailExecutor;
     }
 
     /**
@@ -107,30 +118,39 @@ public class AccountService {
      *
      * @param accountDTO the AccountDTO containing the register credentials
      *                   (username and password)
+     * @param remoteAddress IP del cliente que solicita el registro
      * @return ResponseEntity containing the JWT token if authentication is
      *         successful.
      */
-    public ResponseEntity<String> register(AccountDTO accountDTO) {
+    public ResponseEntity<String> register(AccountDTO accountDTO, String remoteAddress) {
         if (accountDTO == null || !validNewPassword(accountDTO.getPassword()))
             return ResponseEntity.badRequest().body("La contraseña debe tener al menos 8 caracteres");
-        if (accountDTO.getUsername() == null || accountDTO.getUsername().isBlank() || accountDTO.getUsername().length() > 25
-                || accountDTO.getEmail() == null || accountDTO.getEmail().isBlank() || accountDTO.getEmail().length() > 100
+        String username = accountDTO.getUsername() == null ? ""
+                : Normalizer.normalize(accountDTO.getUsername(), Normalizer.Form.NFC);
+        if (!USERNAME.matcher(username).matches() || !username.equals(username.strip())
+                || INVISIBLE_LETTERS.matcher(username).find()) {
+            return ResponseEntity.badRequest().body("El usuario debe tener entre 3 y 25 caracteres: letras, números, espacios, puntos, guiones o guiones bajos");
+        }
+        if (accountDTO.getEmail() == null || accountDTO.getEmail().isBlank() || accountDTO.getEmail().length() > 100
                 || !EMAIL.matcher(accountDTO.getEmail()).matches()) {
             return ResponseEntity.badRequest().body("El usuario o el correo no son validos");
         }
+        accountDTO.setUsername(username);
+        ResponseEntity<String> limited = attemptLimiter.register(remoteAddress);
+        if (limited != null) return limited;
 
         List<Account> account = accountRepository.findByUsername(accountDTO.getUsername());
 
         if (!account.isEmpty()) {
             log.warn("El nombre de usuario ya ha sido utilizado");
-            return new ResponseEntity<>("El nombre de usuario ya ha sido utilizado", HttpStatusCode.valueOf(409));
+            return ResponseEntity.status(409).body(REGISTRATION_CONFLICT);
         }
 
         account = accountRepository.findByEmail(accountDTO.getEmail());
 
         if (!account.isEmpty()) {
             log.warn("El correo ya ha sido utilizado");
-            return new ResponseEntity<>("El correo ya ha sido utilizado", HttpStatusCode.valueOf(409));
+            return ResponseEntity.status(409).body(REGISTRATION_CONFLICT);
         }
 
         // El cliente no decide su id ni su rol: con un id ajeno sobrescribiría otra cuenta y con admin=1 se haría administrador.
@@ -141,7 +161,7 @@ public class AccountService {
         try {
             savedAccount = accountRepository.save(this.accountImpl.accountDTOToAccount(accountDTO));
         } catch (DataIntegrityViolationException exception) {
-            return ResponseEntity.status(409).body("El usuario o el correo ya han sido utilizados");
+            return ResponseEntity.status(409).body(REGISTRATION_CONFLICT);
         }
         String token = jwtConfig.generateToken(this.accountImpl.accountToAccountDTO(savedAccount));
 
@@ -153,12 +173,20 @@ public class AccountService {
      *
      * @param principal usuario autenticado cuya contraseña se cambia
      * @param password the new password to be encrypted and set for the account
+     * @param currentPassword contraseña actual, obligatoria salvo para recuperación
+     * @param purpose propósito del token validado por el filtro JWT
+     * @param remoteAddress IP del cliente para limitar los intentos de contraseña actual
      * @return ResponseEntity<String> a response entity with a success messageor
      *         failed.
      */
-    public ResponseEntity<String> changePassword(Principal principal, String password) {
+    public ResponseEntity<String> changePassword(Principal principal, String password, String currentPassword,
+            String purpose, String remoteAddress) {
         if (!validNewPassword(password)) {
             return ResponseEntity.badRequest().body("La contraseña debe tener al menos 8 caracteres");
+        }
+        boolean recovery = "recovery".equals(purpose);
+        if (!recovery && (currentPassword == null || currentPassword.isBlank())) {
+            return ResponseEntity.badRequest().body("La contraseña actual es obligatoria");
         }
         String username = principal.getName();
         List<Account> account = accountRepository.findByUsername(username);
@@ -166,6 +194,17 @@ public class AccountService {
         if (account.isEmpty()) {
             log.warn("No se ha podido encontrar el usuario");
             return new ResponseEntity<>("No se ha podido encontrar el usuario", HttpStatusCode.valueOf(500));
+        }
+
+        if (!recovery) {
+            ResponseEntity<String> checked = attemptLimiter.login(username, remoteAddress,
+                    () -> passwordEncoder.matches(currentPassword, account.get(0).getPassword())
+                            ? ResponseEntity.ok("")
+                            : ResponseEntity.status(401).body("La contraseña actual no es válida"));
+            if (checked.getStatusCode().value() == 401) {
+                return ResponseEntity.badRequest().body(checked.getBody());
+            }
+            if (!checked.getStatusCode().is2xxSuccessful()) return checked;
         }
 
         account.get(0).setPassword(passwordEncoder.encode(password));
@@ -193,7 +232,12 @@ public class AccountService {
         if (account.isEmpty()) {
             log.info("Solicitud de recuperacion de contraseña procesada");
         } else {
-            this.sendEmail(this.accountImpl.accountToAccountDTO(account.get(0)));
+            AccountDTO accountDTO = this.accountImpl.accountToAccountDTO(account.get(0));
+            try {
+                recoveryMailExecutor.execute(() -> sendEmail(accountDTO));
+            } catch (RejectedExecutionException exception) {
+                log.warn("Cola de recuperacion llena; no se ha programado el correo");
+            }
         }
 
         // Misma respuesta exista o no la cuenta, para no revelar qué correos están registrados.
@@ -216,15 +260,21 @@ public class AccountService {
      *                   recovery.
      */
     private void sendEmail(AccountDTO accountDTO) {
-        String token = this.jwtConfig.generateRecoveryToken(accountDTO);
         String base = this.frontendUrl.endsWith("/") ? this.frontendUrl : this.frontendUrl + "/";
-        String link = base + "fantasy/recoverPassword/" + token;
-        String message = """
-                Para recuperar la contraseña, haz click en el siguiente enlace:
-                %s
-                """.formatted(link);
-
-        Exception failure = this.emailService.sendSimpleMessage(accountDTO.getEmail(), "Contraseña olvidada", message);
+        String token = null;
+        String link = null;
+        Exception failure;
+        try {
+            token = this.jwtConfig.generateRecoveryToken(accountDTO);
+            link = base + "fantasy/recoverPassword/" + token;
+            String message = """
+                    Para recuperar la contraseña, haz click en el siguiente enlace:
+                    %s
+                    """.formatted(link);
+            failure = this.emailService.sendSimpleMessage(accountDTO.getEmail(), "Contraseña olvidada", message);
+        } catch (RuntimeException exception) {
+            failure = exception;
+        }
         if (failure != null) {
             Throwable root = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(failure);
             String detail = String.valueOf(root.getMessage());

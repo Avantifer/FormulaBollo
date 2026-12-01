@@ -204,7 +204,7 @@ class WebSocketConfigTest {
     }
 
     @Test
-    void acceptsOnlyFrontendOriginsWithoutTrailingSlashes() throws Exception {
+    void defaultHandshakeAcceptsOnlyTheProductionFrontend() throws Exception {
         var registry = new ServletWebSocketHandlerRegistry();
         when(cache.getCurrentVersion()).thenReturn(1);
         new WebSocketConfig(new CacheWebSocketHandler(cache, Runnable::run, Clock.systemUTC(), 20))
@@ -221,7 +221,7 @@ class WebSocketConfigTest {
             var httpHandler = (org.springframework.web.socket.server.support.WebSocketHttpRequestHandler) chain.getHandler();
             var interceptor = (OriginHandshakeInterceptor) httpHandler.getHandshakeInterceptors().stream()
                     .filter(OriginHandshakeInterceptor.class::isInstance).findFirst().orElseThrow();
-            assertEquals(!origin.equals("https://evil.example"), interceptor.beforeHandshake(
+            assertEquals(origin.equals("https://formulabollo.es"), interceptor.beforeHandshake(
                     new ServletServerHttpRequest(request), new ServletServerHttpResponse(new MockHttpServletResponse()),
                     httpHandler.getWebSocketHandler(), new java.util.HashMap<>()));
         }

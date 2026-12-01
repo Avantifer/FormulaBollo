@@ -40,6 +40,8 @@ import org.jspecify.annotations.NonNull;
 public class WebSocketConfig implements WebSocketConfigurer {
 
   private final CacheWebSocketHandler handler;
+  @Value("${app.allowed-origins:" + Constants.PRODUCTION_FRONTEND + "}")
+  private String allowedOrigins = Constants.PRODUCTION_FRONTEND;
 
   public WebSocketConfig(CacheWebSocketHandler handler) {
     this.handler = handler;
@@ -54,8 +56,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
   @Override
   public void registerWebSocketHandlers(@NonNull WebSocketHandlerRegistry registry) {
     registry.addHandler(handler, "/ws/cache-version")
-      .setAllowedOrigins(Constants.PRODUCTION_FRONTEND.replaceAll("/+$", ""),
-          Constants.LOCAL_FRONTEND.replaceAll("/+$", ""));
+      .setAllowedOrigins(CorsConfig.parseAllowedOrigins(allowedOrigins).toArray(String[]::new));
   }
 
   public static class CacheWebSocketHandler extends TextWebSocketHandler {

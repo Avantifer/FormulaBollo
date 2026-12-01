@@ -21,6 +21,7 @@ import org.jspecify.annotations.NonNull;
 
 @Component
 public class JwtRequestFilter extends OncePerRequestFilter {
+    public static final String TOKEN_PURPOSE = JwtRequestFilter.class.getName() + ".purpose";
 
     private final UserDetailsService userDetailsService;
     private final JwtConfig jwtConfig;
@@ -71,6 +72,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                         || ("recovery".equals(purpose) && "POST".equals(request.getMethod())
                                 && "/account/changePassword".equals(request.getServletPath()));
                 if (allowedPurpose && jwtConfig.validateToken(jwt, userDetails)) {
+                    request.setAttribute(TOKEN_PURPOSE, purpose);
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                             userDetails,
                             null,

@@ -20,7 +20,11 @@ describe('FantasyLoginComponent', () => {
   const open = async () => { button('Recuperar contraseña').click(); fixture.detectChanges(); await fixture.whenStable(); };
   const send = () => {
     input('fantasy-login-mail', 'user@example.com'); button('Enviar enlace').click();
-    http.expectOne(req => req.url.endsWith('/account/recoverPassword')).flush('ok'); fixture.detectChanges();
+    const request = http.expectOne(req => req.url.endsWith('/account/recoverPassword'));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'user@example.com' });
+    expect(request.request.params.keys()).toEqual([]);
+    request.flush('ok'); fixture.detectChanges();
   };
 
   beforeEach(async () => {
@@ -96,7 +100,9 @@ describe('FantasyLoginComponent', () => {
       expect(root().querySelector('[aria-live="polite"]')!.textContent).toContain('Ya puedes reenviar');
       button('Reenviar enlace').click();
       const request = http.expectOne(req => req.url.endsWith('/account/recoverPassword'));
-      expect(request.request.params.get('email')).toBe('user@example.com'); request.flush('ok'); fixture.detectChanges();
+      expect(request.request.body).toEqual({ email: 'user@example.com' });
+      expect(request.request.params.keys()).toEqual([]);
+      request.flush('ok'); fixture.detectChanges();
       expect(component.remaining()).toBe(60); expect(button('Reenviar enlace').disabled).toBeTrue();
       fixture.destroy(); jasmine.clock().tick(61000); expect(component.remaining()).toBe(0);
     } finally { jasmine.clock().uninstall(); }

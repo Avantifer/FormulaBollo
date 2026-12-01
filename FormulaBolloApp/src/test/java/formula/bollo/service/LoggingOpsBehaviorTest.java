@@ -29,6 +29,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.MailSendException;
@@ -76,19 +78,21 @@ class LoggingOpsBehaviorTest {
 
     @Test
     void passwordChangeRequestDoesNotExposePasswordInToString() {
-        var request = new AccountController.PasswordChangeRequest(PASSWORD);
+        var request = new AccountController.PasswordChangeRequest(PASSWORD, "current-secret");
         assertFalse(request.toString().contains(PASSWORD), request.toString());
+        assertFalse(request.toString().contains("current-secret"), request.toString());
     }
 
-    @Test
-    void recoveryMailFailureLogsSanitizedRootCauseAndAccountIdWithUnchangedResponse() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void recoveryMailFailureLogsSanitizedRootCauseAndAccountIdWithUnchangedResponse(boolean unexpectedFailure) throws Exception {
         AccountRepository repository = mock(AccountRepository.class);
         AccountImpl mapper = mock(AccountImpl.class);
         JwtConfig jwt = mock(JwtConfig.class);
         JavaMailSender sender = mock(JavaMailSender.class);
         EmailService emailService = new EmailService(sender);
         ReflectionTestUtils.setField(emailService, "emailFrom", "sender@example.test");
-        AccountService service = new AccountService(repository, mapper, jwt, emailService);
+        AccountService service = new AccountService(repository, mapper, jwt, emailService, Runnable::run);
         ReflectionTestUtils.setField(service, "frontendUrl", FRONTEND);
         Account account = new Account(7341L, USERNAME, PASSWORD, 0, EMAIL);
         AccountDTO dto = new AccountDTO(7341L, USERNAME, PASSWORD, 0, EMAIL);
@@ -98,13 +102,15 @@ class LoggingOpsBehaviorTest {
         when(sender.createMimeMessage()).thenAnswer(ignored -> new MimeMessage(Session.getInstance(new Properties())));
         AccountController controller = new AccountController(service);
 
-        ResponseEntity<String> success = controller.recoverPassword(EMAIL, request());
+        ResponseEntity<String> success = controller.recoverPassword(new AccountController.RecoveryRequest(EMAIL), request());
         events.list.clear();
         IOException cause = new IOException("SMTP delivery rejected for " + EMAIL + " at " + LINK
                 + " token=" + TOKEN + " sender=other-private@example.test\r\nforged line");
-        doThrow(new MailSendException("Cannot send to " + EMAIL, cause)).when(sender).send(any(MimeMessage.class));
+        RuntimeException failure = unexpectedFailure ? new IllegalStateException("Cannot send to " + EMAIL, cause)
+                : new MailSendException("Cannot send to " + EMAIL, cause);
+        doThrow(failure).when(sender).send(any(MimeMessage.class));
 
-        ResponseEntity<String> failed = controller.recoverPassword(EMAIL, request());
+        ResponseEntity<String> failed = controller.recoverPassword(new AccountController.RecoveryRequest(EMAIL), request());
 
         var sent = org.mockito.ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender, times(2)).send(sent.capture());
@@ -163,9 +169,9 @@ class LoggingOpsBehaviorTest {
     @Test
     void blockedRecoveryWarnsWithIpWithoutEmail() {
         AccountController controller = accountController();
-        assertEquals(200, controller.recoverPassword(EMAIL, request()).getStatusCode().value());
+        assertEquals(200, controller.recoverPassword(new AccountController.RecoveryRequest(EMAIL), request()).getStatusCode().value());
         events.list.clear();
-        assertEquals(429, controller.recoverPassword(EMAIL, request()).getStatusCode().value());
+        assertEquals(429, controller.recoverPassword(new AccountController.RecoveryRequest(EMAIL), request()).getStatusCode().value());
         assertAll(
                 () -> assertEquals(1, events.list.stream().filter(event -> event.getLevel() == Level.WARN).count()),
                 () -> assertTrue(events.list.stream().anyMatch(event -> event.getLevel() == Level.WARN
@@ -178,10 +184,10 @@ class LoggingOpsBehaviorTest {
         AccountController controller = accountController();
         var request = request();
         request.setRemoteAddr(IP + "\r\n\u0085\u2028\u2029forged line");
-        assertEquals(200, controller.recoverPassword(EMAIL, request).getStatusCode().value());
+        assertEquals(200, controller.recoverPassword(new AccountController.RecoveryRequest(EMAIL), request).getStatusCode().value());
         events.list.clear();
 
-        assertEquals(429, controller.recoverPassword(EMAIL, request).getStatusCode().value());
+        assertEquals(429, controller.recoverPassword(new AccountController.RecoveryRequest(EMAIL), request).getStatusCode().value());
 
         var warnings = events.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
         assertEquals(1, warnings.size());
@@ -298,8 +304,8 @@ class LoggingOpsBehaviorTest {
     private AccountController accountController() {
         AccountRepository repository = mock(AccountRepository.class);
         AccountImpl mapper = mock(AccountImpl.class);
-        AccountService service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class));
-        service.configureAttemptLimits("PT15M", 1, 30, 1, 20, 10, 50);
+        AccountService service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run);
+        service.configureAttemptLimits("PT15M", 1, 30, 1, 20, 10, 50, 10);
         return new AccountController(service);
     }
 

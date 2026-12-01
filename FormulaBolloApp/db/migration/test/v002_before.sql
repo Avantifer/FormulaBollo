@@ -1,6 +1,6 @@
 -- Esquema minimo tras V001 y antes de V002, sin claves foraneas.
--- BIGINT/INT corresponden a Long/int de las entidades. V001 fija
--- expresamente fantasy_election.account_id como TINYINT(4) NOT NULL.
+-- BIGINT/INT corresponden a Long/int de las entidades, incluido
+-- fantasy_election.account_id, igual que en el esquema de produccion.
 SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
 
 CREATE TABLE account (
@@ -30,7 +30,7 @@ CREATE TABLE sprint (
 
 CREATE TABLE fantasy_election (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  account_id TINYINT(4) NOT NULL,
+  account_id BIGINT NOT NULL,
   race_id BIGINT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

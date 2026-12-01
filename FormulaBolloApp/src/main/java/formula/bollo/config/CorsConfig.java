@@ -1,7 +1,9 @@
 package formula.bollo.config;
 
 import java.util.List;
+import java.util.Arrays;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -11,14 +13,21 @@ import formula.bollo.utils.Constants;
 
 @Configuration
 public class CorsConfig {
+    @Value("${app.allowed-origins:" + Constants.PRODUCTION_FRONTEND + "}")
+    private String allowedOrigins = Constants.PRODUCTION_FRONTEND;
+
+    static List<String> parseAllowedOrigins(String origins) {
+        return Arrays.stream(origins.split(","))
+                .map(String::trim).map(origin -> origin.replaceAll("/+$", ""))
+                .filter(origin -> !origin.isEmpty()).toList();
+    }
 
     @Bean
     public UrlBasedCorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration().applyPermitDefaultValues();
-        configuration.setAllowedOrigins(List.of(Constants.PRODUCTION_FRONTEND, Constants.LOCAL_FRONTEND));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedOrigins(parseAllowedOrigins(allowedOrigins));
+        configuration.setAllowedMethods(List.of("GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
-        configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
