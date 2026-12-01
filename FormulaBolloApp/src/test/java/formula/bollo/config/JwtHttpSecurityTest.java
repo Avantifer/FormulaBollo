@@ -89,6 +89,7 @@ class JwtHttpSecurityTest {
     Account user;
     Account admin;
     @Autowired PasswordEncoder encoder;
+    @Autowired Executor recoveryMailExecutor;
 
     @Test
     void onePasswordEncoderBeanMatchesLegacyHashesIncludingLongPasswords() {
@@ -100,12 +101,17 @@ class JwtHttpSecurityTest {
 
     @BeforeEach
     void setup() {
-        reset(repository, email, results, fantasy, raceClose);
-        user = new Account(1L, "ana", encoder.encode("old"), 0, "ana@example.com");
-        admin = new Account(2L, "admin", encoder.encode("old"), 1, "admin@example.com");
+        reset(repository, email, results, fantasy, raceClose, recoveryMailExecutor);
+        doAnswer(call -> { call.<Runnable>getArgument(0).run(); return null; })
+                .when(recoveryMailExecutor).execute(any());
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "configureAttemptLimits",
+                "PT15M", 10, 30, 3, 20, 10, 50, 10);
+        user = new Account(1L, "ana", encoder.encode("old"), 0, "ana@example.com", true, null);
+        admin = new Account(2L, "admin", encoder.encode("old"), 1, "admin@example.com", true, null);
         // La misma entidad mutable permite leer el hash guardado después del cambio real.
         when(repository.findByUsername("ana")).thenAnswer(i -> List.of(user));
         when(repository.findByUsername("admin")).thenAnswer(i -> List.of(admin));
+        when(repository.findByUsernameForUpdate(anyString())).thenAnswer(i -> repository.findByUsername(i.getArgument(0)));
         when(repository.findByEmail("ana@example.com")).thenReturn(List.of(user));
         when(repository.findById(1L)).thenReturn(Optional.of(user));
         when(repository.save(any(Account.class))).thenAnswer(i -> i.getArgument(0));
@@ -117,6 +123,210 @@ class JwtHttpSecurityTest {
 
     String session(Account account) { return jwt.generateToken(mapper.accountToAccountDTO(account)); }
     String recovery(Account account) { return jwt.generateRecoveryToken(mapper.accountToAccountDTO(account)); }
+
+    String confirmation(Account account) { return jwt.generateConfirmationToken(mapper.accountToAccountDTO(account)); }
+
+    @Test
+    void registrationCreatesUnconfirmedAccountAndSendsConfirmationLink() throws Exception {
+        String token = mvc.perform(route("POST", "/account/register")
+                .content("{\"username\":\"new\",\"password\":\"secret123\",\"email\":\"new@example.com\",\"admin\":0}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals("session", jwt.extractAllClaims(token).get("purpose"));
+        ArgumentCaptor<Account> saved = ArgumentCaptor.forClass(Account.class);
+        verify(repository).save(saved.capture());
+        assertFalse(saved.getValue().isEmailConfirmed());
+        ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
+        verify(email).sendSimpleMessage(eq("new@example.com"), eq("Confirma tu correo"), message.capture());
+        String linkToken = message.getValue().split("fantasy/confirmEmail/")[1].trim();
+        assertEquals("new", jwt.extractConfirmationUsername(linkToken, mapper.accountToAccountDTO(saved.getValue())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"smtpThrows", "smtpReturnsFailure", "queueFull"})
+    void registrationStillReturnsSessionAndCreatesAccountWhenMailFails(String failure) throws Exception {
+        if (failure.equals("queueFull")) {
+            doThrow(new java.util.concurrent.RejectedExecutionException()).when(recoveryMailExecutor).execute(any());
+        } else if (failure.equals("smtpThrows")) {
+            when(email.sendSimpleMessage(any(), any(), any())).thenThrow(new IllegalStateException("SMTP"));
+        } else {
+            when(email.sendSimpleMessage(any(), any(), any())).thenReturn(new IllegalStateException("SMTP"));
+        }
+        String token = mvc.perform(route("POST", "/account/register")
+                .content("{\"username\":\"new\",\"password\":\"secret123\",\"email\":\"new@example.com\",\"admin\":0}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals("session", jwt.extractAllClaims(token).get("purpose"));
+        verify(repository).save(argThat(account -> !account.isEmailConfirmed()));
+    }
+
+    @Test
+    void registrationSchedulesMailWithoutWaitingForDelivery() throws Exception {
+        doNothing().when(recoveryMailExecutor).execute(any());
+        mvc.perform(route("POST", "/account/register")
+                .content("{\"username\":\"new\",\"password\":\"secret123\",\"email\":\"new@example.com\",\"admin\":0}"))
+                .andExpect(status().isOk());
+        ArgumentCaptor<Runnable> work = ArgumentCaptor.forClass(Runnable.class);
+        verify(recoveryMailExecutor).execute(work.capture());
+        verifyNoInteractions(email);
+        work.getValue().run();
+        verify(email).sendSimpleMessage(eq("new@example.com"), eq("Confirma tu correo"), anyString());
+    }
+
+    @Test
+    void publicConfirmationIsIdempotentAndDoesNotCreateSession() throws Exception {
+        user.setEmailConfirmed(false);
+        String token = confirmation(user);
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(route("POST", "/account/confirmEmail").content("{\"token\":\"" + token + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("Correo confirmado"));
+            assertTrue(user.isEmailConfirmed());
+        }
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"malformed", "expired", "session", "recovery", "changedPassword", "deleted", "missing"})
+    void invalidConfirmationReturnsGeneric400(String invalid) throws Exception {
+        user.setEmailConfirmed(false);
+        String token = confirmation(user);
+        switch (invalid) {
+            case "malformed" -> token = "invalid";
+            case "session" -> token = session(user);
+            case "recovery" -> token = recovery(user);
+            case "expired" -> {
+                Map<String, Object> claims = new HashMap<>(jwt.extractAllClaims(token));
+                claims.put("exp", java.util.Date.from(java.time.Instant.now().minusSeconds(1)));
+                token = Jwts.builder().claims(claims).signWith(jwt.getKey()).compact();
+            }
+            case "changedPassword" -> user.setPassword(encoder.encode("changed"));
+            case "deleted" -> user.setDeletedAt(java.time.LocalDateTime.now());
+            case "missing" -> when(repository.findByUsername("ana")).thenReturn(List.of());
+        }
+        mvc.perform(route("POST", "/account/confirmEmail").content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("El enlace no es válido o ha caducado"));
+        assertFalse(user.isEmailConfirmed());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void resendUsesMailboxIpLimitAndConfirmedAccountsSendNothing() throws Exception {
+        user.setEmailConfirmed(false);
+        String token = session(user);
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(route("POST", "/account/resendConfirmation").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(route("POST", "/account/resendConfirmation").header("Authorization", "Bearer " + token))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        verify(email, times(3)).sendSimpleMessage(eq("ana@example.com"), eq("Confirma tu correo"), anyString());
+        user.setEmailConfirmed(true);
+        clearInvocations(email);
+        mvc.perform(route("POST", "/account/resendConfirmation").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        verifyNoInteractions(email);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"anonymous", "recovery"})
+    void onlySessionCanReadMeOrResendConfirmation(String purpose) throws Exception {
+        String token = purpose.equals("recovery") ? recovery(user) : "";
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(route("POST", "/account/resendConfirmation").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void normalSessionReadsOnlyItsPublicAccountStatus(boolean confirmed) throws Exception {
+        user.setEmailConfirmed(confirmed);
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + session(user)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .json("{\"username\":\"ana\",\"emailConfirmed\":" + confirmed + "}", org.springframework.test.json.JsonCompareMode.STRICT));
+        mvc.perform(route("GET", "/account/security-probe").header("Authorization", "Bearer " + session(user)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void normalSessionCanDeleteWithJsonBodyAndOldTokensStopWorking() throws Exception {
+        String oldSession = session(user);
+        String oldRecovery = recovery(user);
+        String oldConfirmation = confirmation(user);
+        String oldHash = user.getPassword();
+        mvc.perform(route("DELETE", "/account/me").header("Authorization", "Bearer " + oldSession)
+                .content("{\"currentPassword\":\"old\"}"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("Cuenta eliminada"));
+        assertEquals("~1", user.getUsername());
+        assertEquals("~1@deleted.invalid", user.getEmail());
+        assertNotEquals(oldHash, user.getPassword());
+        assertFalse(encoder.matches("old", user.getPassword()));
+        assertEquals(0, user.getAdmin());
+        assertFalse(user.isEmailConfirmed());
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 1, 12, 0), user.getDeletedAt());
+        verify(repository).save(user);
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + oldSession))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(change(oldRecovery)).andExpect(status().isUnauthorized());
+        mvc.perform(route("POST", "/account/confirmEmail").content("{\"token\":\"" + oldConfirmation + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deletionRequiresSessionAndOtherAccountDeletesStillRequireAdmin() throws Exception {
+        mvc.perform(route("DELETE", "/account/me").content("{\"currentPassword\":\"old\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(route("DELETE", "/account/me").header("Authorization", "Bearer " + recovery(user))
+                .content("{\"currentPassword\":\"old\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(route("DELETE", "/account/security-probe").header("Authorization", "Bearer " + session(user)))
+                .andExpect(status().isForbidden());
+        mvc.perform(route("DELETE", "/account/security-probe").header("Authorization", "Bearer " + session(admin)))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"currentPassword\":null}", "{\"currentPassword\":\"\"}", "{\"currentPassword\":\"   \"}", "{\"currentPassword\":\"wrong\"}"})
+    void deletionRejectsMissingOrWrongPasswordWithoutChangingAccount(String body) throws Exception {
+        String hash = user.getPassword();
+        mvc.perform(route("DELETE", "/account/me").header("Authorization", "Bearer " + session(user)).content(body))
+                .andExpect(status().isBadRequest());
+        assertEquals("ana", user.getUsername());
+        assertEquals(hash, user.getPassword());
+        assertNull(user.getDeletedAt());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void deletionSharesLoginAttemptLimiterAndReturns429() throws Exception {
+        String token = session(user);
+        for (int i = 0; i < 10; i++) {
+            mvc.perform(route("DELETE", "/account/me").header("Authorization", "Bearer " + token)
+                    .content("{\"currentPassword\":\"wrong\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(route("DELETE", "/account/me").header("Authorization", "Bearer " + token)
+                .content("{\"currentPassword\":\"old\"}"))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        mvc.perform(route("POST", "/account/login").content("{\"username\":\"ana\",\"password\":\"old\",\"admin\":0}"))
+                .andExpect(status().isTooManyRequests());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void administratorsCannotDeleteTheirOwnAccount() throws Exception {
+        mvc.perform(route("DELETE", "/account/me").header("Authorization", "Bearer " + session(admin))
+                .content("{\"currentPassword\":\"old\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("Las cuentas de administrador no se pueden eliminar desde aquí"));
+        assertEquals("admin", admin.getUsername());
+        verify(repository, never()).save(any());
+    }
 
     MockHttpServletRequestBuilder route(String method, String path) {
         return request(HttpMethod.valueOf(method), path).servletPath(path)
@@ -545,6 +755,8 @@ class JwtHttpSecurityTest {
     static class AccountSecurityProbe {
         @org.springframework.web.bind.annotation.GetMapping("/account/security-probe")
         String probe() { return "ok"; }
+        @org.springframework.web.bind.annotation.DeleteMapping("/account/security-probe")
+        String deleteProbe() { return "ok"; }
     }
 
     @Configuration
@@ -552,7 +764,10 @@ class JwtHttpSecurityTest {
     @EnableWebSecurity
     @Import({SecurityConfigurer.class, JwtRequestFilter.class, JwtConfig.class, CorsConfig.class, AccountService.class, AccountController.class, AccountSecurityProbe.class})
     static class Config {
-        @Bean Executor recoveryMailExecutor() { return Runnable::run; }
+        @Bean java.time.Clock clock() { return java.time.Clock.fixed(java.time.Instant.parse("2026-12-01T12:00:00Z"), java.time.ZoneOffset.UTC); }
+        @Bean FantasyElectionRepository elections() { return mock(FantasyElectionRepository.class); }
+        @Bean CacheNotifier notifier() { return mock(CacheNotifier.class); }
+        @Bean Executor recoveryMailExecutor() { return mock(Executor.class); }
         @Bean AccountRepository repository() { return mock(AccountRepository.class); }
         @Bean AccountMapper mapper() { return Mappers.getMapper(AccountMapper.class); }
         @Bean EmailService email() { return mock(EmailService.class); }

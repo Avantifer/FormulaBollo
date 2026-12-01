@@ -1,6 +1,7 @@
 package formula.bollo.mapper;
 
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 import formula.bollo.entity.Account;
 import formula.bollo.model.AccountDTO;
@@ -9,5 +10,7 @@ import formula.bollo.model.AccountDTO;
 public interface AccountMapper {
     public AccountDTO accountToAccountDTO(Account account);
 
+    @Mapping(target = "emailConfirmed", ignore = true)
+    @Mapping(target = "deletedAt", ignore = true)
     public Account accountDTOToAccount(AccountDTO accountDTO);
 }

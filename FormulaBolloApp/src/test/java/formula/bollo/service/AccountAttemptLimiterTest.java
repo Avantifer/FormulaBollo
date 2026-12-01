@@ -210,7 +210,9 @@ class AccountAttemptLimiterTest {
     void registrationDefaultWindowExpiresUsingTheInjectedTicker() throws Exception {
         var repository = mock(AccountRepository.class);
         when(repository.findByUsername("ana")).thenReturn(java.util.List.of(new Account()));
-        var service = new AccountService(repository, mock(AccountMapper.class), mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        var service = new AccountService(repository, mock(AccountMapper.class), mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         ReflectionTestUtils.setField(service, "attemptLimiter", limiter);
         var mvc = MockMvcBuilders.standaloneSetup(new AccountController(service)).build();
         for (int i = 0; i < 10; i++) {

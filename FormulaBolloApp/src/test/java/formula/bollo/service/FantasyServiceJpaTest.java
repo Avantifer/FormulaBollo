@@ -226,7 +226,22 @@ class FantasyServiceJpaTest {
     }
 
     private Account account(String username) {
-        return persist(new Account(null, username, "test-password", 0, username + "@example.test"));
+        return persist(new Account(null, username, "test-password", 0, username + "@example.test", true, null));
+    }
+
+    @Test
+    void deletedAccountsKeepElectionsButAreExcludedFromClassification() {
+        Season season = persist(new Season(null, "Season", 3, 2026));
+        Team team = persist(new Team(null, "Team", "", "", season));
+        Driver driver = driver(season, team, "Driver");
+        Race race = race(season, 1, 1);
+        Account account = account("Deleted");
+        account.setDeletedAt(LocalDateTime.of(2026, 12, 1, 12, 0));
+        election(account, race, driver, driver, driver, team, team);
+        flushAndClear();
+
+        assertThat(service.getFantasyClasification(3).getEntries()).isEmpty();
+        assertThat(elections.count()).isEqualTo(1);
     }
 
     private Race race(Season season, int day, int finished) {

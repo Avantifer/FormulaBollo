@@ -94,9 +94,11 @@ class LoggingOpsBehaviorTest {
         JavaMailSender sender = mock(JavaMailSender.class);
         EmailService emailService = new EmailService(sender);
         ReflectionTestUtils.setField(emailService, "emailFrom", "sender@example.test");
-        AccountService service = new AccountService(repository, mapper, jwt, emailService, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        AccountService service = new AccountService(repository, mapper, jwt, emailService, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         ReflectionTestUtils.setField(service, "frontendUrl", FRONTEND);
-        Account account = new Account(7341L, USERNAME, PASSWORD, 0, EMAIL);
+        Account account = new Account(7341L, USERNAME, PASSWORD, 0, EMAIL, true, null);
         AccountDTO dto = new AccountDTO(7341L, USERNAME, PASSWORD, 0, EMAIL);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
         when(mapper.accountToAccountDTO(account)).thenReturn(dto);
@@ -273,7 +275,9 @@ class LoggingOpsBehaviorTest {
     private AccountController accountController() {
         AccountRepository repository = mock(AccountRepository.class);
         AccountMapper mapper = mock(AccountMapper.class);
-        AccountService service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        AccountService service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         service.configureAttemptLimits("PT15M", 1, 30, 1, 20, 10, 50, 10);
         return new AccountController(service);
     }

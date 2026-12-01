@@ -429,6 +429,9 @@ public class FantasyService {
             return new ResponseEntity<>("No se ha podido encontrar el usuario", HttpStatusCode.valueOf(403));
         }
         Account account = accounts.get(0);
+        if (!account.isEmailConfirmed()) {
+            return ResponseEntity.status(403).body("Confirma tu correo para jugar");
+        }
         Race race = this.raceRepository.findById(fantasyElectionDTO.getRace().getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No se ha encontrado la carrera"));

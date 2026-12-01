@@ -243,6 +243,20 @@ for i in "${!duplicate_tables[@]}"; do
     sql --execute="DELETE FROM \`${duplicate_tables[$i]}\` WHERE id = 2;"
 done
 
+# V005: confirmar solo cuentas previas, repetir y revertir sin alterar el esquema anterior.
+before_v005=$(schema_snapshot)
+sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
+assert_sql 'V005 confirma las cuentas previas' '1' 'SELECT MIN(email_confirmed) FROM account;'
+sql --execute="INSERT INTO account (username, password, admin, email)
+    VALUES ('v005_new', 'hash', 0, 'v005_new@example.test');"
+sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
+assert_sql 'V005 no confirma registros nuevos al repetirse' '0' \
+    "SELECT email_confirmed FROM account WHERE username = 'v005_new';"
+sql --execute="DELETE FROM account WHERE username = 'v005_new';"
+sql < "$migration_dir/V005__rollback.sql"
+sql < "$migration_dir/V005__rollback.sql"
+assert_equal "$(schema_snapshot)" "$before_v005" 'Rollback V005 restaura esquema y conserva V002'
+
 # (e) Comparar TODAS las tablas originales, incluidos indices y claves foraneas.
 sql < "$migration_dir/V002__rollback.sql"
 after_rollback=$(schema_snapshot)
@@ -250,6 +264,6 @@ assert_equal "$after_rollback" "$initial_schema" '(e) rollback restaura las defi
 assert_sql '(e) control vacio tras rollback' '' \
     'SELECT version FROM schema_migration ORDER BY version;'
 assert_sql '(e) rollback conserva las semillas' $'1\t1\t1\t1' "$counts_query"
-printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002 y V003, OK\n'
+printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002, V003 y V005, OK\n'
 [[ "$v001_failed_assertion" == 0 ]] || fail '(a) V001 deja una marca falsa; ver fallo anterior.'
 # trap EXIT elimina exclusivamente production_test antes de anunciar exito.

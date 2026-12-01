@@ -36,7 +36,9 @@ class AccountControllerTest {
 
     @Test
     void changePasswordWithoutPasswordIsRejected() {
-        AccountService service = new AccountService(accountRepository, accountMapper, null, null, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        AccountService service = new AccountService(accountRepository, accountMapper, null, null, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         AccountController controller = new AccountController(service);
         ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest(null, null), () -> "ana",
                 new MockHttpServletRequest());
@@ -48,7 +50,9 @@ class AccountControllerTest {
 
     @Test
     void changePasswordWithBlankPasswordIsRejected() {
-        AccountService service = new AccountService(accountRepository, accountMapper, null, null, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        AccountService service = new AccountService(accountRepository, accountMapper, null, null, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         AccountController controller = new AccountController(service);
         ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest("        ", null), () -> "ana",
                 new MockHttpServletRequest());

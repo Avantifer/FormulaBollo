@@ -183,7 +183,9 @@ class AccountRegistrationHttpTest {
         // Una instancia por test, configurada por Spring; no se llama a nuevas firmas ni se comparte el contador.
         @Bean @Scope("prototype")
         AccountService service(AccountRepository repository, AccountMapper mapper, JwtConfig jwt, EmailService email) {
-            return new AccountService(repository, mapper, jwt, email, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+            return new AccountService(repository, mapper, jwt, email, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         }
     }
 }

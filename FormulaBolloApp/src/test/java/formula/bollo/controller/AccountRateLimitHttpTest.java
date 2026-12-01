@@ -25,7 +25,9 @@ class AccountRateLimitHttpTest {
     void setup() {
         repository = mock(AccountRepository.class);
         AccountMapper mapper = mock(AccountMapper.class);
-        service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
+        service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
+                java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         mvc = MockMvcBuilders.standaloneSetup(new AccountController(service)).build();
     }
 

@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 import formula.bollo.model.AccountDTO;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 
@@ -60,6 +61,23 @@ public class JwtConfig implements Serializable {
 
     public String generateRecoveryToken(AccountDTO accountDTO) {
         return generateToken(accountDTO, RECOVERY_TOKEN_VALIDITY, "recovery");
+    }
+
+    public String generateConfirmationToken(AccountDTO accountDTO) {
+        return generateToken(accountDTO, 48 * 60, "confirm");
+    }
+
+    public String extractConfirmationUsername(String token, AccountDTO accountDTO) {
+        Claims claims = extractAllClaims(token);
+        if (!"confirm".equals(claims.get("purpose", String.class))
+                || claims.getExpiration() == null
+                || accountDTO == null || accountDTO.getPassword() == null
+                || !accountDTO.getUsername().equals(claims.getSubject())
+                || !credentialFingerprint(accountDTO.getPassword())
+                        .equals(claims.get("credentialFingerprint", String.class))) {
+            throw new MalformedJwtException("El enlace no es válido o ha caducado");
+        }
+        return claims.getSubject();
     }
 
     private String generateToken(AccountDTO accountDTO, int validityMinutes, String purpose) {

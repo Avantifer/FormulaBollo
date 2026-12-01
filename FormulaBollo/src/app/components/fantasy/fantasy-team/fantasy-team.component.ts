@@ -1,5 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, Injector, OnDestroy, signal, Signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ChartData } from 'chart.js';
 import { ButtonModule } from 'primeng/button';
 import { ChartModule } from 'primeng/chart';
@@ -19,6 +21,9 @@ import { ImageService } from '../../../../shared/services/image.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
+import { AccountApiService } from '../../../../shared/services/api/account-api.service';
+import { AuthJWTService } from '../../../../shared/services/authJWT.service';
+import { FantasyPasswordFieldComponent } from '../fantasy-password-field/fantasy-password-field.component';
 import {
   chartDescription, bandCounts, bestValueId, Candidate, candidateId, candidateName, emptySlots, emptyTeam, FANTASY_BUDGET, formatDecimals, formatDeparture, formatMoney, formatSignedMoney,
   isDriver, nextEmptySlot, nextSlot, Outcome, outcomeOf, pointsPerMillion, PriceBand, priceBand, remainingBudget, SAVE_BLOCK_MESSAGE,
@@ -93,7 +98,7 @@ export const BAND_OPTIONS: { key: PriceBand | 'all'; label: string }[] = [
 
 @Component({
   selector: 'app-fantasy-team',
-  imports: [ButtonModule, ChartModule, DialogModule, SelectRacesComponent, SpaceToUnderscorePipe],
+  imports: [ButtonModule, ChartModule, DialogModule, SelectRacesComponent, SpaceToUnderscorePipe, ReactiveFormsModule, FantasyPasswordFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './fantasy-team.component.html',
   styleUrl: './fantasy-team.component.scss'
@@ -105,6 +110,24 @@ export class FantasyTeamComponent implements OnDestroy {
   protected readonly utilsService: UtilsService = inject(UtilsService);
   protected readonly imageService: ImageService = inject(ImageService);
   private readonly messageInfoService = inject(MessageInfoService);
+  private readonly accountApi = inject(AccountApiService);
+  private readonly auth = inject(AuthJWTService);
+  private readonly router = inject(Router);
+  private readonly sessionToken = localStorage.getItem('auth');
+  readonly canDeleteAccount = !!this.sessionToken && !this.auth.checkAdmin(this.sessionToken);
+  readonly emailConfirmed = signal<boolean | null>(null);
+  readonly resendPending = signal(false);
+  readonly resendMessage = signal('');
+  readonly resendError = signal('');
+  readonly deleteDialogOpen = signal(false);
+  readonly deleting = signal(false);
+  readonly deleteError = signal('');
+  readonly deleteAccountForm = new FormGroup({
+    currentPassword: new FormControl('', { nonNullable: true, validators: Validators.required })
+  });
+  readonly currentPassword = this.deleteAccountForm.controls.currentPassword;
+  readonly currentPasswordValue = toSignal(this.currentPassword.valueChanges, { initialValue: '' });
+  private deleteOpener: HTMLElement | null = null;
 
   readonly electionEnabled = toSignal(this.fantasyApiService.getElectionStatus().pipe(
     map(status => status?.enabled === true),
@@ -255,6 +278,11 @@ export class FantasyTeamComponent implements OnDestroy {
   readonly averagePerSlot = computed(() => this.missing().length ? this.remaining() / this.missing().length : 0);
 
   constructor() {
+    if (this.sessionToken) {
+      this.accountApi.me(this.sessionToken).pipe(
+        takeUntil(this.destroy$), catchError(() => of(null))
+      ).subscribe(profile => this.emailConfirmed.set(typeof profile?.emailConfirmed === 'boolean' ? profile.emailConfirmed : null));
+    }
     effect(() => {
       const last = this.lastRace();
       if (last && !untracked(() => this.raceSelected)) this.raceSelected = last;
@@ -286,7 +314,7 @@ export class FantasyTeamComponent implements OnDestroy {
 
   saveTeam(): void {
     const race = this.raceSelected;
-    if (this.saving() || !this.isLastRace() || !race
+    if (this.emailConfirmed() === false || this.saving() || !this.isLastRace() || !race
         || saveBlock(this.electionEnabled() === true, this.team(), race.dateStart, new Date())) return;
     const { drivers, teams } = this.team();
     this.saving.set(true);
@@ -308,6 +336,72 @@ export class FantasyTeamComponent implements OnDestroy {
           ? error.error : error.error?.message ?? 'No se ha podido guardar tu equipo';
         this.messageInfoService.showError(message, error);
         this.announcement.set(message);
+      }
+    });
+  }
+
+  resendConfirmation(): void {
+    if (!this.sessionToken || this.resendPending()) return;
+    this.resendPending.set(true);
+    this.resendMessage.set('');
+    this.resendError.set('');
+    this.accountApi.resendConfirmation(this.sessionToken).pipe(
+      takeUntil(this.destroy$), finalize(() => this.resendPending.set(false))
+    ).subscribe({
+      next: () => this.resendMessage.set('Te hemos enviado un nuevo enlace de confirmación.'),
+      error: error => this.resendError.set(error.status === 429
+        ? 'Espera unos minutos antes de pedir otro correo.' : 'No se ha podido enviar el correo. Vuelve a intentarlo.')
+    });
+  }
+
+  openDeleteAccount(): void {
+    if (!this.canDeleteAccount || this.deleting()) return;
+    this.deleteOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.currentPassword.reset('');
+    this.deleteError.set('');
+    this.deleteDialogOpen.set(true);
+    afterNextRender(() => this.focusDeletePassword(), { injector: this.injector });
+  }
+
+  focusDeletePassword(): void {
+    document.getElementById('delete-account-password')?.focus();
+  }
+
+  cancelDeleteAccount(): void {
+    if (this.deleting()) return;
+    this.deleteDialogOpen.set(false);
+    this.currentPassword.reset('');
+    this.deleteError.set('');
+    const opener = this.deleteOpener;
+    this.deleteOpener = null;
+    afterNextRender(() => opener?.focus(), { injector: this.injector });
+  }
+
+  deleteAccount(): void {
+    this.currentPassword.markAsTouched();
+    if (!this.canDeleteAccount || !this.sessionToken || !this.deleteDialogOpen() || this.currentPassword.invalid || this.deleting()) return;
+    this.deleting.set(true);
+    this.deleteError.set('');
+    const password = this.currentPassword.value;
+    this.currentPassword.disable();
+    this.accountApi.deleteAccount(password, this.sessionToken).pipe(
+      takeUntil(this.destroy$), finalize(() => { this.deleting.set(false); this.currentPassword.enable(); })
+    ).subscribe({
+      next: () => {
+        this.deleteDialogOpen.set(false);
+        this.currentPassword.reset('');
+        this.auth.logOut();
+        this.messageInfoService.showSuccess('Cuenta eliminada');
+        void this.router.navigate(['/fantasy']);
+      },
+      error: error => {
+        const messages: Record<number, string> = {
+          400: 'La contraseña no es correcta',
+          403: 'Las cuentas de administrador no se pueden eliminar desde aquí',
+          429: 'Demasiados intentos, espera unos minutos'
+        };
+        this.deleteError.set(messages[error.status] ?? 'No se ha podido eliminar la cuenta. Vuelve a intentarlo.');
+        afterNextRender(() => this.focusDeletePassword(), { injector: this.injector });
       }
     });
   }

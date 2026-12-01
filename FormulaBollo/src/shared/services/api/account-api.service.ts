@@ -4,6 +4,11 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Account } from '../../models/account';
 
+export interface AccountProfile {
+  username: string;
+  emailConfirmed: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -46,6 +51,25 @@ export class AccountApiService {
     });
 
     return this.httpClient.post<string>(`${environment.apiUrl}${this.endpoint}/recoverPassword`, { email }, { headers, responseType: "text" as "json" });
+  }
+
+  confirmEmail(token: string): Observable<string> {
+    return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/confirmEmail`, { token }, { responseType: 'text' });
+  }
+
+  resendConfirmation(token: string): Observable<string> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/resendConfirmation`, null, { headers, responseType: 'text' });
+  }
+
+  me(token: string): Observable<AccountProfile> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.httpClient.get<AccountProfile>(`${environment.apiUrl}${this.endpoint}/me`, { headers });
+  }
+
+  deleteAccount(currentPassword: string, token: string): Observable<string> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.httpClient.delete(`${environment.apiUrl}${this.endpoint}/me`, { headers, body: { currentPassword }, responseType: 'text' });
   }
 
 }

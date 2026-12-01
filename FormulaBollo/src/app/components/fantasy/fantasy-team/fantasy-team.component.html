@@ -1,5 +1,13 @@
 <div class="flex-1 min-w-0 bg-canvas text-ink">
 	<div class="container mx-auto grid gap-6 px-4 py-6 tabular-nums lg:py-8">
+		@if (emailConfirmed() === false) {
+			<aside class="rounded-panel border border-rule border-l-4 border-l-warn bg-panel-alt p-4 text-sm" role="status" id="email-confirmation-notice">
+				<p>Confirma tu correo para poder guardar tu equipo. Te enviamos un enlace al registrarte.</p>
+				<button type="button" class="mt-3 min-h-11 rounded-row border border-ink-soft px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-60" [disabled]="resendPending()" [attr.aria-busy]="resendPending()" (click)="resendConfirmation()">Reenviar correo</button>
+				@if (resendMessage()) { <p class="mt-3">{{ resendMessage() }}</p> }
+				@if (resendError()) { <p class="mt-3 text-sector-down" role="alert">{{ resendError() }}</p> }
+			</aside>
+		}
 		@if (electionEnabled() === false) {
 			<div class="rounded-panel border border-l-4 border-rule border-l-warn bg-panel-alt p-4">
 				<div class="flex items-center gap-3">
@@ -44,8 +52,8 @@
 			</div>
 
 			<div class="grid min-w-0 gap-2">
-				<button type="button" class="inline-flex min-h-12 items-center justify-center rounded-row border px-6 font-semibold" [disabled]="!!block() || saving()" (click)="saveTeam()" [attr.aria-busy]="saving()" aria-describedby="save-reason"
-					[class]="block() ? 'cursor-not-allowed border-ink-soft bg-panel-alt text-ink-soft' : 'cursor-pointer border-fantasy bg-fantasy text-on-fantasy hover:brightness-90'">Guardar equipo</button>
+				<button type="button" class="inline-flex min-h-12 items-center justify-center rounded-row border px-6 font-semibold" [disabled]="emailConfirmed() === false || !!block() || saving()" (click)="saveTeam()" [attr.aria-busy]="saving()" [attr.aria-describedby]="emailConfirmed() === false ? 'save-reason email-confirmation-notice' : 'save-reason'"
+					[class]="emailConfirmed() === false || block() ? 'cursor-not-allowed border-ink-soft bg-panel-alt text-ink-soft' : 'cursor-pointer border-fantasy bg-fantasy text-on-fantasy hover:brightness-90'">Guardar equipo</button>
 				<div id="save-reason" class="grid gap-1 text-sm">
 					@if (blockMessage()) {
 						<p class="flex items-start gap-2 font-semibold"><i class="pi pi-exclamation-triangle mt-0.5 text-warn" aria-hidden="true"></i>{{ blockMessage() }}</p>
@@ -246,7 +254,27 @@
 				}
 			</section>
 		}
+		@if (canDeleteAccount) {
+			<section aria-labelledby="account-title" class="border-t border-rule pt-5 text-sm text-ink-soft">
+				<h2 id="account-title" class="font-display text-lg font-semibold uppercase">Tu cuenta</h2>
+				<button type="button" class="mt-2 min-h-11 underline underline-offset-4 hover:text-ink" (click)="openDeleteAccount()">Eliminar mi cuenta</button>
+			</section>
+		}
 	</div>
+
+	@if (deleteDialogOpen()) {
+		<p-dialog [visible]="true" (visibleChange)="$event ? null : cancelDeleteAccount()" (onShow)="focusDeletePassword()" header="Eliminar cuenta" [modal]="true" [closable]="false" [closeOnEscape]="!deleting()" [style]="{ width: '30rem', 'max-width': '95vw' }">
+			<form [formGroup]="deleteAccountForm" (ngSubmit)="deleteAccount()" class="grid gap-5" aria-label="Eliminar cuenta">
+				<p id="delete-account-warning" class="text-sm leading-relaxed text-ink-soft">Se borrarán tu usuario, tu correo y tu contraseña. Tus elecciones dejarán de aparecer en la clasificación. No se puede deshacer.</p>
+				<app-fantasy-password-field [control]="currentPassword" fieldId="delete-account-password" label="Contraseña actual" autocomplete="current-password" describedBy="delete-account-warning delete-account-error" />
+				@if (deleteError()) { <p id="delete-account-error" role="alert" class="text-sm text-sector-down">{{ deleteError() }}</p> }
+				<div class="flex flex-wrap justify-end gap-3">
+					<button type="button" class="min-h-12 rounded-row border border-ink-soft px-4 text-sm font-semibold disabled:opacity-60" [disabled]="deleting()" (click)="cancelDeleteAccount()">Cancelar</button>
+					<button type="submit" class="min-h-12 rounded-row border border-sector-down bg-panel px-4 text-sm font-semibold text-sector-down disabled:cursor-not-allowed disabled:opacity-60" [disabled]="!currentPasswordValue() || deleting()" [attr.aria-busy]="deleting()">Eliminar cuenta</button>
+				</div>
+			</form>
+		</p-dialog>
+	}
 
 	@if (chart(); as view) {
 		<p-dialog [visible]="true" (visibleChange)="$event ? null : closeChart()" [modal]="true" [dismissableMask]="true" [closable]="false" [style]="{ width: '60rem', 'max-width': '95vw' }">

@@ -37,7 +37,7 @@ class MyUserDetailsServiceTest {
 
     @Test
     void loadUserByUsernameAccountNoAdmin() {
-        Account account = new Account(1L, "Avantifer", "123", 0, "email@mail.com");
+        Account account = new Account(1L, "Avantifer", "123", 0, "email@mail.com", true, null);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
@@ -48,7 +48,7 @@ class MyUserDetailsServiceTest {
 
     @Test
     void loadUserByUsernameAccount() {
-        Account account = new Account(1L, "Avantifer", "123", 1, "email@mail.com");
+        Account account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 

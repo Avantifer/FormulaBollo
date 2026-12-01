@@ -122,9 +122,9 @@ y la cuarta no.
 
 - `test/run_v002.sh`: V002 y su vuelta atrás sobre el esquema anterior con duplicados.
 - `test/run_production.sh`: sobre `test/production_schema.sql` (estructura de producción sin datos; `account`
-  reconstruida desde las entidades), comprueba que V001 no deja marca y que V002 y V003 se aplican y se revierten,
+  reconstruida desde las entidades), comprueba que V001 no deja marca y que V002, V003 y V005 se aplican y se revierten,
   incluidos los índices de las claves foráneas.
-- `ProductionSchemaTest`: lee y escribe las entidades contra esa estructura con V002 y V003. Se ejecuta en la CI; en local
+- `ProductionSchemaTest`: lee y escribe las entidades contra esa estructura con V002, V003 y V005. Se ejecuta en la CI; en local
   necesita `PRODUCTION_SCHEMA_JDBC_URL`. Diferencias conocidas con las entidades: `cache.version` es `smallint` y
   `season.year` es texto.
 
@@ -183,3 +183,21 @@ ausencia de evidencia, guardias, datos ajenos intactos, repetición y rollback r
 `V003__rollback.sql` conserva los datos y V002. Repone o conserva los índices originales de las FK
 en el mismo ALTER que elimina cada clave única. Presupone una V003 completa y los nombres de índices
 de `test/production_schema.sql`; revisar `SHOW CREATE TABLE` si el servidor difiere.
+
+## V005: confirmación de correo y eliminación de cuentas
+
+Con todas las escrituras paradas, hacer copia (`mariadb-dump --single-transaction <base> > antes_V005.sql`)
+y aplicar a mano `V005__email_confirmation_and_account_deletion.sql`, sin `--force`.
+Añade `email_confirmed TINYINT(1) NOT NULL DEFAULT 0` y `deleted_at DATETIME NULL`.
+Confirma todas las cuentas existentes solo la primera vez, con marca V005 en `schema_migration`;
+las nuevas quedan pendientes incluso si se repite el script. Si falla un ALTER, corregir la causa
+y repetir con la aplicación parada: el relleno y la marca se confirman juntos tras el DDL.
+Instalar el backend nuevo antes de reabrir las escrituras. No requiere Flyway ni V001 en producción.
+
+`V005__rollback.sql` elimina ambas columnas y la marca, conservando las cuentas y elecciones.
+Se puede repetir; pierde los estados de confirmación y fechas de eliminación, y no revierte la anonimización.
+
+Prueba aislada: `bash db/migration/test/run_v005.sh`, con Docker y `mariadb:10.6` desechable,
+sin puertos publicados. Comprueba cuentas previas confirmadas, nuevas pendientes, repetición y rollback limpio.
+`run_production.sh` también comprueba V005 sobre el esquema de producción y `run_v004.sh` la aplica
+antes de comprobar la limpieza de resultados. Preparar con V005 la base desechable que use `ProductionSchemaTest`.

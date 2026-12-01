@@ -5,6 +5,29 @@ import { AccountApiService } from './account-api.service';
 import { environment } from '../../../environments/environment';
 
 describe('AccountApiService', () => {
+  for (const operation of ['confirmEmail', 'resendConfirmation', 'me', 'deleteAccount'] as const) {
+    it(`respeta el contrato de ${operation}`, () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const http = TestBed.inject(HttpTestingController);
+      const service = TestBed.inject(AccountApiService);
+      const response = jasmine.createSpy('response');
+      if (operation === 'confirmEmail') service.confirmEmail('email-token').subscribe(response);
+      if (operation === 'resendConfirmation') service.resendConfirmation('session-token').subscribe(response);
+      if (operation === 'me') service.me('session-token').subscribe(response);
+      if (operation === 'deleteAccount') service.deleteAccount('clave actual', 'session-token').subscribe(response);
+      const request = http.expectOne(`${environment.apiUrl}/account/${operation === 'deleteAccount' ? 'me' : operation}`);
+      expect(request.request.method).toBe(operation === 'me' ? 'GET' : operation === 'deleteAccount' ? 'DELETE' : 'POST');
+      expect(request.request.headers.get('Authorization')).toBe(operation === 'confirmEmail' ? null : 'Bearer session-token');
+      expect(request.request.body).toEqual(operation === 'confirmEmail' ? { token: 'email-token' } : operation === 'deleteAccount' ? { currentPassword: 'clave actual' } : null);
+      expect(request.request.params.keys()).toEqual([]);
+      expect(request.request.responseType).toBe(operation === 'me' ? 'json' : 'text');
+      const body = operation === 'me' ? { username: 'ana', emailConfirmed: false } : 'ok';
+      request.flush(body);
+      expect(response).toHaveBeenCalledOnceWith(body);
+      http.verify();
+    });
+  }
+
   it('envía el correo de recuperación en el cuerpo JSON sin parámetros en la URL', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
