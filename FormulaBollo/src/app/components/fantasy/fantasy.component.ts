@@ -132,11 +132,11 @@ export class FantasyComponent {
     },
     {
       title: 'Sistema de puntuación',
-      summary: 'Puntos por posición, vuelta rápida y pole; sin puntos por DNF o no participar',
+      summary: 'Puntos por posición, vuelta rápida y pole; sin puntos por DNF (salvo los de la pole) o no participar',
       rules: [
         'Los puntos de los pilotos se definirán dependiendo de su rendimiento en la carrera.',
         'Cuanto más arriba quede el piloto más puntos obtendrán al igual que si tiene la vuelta rápida o haya obtenido una pole.',
-        'No obtendrá puntos si consiguió hacer un DNF o si ni siquiera participó.'
+        'No obtendrá puntos si consiguió hacer un DNF, salvo los 3 de la pole, o si ni siquiera participó.'
       ],
       image: 'fantasy/fantasyHowToPlay3.avif?v=2',
       imageLight: 'fantasy/fantasyHowToPlay3-light.avif?v=2',

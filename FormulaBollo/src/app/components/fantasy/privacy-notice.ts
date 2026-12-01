@@ -1,2 +1,2 @@
-// TEXTO LEGAL: LO REDACTA EL TITULAR Y ESTÁ PENDIENTE.
-export const LEGAL_NOTICE_TEXT = '';
+// Texto redactado por el titular.
+export const LEGAL_NOTICE_TEXT = 'Responsable: Fernando Ruiz, correo ferenandoruiz@gmail.com. Usamos tu usuario, tu correo y tu contraseña, guardada cifrada, solo para que juegues a Fantasy. Conservamos estos datos mientras exista tu cuenta. Para borrar tu cuenta, usa el botón «Eliminar mi cuenta» de la aplicación; tus datos se anonimizan y tus elecciones se conservan de forma anónima. Para ejercer tus derechos, escribe a ferenandoruiz@gmail.com.';
