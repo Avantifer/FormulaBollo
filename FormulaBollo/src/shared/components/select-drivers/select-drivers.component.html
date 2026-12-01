@@ -1,6 +1,6 @@
 <form [formGroup]="driversForm">
 	<p-select
-		ariaLabel="Piloto"
+		[ariaLabel]="ariaLabel"
 		formControlName="driver"
 		[options]="drivers()"
 		optionLabel="name"

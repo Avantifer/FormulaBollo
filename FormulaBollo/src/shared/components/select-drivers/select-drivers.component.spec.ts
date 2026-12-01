@@ -88,6 +88,10 @@ describe('SelectDriversComponent', () => {
     fixture.detectChanges();
     expect(component.driversForm.get('driver')!.value).toBe(first);
     expect(emit).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('driverId', undefined);
+    fixture.detectChanges();
+    expect(component.driversForm.get('driver')!.value).toBeNull();
+    expect(emit).not.toHaveBeenCalled();
     fixture.componentRef.setInput('driverId', 999);
     fixture.detectChanges();
     expect(component.driversForm.get('driver')!.value).toBeNull();

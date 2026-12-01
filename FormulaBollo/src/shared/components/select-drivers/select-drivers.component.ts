@@ -26,13 +26,14 @@ export class SelectDriversComponent {
 
   @Output() driverChanged = new EventEmitter<Driver>();
   @Input() position?: number;
+  @Input() ariaLabel = 'Piloto';
   private _driverId?: number;
 
   @Input()
   set driverId(value: number | undefined) {
     this._driverId = value;
 
-    if (this.drivers().length && value !== undefined) {
+    if (this.drivers().length) {
       const selected = this.drivers().find(driver => driver.id === value);
       this.driversForm.get('driver')?.setValue(selected ?? null, { emitEvent: false });
     }
