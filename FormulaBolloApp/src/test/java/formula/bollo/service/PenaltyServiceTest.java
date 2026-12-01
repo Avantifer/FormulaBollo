@@ -33,8 +33,8 @@ import formula.bollo.entity.PenaltySeverity;
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.PenaltyImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.PenaltyMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.PenaltyDTO;
 import formula.bollo.model.PenaltySeverityDTO;
@@ -53,10 +53,10 @@ class PenaltyServiceTest {
     private PenaltyRepository penaltyRepository;
 
     @Mock
-    private PenaltyImpl penaltyImpl;
+    private PenaltyMapper penaltyMapper;
 
     @Mock
-    private DriverImpl driverImpl;
+    private DriverMapper driverMapper;
 
     @Test
     void savePenaltiesNoReason() {
@@ -74,7 +74,7 @@ class PenaltyServiceTest {
         PenaltySeverity penaltySeverity = new PenaltySeverity(1L, "Leve");
         Penalty penalty = new Penalty(1L, race, driver, "", penaltySeverity, season);
 
-        when(penaltyImpl.penaltyDTOToPenalty(any())).thenReturn(penalty);
+        when(penaltyMapper.penaltyDTOToPenalty(any())).thenReturn(penalty);
         penaltyService.savePenalties(Arrays.asList(penaltyDTO), 1, 1, 1);
 
         verify(penaltyRepository, times(0)).save(any());
@@ -96,7 +96,7 @@ class PenaltyServiceTest {
         PenaltySeverity penaltySeverity = new PenaltySeverity(1L, "Leve");
         Penalty penalty = new Penalty(1L, race, driver, "Razon", penaltySeverity, season);
 
-        when(penaltyImpl.penaltyDTOToPenalty(any())).thenReturn(penalty);
+        when(penaltyMapper.penaltyDTOToPenalty(any())).thenReturn(penalty);
         penaltyService.savePenalties(Arrays.asList(penaltyDTO), 1, 1, 1);
 
         verify(penaltyRepository, times(1)).save(any());
@@ -114,7 +114,7 @@ class PenaltyServiceTest {
             case "severity" -> invalid.setPenaltySeverity(null);
             case "season" -> invalid.setSeason(null);
         }
-        when(penaltyImpl.penaltyDTOToPenalty(valid)).thenReturn(penalty());
+        when(penaltyMapper.penaltyDTOToPenalty(valid)).thenReturn(penalty());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> penaltyService.savePenalties(List.of(valid, invalid), 1, 1, 1));
@@ -130,7 +130,7 @@ class PenaltyServiceTest {
         Penalty saved = penalty();
         saved.setId(13L);
         Penalty previous = penalty();
-        when(penaltyImpl.penaltyDTOToPenalty(input)).thenReturn(saved);
+        when(penaltyMapper.penaltyDTOToPenalty(input)).thenReturn(saved);
         when(penaltyRepository.findByDriverAndRaceAndSeverity(1, 1, 1, 2)).thenReturn(List.of(previous));
 
         penaltyService.savePenalties(List.of(input), 1, 1, 1);
@@ -160,7 +160,7 @@ class PenaltyServiceTest {
     @Test
     void mismatchedRequestScopeDoesNotDeleteAnything() {
         PenaltyDTO input = penaltyDTO();
-        when(penaltyImpl.penaltyDTOToPenalty(input)).thenReturn(penalty());
+        when(penaltyMapper.penaltyDTOToPenalty(input)).thenReturn(penalty());
 
         assertThrows(ResponseStatusException.class,
                 () -> penaltyService.savePenalties(List.of(input), 9, 1, 1));
@@ -171,7 +171,7 @@ class PenaltyServiceTest {
     @Test
     void mismatchedRequestSeverityDoesNotTouchRepository() {
         PenaltyDTO input = penaltyDTO();
-        when(penaltyImpl.penaltyDTOToPenalty(input)).thenReturn(penalty());
+        when(penaltyMapper.penaltyDTOToPenalty(input)).thenReturn(penalty());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> penaltyService.savePenalties(List.of(input), 1, 1, 2));

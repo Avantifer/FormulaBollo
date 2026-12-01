@@ -28,7 +28,6 @@ import formula.bollo.entity.PenaltySeverity;
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
-import formula.bollo.impl.PenaltyImpl;
 import formula.bollo.mapper.PenaltyMapper;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.service.PenaltyService;
@@ -45,7 +44,7 @@ import jakarta.persistence.EntityManager;
         "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PenaltyController.class, PenaltyService.class, PenaltyImpl.class, PenaltyControllerJpaTest.MappersConfig.class})
+@Import({PenaltyController.class, PenaltyService.class, PenaltyControllerJpaTest.MappersConfig.class})
 @Execution(ExecutionMode.SAME_THREAD)
 class PenaltyControllerJpaTest {
     @TestConfiguration

@@ -28,8 +28,8 @@ import formula.bollo.entity.Result;
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Sprint;
 import formula.bollo.enums.PositionChange;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.DriverPointsDTO;
 import formula.bollo.model.ResultDTO;
@@ -49,18 +49,18 @@ public class ResultService {
     private ResultRepository resultRepository;
     private SprintRepository sprintRepository;
 
-    private ResultImpl resultImpl;
-    private DriverImpl driverImpl;
+    private ResultMapper resultMapper;
+    private DriverMapper driverMapper;
 
     public ResultService(
             ResultRepository resultRepository,
             SprintRepository sprintRepository,
-            ResultImpl resultImpl,
-            DriverImpl driverImpl) {
+            ResultMapper resultMapper,
+            DriverMapper driverMapper) {
         this.resultRepository = resultRepository;
         this.sprintRepository = sprintRepository;
-        this.resultImpl = resultImpl;
-        this.driverImpl = driverImpl;
+        this.resultMapper = resultMapper;
+        this.driverMapper = driverMapper;
     }
 
     /**
@@ -236,7 +236,7 @@ public class ResultService {
      */
     private void setTotalResultPointsByDriver(List<Result> results, Map<DriverDTO, Integer> totalPointsByDriver) {
         results.stream().forEach((Result result) -> {
-            DriverDTO driverDTO = driverImpl.driverToDriverDTO(result.getDriver());
+            DriverDTO driverDTO = driverMapper.driverToDriverDTO(result.getDriver());
             int points = ResultPoints.calculate(result);
 
             addPointsToDriver(driverDTO, points, totalPointsByDriver);
@@ -251,7 +251,7 @@ public class ResultService {
      */
     private void setTotalSprintsPointsByDriver(List<Sprint> sprints, Map<DriverDTO, Integer> totalPointsByDriver) {
         sprints.stream().forEach((Sprint sprint) -> {
-            DriverDTO driverDTO = driverImpl.driverToDriverDTO(sprint.getDriver());
+            DriverDTO driverDTO = driverMapper.driverToDriverDTO(sprint.getDriver());
             int points = 0;
 
             if (sprint.getPosition() != null) {
@@ -335,7 +335,7 @@ public class ResultService {
             return ResponseEntity.badRequest().body("El lote de resultados no es valido");
         }
 
-        List<Result> resultsToSave = this.resultImpl.convertResultsDTOToResults(resultDTOs);
+        List<Result> resultsToSave = this.resultMapper.convertResultsDTOToResults(resultDTOs);
         resultsToSave.forEach(result -> result.setId(null));
 
         try {

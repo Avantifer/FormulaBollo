@@ -37,8 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import formula.bollo.config.CacheConfig;
 import formula.bollo.config.WebSocketConfig.CacheWebSocketHandler;
 import formula.bollo.entity.Cache;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.StatisticsHeadToHeadDTO;
 import formula.bollo.repository.CacheRepository;
 import formula.bollo.repository.ResultRepository;
@@ -68,7 +68,7 @@ class CachePublicationJpaTest {
         @Bean CacheWebSocketHandler socket() { return mock(CacheWebSocketHandler.class); }
         @Bean ResultService resultService() {
             return new ResultService(mock(ResultRepository.class), mock(SprintRepository.class),
-                    mock(ResultImpl.class), mock(DriverImpl.class));
+                    mock(ResultMapper.class), mock(DriverMapper.class));
         }
     }
 

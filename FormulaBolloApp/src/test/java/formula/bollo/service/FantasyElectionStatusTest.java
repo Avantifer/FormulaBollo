@@ -21,7 +21,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.controller.FantasyController;
-import formula.bollo.impl.*;
+import formula.bollo.mapper.TeamMapper;
+import formula.bollo.mapper.FantasyPriceMapper;
+import formula.bollo.mapper.FantasyElectionMapper;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.repository.*;
 
 class FantasyElectionStatusTest {
@@ -35,11 +39,11 @@ class FantasyElectionStatusTest {
             .withBean(FantasyPriceTeamRepository.class, () -> mock(FantasyPriceTeamRepository.class))
             .withBean(FantasyPointsDriverRepository.class, () -> mock(FantasyPointsDriverRepository.class))
             .withBean(FantasyPointsTeamRepository.class, () -> mock(FantasyPointsTeamRepository.class))
-            .withBean(FantasyElectionImpl.class, () -> mock(FantasyElectionImpl.class))
-            .withBean(FantasyPriceImpl.class, () -> mock(FantasyPriceImpl.class))
-            .withBean(AccountImpl.class, () -> mock(AccountImpl.class))
-            .withBean(DriverImpl.class, () -> mock(DriverImpl.class))
-            .withBean(TeamImpl.class, () -> mock(TeamImpl.class))
+            .withBean(FantasyElectionMapper.class, () -> mock(FantasyElectionMapper.class))
+            .withBean(FantasyPriceMapper.class, () -> mock(FantasyPriceMapper.class))
+            .withBean(AccountMapper.class, () -> mock(AccountMapper.class))
+            .withBean(DriverMapper.class, () -> mock(DriverMapper.class))
+            .withBean(TeamMapper.class, () -> mock(TeamMapper.class))
             .withBean(Clock.class, Clock::systemUTC);
 
     @Test

@@ -39,11 +39,11 @@ import formula.bollo.entity.FantasyPriceDriver;
 import formula.bollo.entity.FantasyPriceTeam;
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Result;
-import formula.bollo.impl.AccountImpl;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.TeamImpl;
-import formula.bollo.impl.FantasyElectionImpl;
-import formula.bollo.impl.FantasyPriceImpl;
+import formula.bollo.mapper.AccountMapper;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.TeamMapper;
+import formula.bollo.mapper.FantasyElectionMapper;
+import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.FantasyElectionDTO;
 import formula.bollo.model.FantasyClasificationDTO;
@@ -86,11 +86,11 @@ public class FantasyService {
     private FantasyPointsDriverRepository fantasyPointsDriverRepository;
     private FantasyPointsTeamRepository fantasyPointsTeamRepository;
 
-    private FantasyElectionImpl fantasyElectionImpl;
-    private FantasyPriceImpl fantasyPriceImpl;
-    private AccountImpl accountImpl;
-    private final DriverImpl driverImpl;
-    private final TeamImpl teamImpl;
+    private FantasyElectionMapper fantasyElectionMapper;
+    private FantasyPriceMapper fantasyPriceMapper;
+    private AccountMapper accountMapper;
+    private final DriverMapper driverMapper;
+    private final TeamMapper teamMapper;
 
     public FantasyService(
             AccountRepository accountRepository,
@@ -101,11 +101,11 @@ public class FantasyService {
             FantasyPriceTeamRepository fantasyPriceTeamRepository,
             FantasyPointsDriverRepository fantasyPointsDriverRepository,
             FantasyPointsTeamRepository fantasyPointsTeamRepository,
-            FantasyElectionImpl fantasyElectionImpl,
-            FantasyPriceImpl fantasyPriceImpl,
-            AccountImpl accountImpl,
-            DriverImpl driverImpl,
-            TeamImpl teamImpl,
+            FantasyElectionMapper fantasyElectionMapper,
+            FantasyPriceMapper fantasyPriceMapper,
+            AccountMapper accountMapper,
+            DriverMapper driverMapper,
+            TeamMapper teamMapper,
             Clock clock,
             @Value("${fantasy.election.enabled:false}") boolean electionEnabled) {
         this.accountRepository = accountRepository;
@@ -116,11 +116,11 @@ public class FantasyService {
         this.fantasyPriceTeamRepository = fantasyPriceTeamRepository;
         this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
         this.fantasyPointsTeamRepository = fantasyPointsTeamRepository;
-        this.fantasyElectionImpl = fantasyElectionImpl;
-        this.fantasyPriceImpl = fantasyPriceImpl;
-        this.accountImpl = accountImpl;
-        this.driverImpl = driverImpl;
-        this.teamImpl = teamImpl;
+        this.fantasyElectionMapper = fantasyElectionMapper;
+        this.fantasyPriceMapper = fantasyPriceMapper;
+        this.accountMapper = accountMapper;
+        this.driverMapper = driverMapper;
+        this.teamMapper = teamMapper;
         this.clock = clock;
         this.electionEnabled = electionEnabled;
     }
@@ -439,9 +439,9 @@ public class FantasyService {
         }
         validateElectionBudget(fantasyElectionDTO, race);
         // El propietario y el id de la elección se resuelven en el servidor.
-        fantasyElectionDTO.setAccount(this.accountImpl.accountToAccountDTO(account));
+        fantasyElectionDTO.setAccount(this.accountMapper.accountToAccountDTO(account));
         fantasyElectionDTO.setId(null);
-        FantasyElection fantasyElection = this.fantasyElectionImpl
+        FantasyElection fantasyElection = this.fantasyElectionMapper
                 .fantasyElectionDTOToFantasyElection(fantasyElectionDTO);
         fantasyElection.setAccount(account);
         fantasyElection.setRace(race);
@@ -787,7 +787,7 @@ public class FantasyService {
      *         points, average points and price change percentage
      */
     public List<FantasyPriceDriverDTO> getAllDriverPrices(Integer raceId) {
-        List<FantasyPriceDriverDTO> fantasyPriceDriverDTOs = this.fantasyPriceImpl
+        List<FantasyPriceDriverDTO> fantasyPriceDriverDTOs = this.fantasyPriceMapper
                 .convertFantasyPriceDriverToFantasyPriceDriverDTO(
                         this.fantasyPriceDriverRepository.findByRaceId(raceId));
         // Puntos y variación de precio se calculan con las carreras anteriores de la temporada, no con todas.
@@ -829,7 +829,7 @@ public class FantasyService {
      *         average points and price change percentage
      */
     public List<FantasyPriceTeamDTO> getAllTeamPrices(Integer raceId) {
-        List<FantasyPriceTeamDTO> fantasyPriceTeamDTOs = this.fantasyPriceImpl
+        List<FantasyPriceTeamDTO> fantasyPriceTeamDTOs = this.fantasyPriceMapper
                 .convertFantasyPriceTeamToFantasyPriceTeamDTO(this.fantasyPriceTeamRepository.findByRaceId(raceId));
         // Puntos y variación de precio se calculan con las carreras anteriores de la temporada, no con todas.
         List<Race> previousRaces = this.raceRepository.findById(raceId.longValue()).map(this::racesBefore)
@@ -893,19 +893,19 @@ public class FantasyService {
             Long raceId = election.getRace().getId();
             List<FantasyClasificationDriverPickDTO> driverPicks = new ArrayList<>();
             for (Driver driver : List.of(election.getDriverOne(), election.getDriverTwo(), election.getDriverThree())) {
-                drivers.computeIfAbsent(driver.getId(), id -> this.driverImpl.driverToDriverDTO(driver));
+                drivers.computeIfAbsent(driver.getId(), id -> this.driverMapper.driverToDriverDTO(driver));
                 driverPicks.add(new FantasyClasificationDriverPickDTO(driver.getId(),
                         driverPoints.getOrDefault(new FantasyPickKey(raceId, driver.getId()), 0)));
             }
             List<FantasyClasificationTeamPickDTO> teamPicks = new ArrayList<>();
             for (Team team : List.of(election.getTeamOne(), election.getTeamTwo())) {
-                teams.computeIfAbsent(team.getId(), id -> this.teamImpl.teamToTeamDTO(team));
+                teams.computeIfAbsent(team.getId(), id -> this.teamMapper.teamToTeamDTO(team));
                 teamPicks.add(new FantasyClasificationTeamPickDTO(team.getId(),
                         teamPoints.getOrDefault(new FantasyPickKey(raceId, team.getId()), 0)));
             }
             int points = driverPicks.stream().mapToInt(FantasyClasificationDriverPickDTO::getPoints).sum()
                     + teamPicks.stream().mapToInt(FantasyClasificationTeamPickDTO::getPoints).sum();
-            entries.add(new FantasyClasificationEntryDTO(raceId, this.accountImpl.accountToAccountDTO(election.getAccount()),
+            entries.add(new FantasyClasificationEntryDTO(raceId, this.accountMapper.accountToAccountDTO(election.getAccount()),
                     points, driverPicks, teamPicks));
         }
         entries.sort(Comparator.comparingInt((FantasyClasificationEntryDTO entry) -> raceOrder.get(entry.getRaceId()))
@@ -933,7 +933,7 @@ public class FantasyService {
         Optional<FantasyElection> fantasyElection = this.fantasyElectionRepository.findByUserIdAndRaceId(
                 account.getId().intValue(), raceId);
         return fantasyElection.isPresent()
-                ? this.fantasyElectionImpl.fantasyElectionToFantasyElectionDTO(fantasyElection.get())
+                ? this.fantasyElectionMapper.fantasyElectionToFantasyElectionDTO(fantasyElection.get())
                 : null;
     }
 }

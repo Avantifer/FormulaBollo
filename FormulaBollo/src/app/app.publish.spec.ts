@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterOutlet, Routes } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { merge, of, Subject, Subscription, switchMap } from 'rxjs';
-import { environment } from '../enviroments/enviroment';
+import { environment } from '../environments/environment';
 import { CacheService } from '../shared/services/cache.service';
 import { ImageService } from '../shared/services/image.service';
 import { WebSocketService } from '../shared/services/websocket.service';

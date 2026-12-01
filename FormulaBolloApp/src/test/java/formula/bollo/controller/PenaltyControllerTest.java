@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.config.ResponseStatusExceptionHandler;
-import formula.bollo.impl.PenaltyImpl;
+import formula.bollo.mapper.PenaltyMapper;
 import formula.bollo.model.PenaltyDTO;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.service.PenaltyService;
@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class PenaltyControllerTest {
     private final PenaltyRepository repository = mock(PenaltyRepository.class);
-    private final PenaltyImpl mapper = mock(PenaltyImpl.class);
+    private final PenaltyMapper mapper = mock(PenaltyMapper.class);
     private final PenaltyService service = mock(PenaltyService.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;

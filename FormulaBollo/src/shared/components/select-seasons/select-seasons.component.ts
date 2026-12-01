@@ -3,7 +3,7 @@ import { Subscription } from 'rxjs';
 import { Component, EventEmitter, inject, input, Input, Output, SimpleChanges, signal, WritableSignal } from '@angular/core';
 import { Season } from '../../models/season';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { SelectModule } from 'primeng/select';
 import { SeasonApiService } from '../../services/api/season-api.service';
 import { Router } from '@angular/router';

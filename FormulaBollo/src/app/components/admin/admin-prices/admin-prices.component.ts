@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { Subscription } from 'rxjs';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { AdminPriceEntry, AdminPricesUpdate } from '../../../../shared/models/admin-prices';
 import { Race } from '../../../../shared/models/race';

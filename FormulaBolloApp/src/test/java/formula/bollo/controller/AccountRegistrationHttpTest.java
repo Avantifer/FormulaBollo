@@ -30,7 +30,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.config.JwtConfig;
 import formula.bollo.entity.Account;
-import formula.bollo.impl.AccountImpl;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.repository.AccountRepository;
 import formula.bollo.service.AccountService;
@@ -178,13 +177,13 @@ class AccountRegistrationHttpTest {
     @TestConfiguration
     static class Config {
         @Bean AccountRepository repository() { return mock(AccountRepository.class); }
-        @Bean AccountImpl mapper() { return new AccountImpl(Mappers.getMapper(AccountMapper.class)); }
+        @Bean AccountMapper mapper() { return Mappers.getMapper(AccountMapper.class); }
         @Bean JwtConfig jwt() { return mock(JwtConfig.class); }
         @Bean EmailService email() { return mock(EmailService.class); }
         // Una instancia por test, configurada por Spring; no se llama a nuevas firmas ni se comparte el contador.
         @Bean @Scope("prototype")
-        AccountService service(AccountRepository repository, AccountImpl mapper, JwtConfig jwt, EmailService email) {
-            return new AccountService(repository, mapper, jwt, email, Runnable::run);
+        AccountService service(AccountRepository repository, AccountMapper mapper, JwtConfig jwt, EmailService email) {
+            return new AccountService(repository, mapper, jwt, email, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         }
     }
 }

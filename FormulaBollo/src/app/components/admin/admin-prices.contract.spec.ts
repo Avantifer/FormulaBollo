@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MessageService } from 'primeng/api';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { SelectRacesComponent } from '../../../shared/components/select-races/select-races.component';
 import { Race } from '../../../shared/models/race';
 import { AuthJWTService } from '../../../shared/services/authJWT.service';

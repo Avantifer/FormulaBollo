@@ -18,9 +18,9 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.server.ResponseStatusException;
 
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
-import formula.bollo.impl.SprintImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
+import formula.bollo.mapper.SprintMapper;
 import formula.bollo.model.*;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
@@ -28,10 +28,10 @@ import formula.bollo.repository.SprintRepository;
 class ResultBatchValidationTest {
     private final ResultRepository results = mock(ResultRepository.class);
     private final SprintRepository sprints = mock(SprintRepository.class);
-    private final ResultImpl resultImpl = mock(ResultImpl.class);
-    private final SprintImpl sprintImpl = mock(SprintImpl.class);
-    private final ResultService resultService = new ResultService(results, sprints, resultImpl, mock(DriverImpl.class));
-    private final SprintService sprintService = new SprintService(sprints, sprintImpl);
+    private final ResultMapper resultMapper = mock(ResultMapper.class);
+    private final SprintMapper sprintMapper = mock(SprintMapper.class);
+    private final ResultService resultService = new ResultService(results, sprints, resultMapper, mock(DriverMapper.class));
+    private final SprintService sprintService = new SprintService(sprints, sprintMapper);
 
     static Stream<Consumer<ResultDTO>> invalidEntries() {
         return Stream.of(
@@ -89,7 +89,7 @@ class ResultBatchValidationTest {
 
         assertAll(reason,
                 () -> assertEquals(400, response.getStatusCode().value()),
-                () -> verifyNoInteractions(results, resultImpl));
+                () -> verifyNoInteractions(results, resultMapper));
     }
 
     @Test
@@ -104,7 +104,7 @@ class ResultBatchValidationTest {
 
         assertAll(
                 () -> assertEquals(400, response.getStatusCode().value()),
-                () -> verifyNoInteractions(sprints, sprintImpl));
+                () -> verifyNoInteractions(sprints, sprintMapper));
     }
 
     @ParameterizedTest
@@ -119,7 +119,7 @@ class ResultBatchValidationTest {
         batch.get(bonusOnDnf ? 7 : 0).setPole(1);
         List<formula.bollo.entity.Result> mapped = batch.stream()
                 .map(dto -> new formula.bollo.entity.Result()).toList();
-        when(resultImpl.convertResultsDTOToResults(batch)).thenReturn(mapped);
+        when(resultMapper.convertResultsDTOToResults(batch)).thenReturn(mapped);
 
         assertEquals(200, resultService.saveResults(batch).getStatusCode().value());
         verify(results).saveAllAndFlush(mapped);
@@ -132,7 +132,7 @@ class ResultBatchValidationTest {
                         id <= 6 ? new SprintPositionDTO(id + 10, (int) id, 9 - (int) id) : null)).toList();
         List<formula.bollo.entity.Sprint> mapped = batch.stream()
                 .map(dto -> new formula.bollo.entity.Sprint()).toList();
-        when(sprintImpl.convertSprintsDTOToSprints(batch)).thenReturn(mapped);
+        when(sprintMapper.convertSprintsDTOToSprints(batch)).thenReturn(mapped);
 
         assertEquals(200, sprintService.saveSprints(batch).getStatusCode().value());
         verify(sprints).saveAllAndFlush(mapped);
@@ -144,7 +144,7 @@ class ResultBatchValidationTest {
         ResultDTO invalid = result(2L);
         invalidate.accept(invalid);
         assertEquals(400, resultService.saveResults(List.of(result(1L), invalid)).getStatusCode().value());
-        verifyNoInteractions(results, resultImpl);
+        verifyNoInteractions(results, resultMapper);
     }
 
     @ParameterizedTest
@@ -156,7 +156,7 @@ class ResultBatchValidationTest {
         SprintDTO invalidSprint = new SprintDTO(null, invalid.getRace(), invalid.getDriver(),
                 invalid.getPosition() == null ? null : new SprintPositionDTO());
         assertEquals(400, sprintService.saveSprints(List.of(valid, invalidSprint)).getStatusCode().value());
-        verifyNoInteractions(sprints, sprintImpl);
+        verifyNoInteractions(sprints, sprintMapper);
     }
 
     @Test
@@ -167,7 +167,7 @@ class ResultBatchValidationTest {
         for (List<SprintDTO> batch : Arrays.asList(null, List.<SprintDTO>of(), Arrays.<SprintDTO>asList((SprintDTO) null))) {
             assertEquals(400, sprintService.saveSprints(batch).getStatusCode().value());
         }
-        verifyNoInteractions(results, sprints, resultImpl, sprintImpl);
+        verifyNoInteractions(results, sprints, resultMapper, sprintMapper);
     }
 
     @Test

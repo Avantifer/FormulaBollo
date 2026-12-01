@@ -4,7 +4,7 @@ import { driverPointsFixture, provideComponentTesting } from '../../../../testin
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
 import { DriverPoints } from '../../../../shared/models/driverPoints';
-import { environment } from '../../../../enviroments/enviroment';
+import { environment } from '../../../../environments/environment';
 import { HomeDriversComponent } from './home-drivers.component';
 
 // Empty/error and single-driver fallback regressions are covered in frontend-regressions.spec.ts.

@@ -21,7 +21,6 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
 import formula.bollo.entity.*;
-import formula.bollo.impl.*;
 import formula.bollo.mapper.*;
 import formula.bollo.model.*;
 import formula.bollo.repository.*;
@@ -60,9 +59,9 @@ class StatisticsServiceJpaTest {
 
     @BeforeEach
     void createServices() {
-        DriverImpl driverMapper = new DriverImpl(Mappers.getMapper(DriverMapper.class));
-        TeamImpl teamMapper = new TeamImpl(Mappers.getMapper(TeamMapper.class));
-        ResultImpl resultMapper = new ResultImpl(Mappers.getMapper(ResultMapper.class));
+        DriverMapper driverMapper = Mappers.getMapper(DriverMapper.class);
+        TeamMapper teamMapper = Mappers.getMapper(TeamMapper.class);
+        ResultMapper resultMapper = Mappers.getMapper(ResultMapper.class);
         resultService = new ResultService(results, sprints, resultMapper, driverMapper);
         driverService = new DriverService(results, championships, penalties, sprints, driverMapper, resultMapper,
                 resultService);
@@ -123,7 +122,7 @@ class StatisticsServiceJpaTest {
                 assertThat(info.getLast5Results().getFirst().getHasFastLap()).isEqualTo(1);
             }
             case "race results by team" -> {
-                ResultImpl mapper = new ResultImpl(Mappers.getMapper(ResultMapper.class));
+                ResultMapper mapper = Mappers.getMapper(ResultMapper.class);
                 var raceTeams = resultService.orderResultsByPointsByTeams(
                         mapper.convertResultsToResultsDTO(results.findByRaceId(last.getId().intValue())));
                 assertThat(raceTeams).filteredOn(row -> row.getResults().getFirst().getDriver().getTeam().getName().equals("Alpha"))
@@ -158,7 +157,7 @@ class StatisticsServiceJpaTest {
                         () -> assertThat(board(records.getTeamRecords(), "teamPoints").getValue().intValue()).isEqualTo(69));
             }
             case "agreement" -> {
-                ResultImpl mapper = new ResultImpl(Mappers.getMapper(ResultMapper.class));
+                ResultMapper mapper = Mappers.getMapper(ResultMapper.class);
                 int raceTotal = List.of(opening, last).stream().mapToInt(r -> resultService.orderResultsByPointsByTeams(
                         mapper.convertResultsToResultsDTO(results.findByRaceId(r.getId().intValue()))).stream()
                         .filter(row -> row.getResults().getFirst().getDriver().getTeam().getId().equals(alpha.getId()))
@@ -213,7 +212,7 @@ class StatisticsServiceJpaTest {
         result(ana, last, null, 1, 0);
         result(bea, last, position(15, 0), 0, 0);
         flushAndClear();
-        TeamImpl teamMapper = new TeamImpl(Mappers.getMapper(TeamMapper.class));
+        TeamMapper teamMapper = Mappers.getMapper(TeamMapper.class);
         // Both have 26 now; before the DNF bonus Ana/Alpha had 25 and Bea/Beta 26.
         List<DriverPointsDTO> standings = resultService.getTotalResultsPerDriver(1, null);
         DriverPointsDTO a = standings.stream().filter(entry -> entry.getDriver().getId().equals(ana.getId())).findFirst().orElseThrow();

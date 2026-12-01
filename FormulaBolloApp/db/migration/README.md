@@ -1,5 +1,8 @@
 # Migración de esquema V001
 
+> **V001 está archivada** en `db/migration/archive/` (decisión D9) y **no se ejecuta en producción**: solo sirve para
+> reconstruir una base con el esquema anterior. Las rutas de abajo ya apuntan a esa carpeta.
+>
 > **No la ejecutes en producción.** El volcado del 18/11/2026 muestra que producción ya tiene el esquema nuevo
 > (lo generó Hibernate): V001 falla con `ERROR 1060 Duplicate column name 'year'`. Solo sirve para una base que
 > siga con el esquema anterior. Antes de lanzarla, comprueba que `SHOW COLUMNS FROM season LIKE 'year'` no
@@ -13,8 +16,8 @@ con el que esperan las entidades JPA del código actual.
 
 | Fichero | Qué hace |
 |---|---|
-| `V001__align_schema_with_code.sql` | Migración. No destructiva. |
-| `V001__rollback.sql` | Vuelta atrás al esquema original. |
+| `archive/V001__align_schema_with_code.sql` | Migración. No destructiva. |
+| `archive/V001__rollback.sql` | Vuelta atrás al esquema original. |
 
 ## Qué cambia
 
@@ -40,7 +43,7 @@ Cuando todo esté validado en producción se pueden eliminar a mano.
    ```
 2. Aplica la migración:
    ```bash
-   mariadb <base> < FormulaBolloApp/db/migration/V001__align_schema_with_code.sql
+   mariadb <base> < FormulaBolloApp/db/migration/archive/V001__align_schema_with_code.sql
    ```
 3. Comprueba:
    ```sql
@@ -82,7 +85,7 @@ primera columna ya creada) ni lances el rollback, que presupone la migración co
 ## Vuelta atrás
 
 ```bash
-mariadb <base> < FormulaBolloApp/db/migration/V001__rollback.sql
+mariadb <base> < FormulaBolloApp/db/migration/archive/V001__rollback.sql
 ```
 Válida justo tras migrar. Con datos nuevos escritos por la aplicación, las columnas `season_id`
 de esas filas están a NULL; el script las rellena desde la carrera donde puede (`result`,

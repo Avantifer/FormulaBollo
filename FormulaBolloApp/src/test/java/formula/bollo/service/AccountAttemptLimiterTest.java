@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import formula.bollo.config.JwtConfig;
 import formula.bollo.controller.AccountController;
 import formula.bollo.entity.Account;
-import formula.bollo.impl.AccountImpl;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.repository.AccountRepository;
 
 class AccountAttemptLimiterTest {
@@ -210,7 +210,7 @@ class AccountAttemptLimiterTest {
     void registrationDefaultWindowExpiresUsingTheInjectedTicker() throws Exception {
         var repository = mock(AccountRepository.class);
         when(repository.findByUsername("ana")).thenReturn(java.util.List.of(new Account()));
-        var service = new AccountService(repository, mock(AccountImpl.class), mock(JwtConfig.class), mock(EmailService.class), Runnable::run);
+        var service = new AccountService(repository, mock(AccountMapper.class), mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         ReflectionTestUtils.setField(service, "attemptLimiter", limiter);
         var mvc = MockMvcBuilders.standaloneSetup(new AccountController(service)).build();
         for (int i = 0; i < 10; i++) {

@@ -32,6 +32,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.test.context.web.WebAppConfiguration;
@@ -44,7 +46,10 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import formula.bollo.controller.*;
 import formula.bollo.entity.Account;
-import formula.bollo.impl.*;
+import formula.bollo.mapper.ResultMapper;
+import formula.bollo.mapper.FantasyPriceMapper;
+import formula.bollo.mapper.FantasyPointsMapper;
+import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.repository.*;
@@ -74,7 +79,7 @@ class JwtHttpSecurityTest {
     @Autowired WebApplicationContext context;
     @Autowired JwtConfig jwt;
     @Autowired AccountRepository repository;
-    @Autowired AccountImpl mapper;
+    @Autowired AccountMapper mapper;
     @Autowired AccountService service;
     @Autowired EmailService email;
     @Autowired ResultService results;
@@ -83,7 +88,15 @@ class JwtHttpSecurityTest {
     MockMvc mvc;
     Account user;
     Account admin;
-    final TruncatingBCryptPasswordEncoder encoder = new TruncatingBCryptPasswordEncoder();
+    @Autowired PasswordEncoder encoder;
+
+    @Test
+    void onePasswordEncoderBeanMatchesLegacyHashesIncludingLongPasswords() {
+        assertEquals(1, context.getBeansOfType(PasswordEncoder.class).size());
+        BCryptPasswordEncoder legacyEncoder = new BCryptPasswordEncoder();
+        assertTrue(encoder.matches("legacy-password", legacyEncoder.encode("legacy-password")));
+        assertTrue(encoder.matches("a".repeat(100), legacyEncoder.encode("a".repeat(72))));
+    }
 
     @BeforeEach
     void setup() {
@@ -97,9 +110,6 @@ class JwtHttpSecurityTest {
         when(repository.findById(1L)).thenReturn(Optional.of(user));
         when(repository.save(any(Account.class))).thenAnswer(i -> i.getArgument(0));
         when(results.deleteResults(anyInt())).thenReturn(ResponseEntity.ok("ok"));
-        when(results.saveResults(anyList())).thenReturn(ResponseEntity.ok("ok"));
-        when(fantasy.saveDriverTeamPoints(anyInt())).thenReturn(ResponseEntity.ok("ok"));
-        when(fantasy.saveDriverTeamPrices(anyInt())).thenReturn(ResponseEntity.ok("ok"));
         when(fantasy.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
         when(raceClose.closeRace(any())).thenReturn(ResponseEntity.ok("ok"));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -119,9 +129,24 @@ class JwtHttpSecurityTest {
                 .content("{\"password\":\"new-password\",\"currentPassword\":\"old\"}");
     }
 
+    @Test
+    void obsoleteAdminRoutesAreAbsentAndRaceCloseRemainsRouted() throws Exception {
+        String authorization = "Bearer " + session(admin);
+        assertAll(
+                () -> mvc.perform(route("POST", "/fantasy/saveDriverTeamPoints").header("Authorization", authorization))
+                        .andExpect(status().isNotFound()),
+                () -> mvc.perform(route("POST", "/fantasy/saveDriverTeamPrices").header("Authorization", authorization))
+                        .andExpect(status().isNotFound()),
+                () -> mvc.perform(route("PUT", "/results/save").header("Authorization", authorization))
+                        .andExpect(status().isNotFound()),
+                () -> mvc.perform(route("PUT", "/races/close").header("Authorization", authorization))
+                        .andExpect(status().isOk()));
+        verify(raceClose).closeRace(any());
+    }
+
     @ParameterizedTest
     @CsvSource({"DELETE,/results/delete", "POST,/cache/update", "GET,/account/security-probe",
-            "POST,/fantasy/saveDriverTeamPoints", "POST,/fantasy/saveDriverTeamPrices", "PUT,/results/save", "PUT,/races/close"})
+            "PUT,/races/close"})
     void adminMatrix(String method, String path) throws Exception {
         mvc.perform(route(method, path)).andExpect(status().isUnauthorized());
         mvc.perform(route(method, path).header("Authorization", "Bearer " + session(user)))
@@ -162,7 +187,7 @@ class JwtHttpSecurityTest {
     @ParameterizedTest
     @ValueSource(strings = {"http://localhost:4200", "https://formulabollo.es"})
     void normalUserOnAdminRouteIncludesCorsHeader(String origin) throws Exception {
-        mvc.perform(route("PUT", "/results/save").header("Origin", origin)
+        mvc.perform(route("PUT", "/races/close").header("Origin", origin)
                 .header("Authorization", "Bearer " + session(user)))
                 .andExpect(status().isForbidden())
                 .andExpect(header().stringValues("Access-Control-Allow-Origin", origin));
@@ -171,7 +196,7 @@ class JwtHttpSecurityTest {
     @ParameterizedTest
     @ValueSource(strings = {"http://localhost:4200", "https://formulabollo.es"})
     void allowedOriginCanPreflightAdminPutRoute(String origin) throws Exception {
-        mvc.perform(options("/results/save").servletPath("/results/save")
+        mvc.perform(options("/races/close").servletPath("/races/close")
                 .header("Origin", origin)
                 .header("Access-Control-Request-Method", "PUT")
                 .header("Access-Control-Request-Headers", "Authorization, Content-Type"))
@@ -185,7 +210,7 @@ class JwtHttpSecurityTest {
 
     @Test
     void foreignOriginCannotPreflightAdminPutRoute() throws Exception {
-        mvc.perform(options("/results/save").servletPath("/results/save")
+        mvc.perform(options("/races/close").servletPath("/races/close")
                 .header("Origin", "https://foreign.example")
                 .header("Access-Control-Request-Method", "PUT")
                 .header("Access-Control-Request-Headers", "Authorization, Content-Type"))
@@ -342,7 +367,7 @@ class JwtHttpSecurityTest {
 
     @ParameterizedTest
     @CsvSource({"DELETE,/results/delete", "POST,/cache/update", "GET,/account/security-probe",
-            "POST,/fantasy/saveDriverTeamPoints", "POST,/fantasy/saveFantasyElection", "PUT,/races/close"})
+            "POST,/fantasy/saveFantasyElection", "PUT,/races/close"})
     void recoveryCannotAuthenticateElsewhere(String method, String path) throws Exception {
         mvc.perform(route(method, path).content("{}")
                 .header("Authorization", "Bearer " + recovery(admin))).andExpect(status().isUnauthorized());
@@ -529,7 +554,7 @@ class JwtHttpSecurityTest {
     static class Config {
         @Bean Executor recoveryMailExecutor() { return Runnable::run; }
         @Bean AccountRepository repository() { return mock(AccountRepository.class); }
-        @Bean AccountImpl mapper() { return new AccountImpl(Mappers.getMapper(AccountMapper.class)); }
+        @Bean AccountMapper mapper() { return Mappers.getMapper(AccountMapper.class); }
         @Bean EmailService email() { return mock(EmailService.class); }
         @Bean ResultService results() { return mock(ResultService.class); }
         @Bean FantasyService fantasy() { return mock(FantasyService.class); }
@@ -543,7 +568,7 @@ class JwtHttpSecurityTest {
             };
         }
         @Bean ResultController resultController(ResultService service) {
-            return new ResultController(mock(ResultRepository.class), mock(ResultImpl.class), service);
+            return new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), service);
         }
         @Bean RaceCloseService raceClose() { return mock(RaceCloseService.class); }
         @Bean RaceCloseController raceCloseController(RaceCloseService service) {
@@ -553,12 +578,12 @@ class JwtHttpSecurityTest {
             return new CacheController(mock(CacheService.class), mock(CacheNotifier.class));
         }
         @Bean DriverController driverController() {
-            return new DriverController(mock(DriverRepository.class), mock(DriverImpl.class), mock(DriverService.class));
+            return new DriverController(mock(DriverRepository.class), mock(DriverMapper.class), mock(DriverService.class));
         }
         @Bean FantasyController fantasyController(FantasyService service) {
             return new FantasyController(mock(FantasyPointsDriverRepository.class), mock(FantasyPriceDriverRepository.class),
                     mock(FantasyPriceTeamRepository.class), mock(FantasyPointsTeamRepository.class),
-                    mock(FantasyPriceImpl.class), mock(FantasyPointsImpl.class), service);
+                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service);
         }
     }
 }

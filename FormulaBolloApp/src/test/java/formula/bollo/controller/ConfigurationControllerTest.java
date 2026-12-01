@@ -17,7 +17,6 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import formula.bollo.impl.ConfigurationImpl;
 import formula.bollo.mapper.ConfigurationMapper;
 import jakarta.persistence.EntityManager;
 
@@ -31,7 +30,7 @@ import jakarta.persistence.EntityManager;
         "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ ConfigurationController.class, ConfigurationImpl.class, ConfigurationControllerTest.Config.class })
+@Import({ ConfigurationController.class, ConfigurationControllerTest.Config.class })
 class ConfigurationControllerTest {
     private static final String ALL_CONFIGURATIONS = """
             [

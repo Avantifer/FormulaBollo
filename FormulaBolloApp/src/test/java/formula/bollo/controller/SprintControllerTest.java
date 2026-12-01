@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.config.ResponseStatusExceptionHandler;
 import formula.bollo.entity.Sprint;
-import formula.bollo.impl.SprintImpl;
+import formula.bollo.mapper.SprintMapper;
 import formula.bollo.model.*;
 import formula.bollo.repository.SprintRepository;
 import formula.bollo.service.SprintService;
@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class SprintControllerTest {
     private final SprintRepository repository = mock(SprintRepository.class);
-    private final SprintImpl mapper = mock(SprintImpl.class);
+    private final SprintMapper mapper = mock(SprintMapper.class);
     private final SprintService service = mock(SprintService.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;

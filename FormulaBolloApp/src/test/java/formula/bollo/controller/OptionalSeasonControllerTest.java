@@ -16,9 +16,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Season;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.RaceImpl;
-import formula.bollo.impl.TeamImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.RaceMapper;
+import formula.bollo.mapper.TeamMapper;
 import formula.bollo.repository.DriverRepository;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.TeamRepository;
@@ -30,7 +30,7 @@ class OptionalSeasonControllerTest {
     @Test
     void omittedDriverSeasonBehavesLikeZero() throws Exception {
         DriverRepository drivers = mock(DriverRepository.class);
-        DriverController controller = new DriverController(drivers, mock(DriverImpl.class), mock(DriverService.class));
+        DriverController controller = new DriverController(drivers, mock(DriverMapper.class), mock(DriverService.class));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         mvc.perform(get("/drivers/byTeamName").param("teamName", "Team")).andExpect(status().isOk());
@@ -48,7 +48,7 @@ class OptionalSeasonControllerTest {
     @Test
     void omittedTeamSeasonBehavesLikeZero() throws Exception {
         TeamRepository teams = mock(TeamRepository.class);
-        TeamController controller = new TeamController(teams, mock(DriverRepository.class), mock(TeamImpl.class),
+        TeamController controller = new TeamController(teams, mock(DriverRepository.class), mock(TeamMapper.class),
                 mock(TeamService.class));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).build();
 
@@ -63,7 +63,7 @@ class OptionalSeasonControllerTest {
     @Test
     void finishedAndPendingRacesUseRequestedSeasonAndChronologicalOrder() throws Exception {
         RaceRepository races = mock(RaceRepository.class);
-        RaceImpl mapper = mock(RaceImpl.class);
+        RaceMapper mapper = mock(RaceMapper.class);
         Season season = new Season(2L, "Season", 2, 2025);
         LocalDateTime date = LocalDateTime.of(2025, 1, 1, 0, 0);
         Race first = new Race(9L, "First", "", "", date, season, 1);

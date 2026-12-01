@@ -29,7 +29,7 @@ class CacheVersionInterceptorTest {
     private void complete(String method, int status, Exception error) {
         MockHttpServletResponse response = new MockHttpServletResponse();
         response.setStatus(status);
-        interceptor.afterCompletion(new MockHttpServletRequest(method, "/results/save"), response, new Object(), error);
+        interceptor.afterCompletion(new MockHttpServletRequest(method, "/races/close"), response, new Object(), error);
     }
 
     @ParameterizedTest

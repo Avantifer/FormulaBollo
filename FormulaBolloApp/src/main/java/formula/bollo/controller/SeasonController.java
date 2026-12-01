@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import formula.bollo.impl.SeasonImpl;
+import formula.bollo.mapper.SeasonMapper;
 import formula.bollo.model.SeasonDTO;
 import formula.bollo.repository.SeasonRepository;
 import formula.bollo.utils.Constants;
@@ -26,11 +26,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class SeasonController {
 
     private final SeasonRepository seasonRepository;
-    private final SeasonImpl seasonImpl;
+    private final SeasonMapper seasonMapper;
 
-    public SeasonController(SeasonRepository seasonRepository, SeasonImpl seasonImpl) {
+    public SeasonController(SeasonRepository seasonRepository, SeasonMapper seasonMapper) {
         this.seasonRepository = seasonRepository;
-        this.seasonImpl = seasonImpl;
+        this.seasonMapper = seasonMapper;
     }
 
     @Operation(summary = "Get all seasons", tags = Constants.TAG_SEASON)
@@ -38,7 +38,7 @@ public class SeasonController {
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getAllConfigurations() {
         log.info("Coger todas las temporadas");
-        return this.seasonImpl.convertSeasonsToSeasonsDTO(seasonRepository.findAll());
+        return this.seasonMapper.convertSeasonsToSeasonsDTO(seasonRepository.findAll());
     }
 
     @Operation(summary = "Get actual season", tags = Constants.TAG_SEASON)
@@ -46,7 +46,7 @@ public class SeasonController {
     @GetMapping(path = "/actual", produces = MediaType.APPLICATION_JSON_VALUE)
     public SeasonDTO getActualSeasonDTO() {
         log.info("Coger la temporada actual");
-        return this.seasonImpl.seasonToSeasonDTO(seasonRepository.findByNumber(Constants.ACTUAL_SEASON));
+        return this.seasonMapper.seasonToSeasonDTO(seasonRepository.findByNumber(Constants.ACTUAL_SEASON));
     }
 
     @Operation(summary = "Get seasons by Team's name", tags = Constants.TAG_SEASON)
@@ -54,7 +54,7 @@ public class SeasonController {
     @GetMapping(path = "/byTeamName", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getSeasonsByTeamName(@RequestParam String teamName) {
         log.info("Coger las temporadas del equipo " + teamName);
-        return this.seasonImpl.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByTeamName(teamName));
+        return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByTeamName(teamName));
     }
 
     @Operation(summary = "Get seasons by Driver's name", tags = Constants.TAG_SEASON)
@@ -62,7 +62,7 @@ public class SeasonController {
     @GetMapping(path = "/byDriverName", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getSeasonsByDriverName(@RequestParam String driverName) {
         log.info("Coger las temporadas del piloto " + driverName);
-        return this.seasonImpl.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByDriverName(driverName));
+        return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByDriverName(driverName));
     }
 
     @Operation(summary = "Get seasons of fantasy", tags = Constants.TAG_SEASON)
@@ -70,6 +70,6 @@ public class SeasonController {
     @GetMapping(path = "/fantasy", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> seasonsOfFantasy() {
         log.info("Coger las temporadas del fantasy");
-        return this.seasonImpl.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByFantasyElection());
+        return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByFantasyElection());
     }
 }

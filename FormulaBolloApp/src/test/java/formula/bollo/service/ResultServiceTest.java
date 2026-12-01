@@ -39,8 +39,8 @@ import formula.bollo.entity.Sprint;
 import formula.bollo.entity.SprintPosition;
 import formula.bollo.entity.Team;
 import formula.bollo.enums.PositionChange;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
+import formula.bollo.mapper.DriverMapper;
+import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.DriverPointsDTO;
 import formula.bollo.model.PositionDTO;
@@ -59,10 +59,10 @@ class ResultServiceTest {
     private ResultService resultService;
 
     @Mock
-    private DriverImpl driverImpl;
+    private DriverMapper driverMapper;
 
     @Mock
-    private ResultImpl resultImpl;
+    private ResultMapper resultMapper;
 
     @Mock
     private ResultRepository resultRepository;
@@ -87,7 +87,7 @@ class ResultServiceTest {
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
         Result result = new Result(1L, race, driver, null, 0, 0);
 
-        when(driverImpl.driverToDriverDTO(any())).thenReturn(driverDTO);
+        when(driverMapper.driverToDriverDTO(any())).thenReturn(driverDTO);
 
         List<DriverPointsDTO> resultList = resultService.setTotalPointsByDriver(Arrays.asList(result),
                 Collections.emptyList(), map);
@@ -115,7 +115,7 @@ class ResultServiceTest {
         TeamDTO teamDTO = new TeamDTO(1L, "Haas", "", "", seasonDTO);
         DriverDTO driverDTO = new DriverDTO(1L, "Avantifer", 2, "", seasonDTO, teamDTO);
 
-        when(driverImpl.driverToDriverDTO(any())).thenReturn(driverDTO);
+        when(driverMapper.driverToDriverDTO(any())).thenReturn(driverDTO);
 
         List<DriverPointsDTO> driverPointsDTOs = resultService.setTotalPointsByDriver(Arrays.asList(result, result2),
                 Arrays.asList(sprint, sprint2), new HashMap<>());
@@ -143,7 +143,7 @@ class ResultServiceTest {
         TeamDTO teamDTO = new TeamDTO(1L, "Haas", "", "", seasonDTO);
         DriverDTO driverDTO = new DriverDTO(1L, "Avantifer", 2, "", seasonDTO, teamDTO);
 
-        when(driverImpl.driverToDriverDTO(any())).thenReturn(driverDTO);
+        when(driverMapper.driverToDriverDTO(any())).thenReturn(driverDTO);
         when(resultRepository.findAll()).thenReturn(Arrays.asList(result));
 
         List<DriverPointsDTO> driverPointsDTOs = resultService.getTotalResultsPerDriver(0, 10);
@@ -173,7 +173,7 @@ class ResultServiceTest {
         DriverDTO driverDTO1 = new DriverDTO(1L, "Avantifer", 2, "", seasonDTO, teamDTO);
         DriverDTO driverDTO2 = new DriverDTO(2L, "Bubapu", 5, "", seasonDTO, teamDTO2);
 
-        when(driverImpl.driverToDriverDTO(any())).thenReturn(driverDTO1).thenReturn(driverDTO2);
+        when(driverMapper.driverToDriverDTO(any())).thenReturn(driverDTO1).thenReturn(driverDTO2);
         when(resultRepository.findBySeason(anyInt())).thenReturn(Arrays.asList(result1, result2));
         when(sprintRepository.findBySeason(anyInt())).thenReturn(Collections.emptyList());
 
@@ -214,7 +214,7 @@ class ResultServiceTest {
         DriverDTO driverDTO1 = new DriverDTO(1L, "Bubapu", 55, "", seasonDTO, teamDTO);
         DriverDTO driverDTO2 = new DriverDTO(2L, "Fernando", 14, "", seasonDTO, teamDTO2);
 
-        when(driverImpl.driverToDriverDTO(any())).thenReturn(driverDTO1).thenReturn(driverDTO2).thenReturn(driverDTO1)
+        when(driverMapper.driverToDriverDTO(any())).thenReturn(driverDTO1).thenReturn(driverDTO2).thenReturn(driverDTO1)
                 .thenReturn(driverDTO2);
         when(resultRepository.findBySeasonAndDrivers(eq(2), any())).thenReturn(List.of(result1, result2));
         when(sprintRepository.findBySeasonAndDrivers(eq(2), any())).thenReturn(List.of(sprint, sprint2));
@@ -231,8 +231,8 @@ class ResultServiceTest {
         Driver first = new Driver(1L, "Avantifer", 14, "", season, null);
         Driver second = new Driver(2L, "Avantifer", 14, "", season, null);
         Race race = new Race(1L, "Test", "", "", LocalDateTime.now(), season, 1);
-        when(driverImpl.driverToDriverDTO(first)).thenReturn(new DriverDTO(1L, "Avantifer", 14, "", seasonDTO, null));
-        when(driverImpl.driverToDriverDTO(second)).thenReturn(new DriverDTO(2L, "Avantifer", 14, "", seasonDTO, null));
+        when(driverMapper.driverToDriverDTO(first)).thenReturn(new DriverDTO(1L, "Avantifer", 14, "", seasonDTO, null));
+        when(driverMapper.driverToDriverDTO(second)).thenReturn(new DriverDTO(2L, "Avantifer", 14, "", seasonDTO, null));
         when(resultRepository.findBySeasonAndDrivers(2, List.of(1L, 2L))).thenReturn(List.of(
                 new Result(1L, race, first, new Position(1L, 1, 30), 0, 0),
                 new Result(2L, race, second, new Position(2L, 2, 20), 0, 0)));
@@ -304,7 +304,7 @@ class ResultServiceTest {
         List<Result> existing = List.of(new Result());
 
         when(resultRepository.findByRaceId(1)).thenReturn(existing);
-        when(resultImpl.convertResultsDTOToResults(any())).thenReturn(List.of(new Result()));
+        when(resultMapper.convertResultsDTOToResults(any())).thenReturn(List.of(new Result()));
 
         ResponseEntity<String> response = resultService.saveResults(List.of(result));
 
@@ -322,7 +322,7 @@ class ResultServiceTest {
         Result converted = new Result();
         converted.setId(7L);
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(new Result()));
-        when(resultImpl.convertResultsDTOToResults(any())).thenReturn(List.of(converted));
+        when(resultMapper.convertResultsDTOToResults(any())).thenReturn(List.of(converted));
 
         resultService.saveResults(List.of(result));
 
@@ -340,7 +340,7 @@ class ResultServiceTest {
     void saveResultsTranslatesPersistenceConflicts(boolean concurrencyFailure) {
         List<ResultDTO> batch = validResultBatch();
         List<Result> mapped = List.of(new Result());
-        when(resultImpl.convertResultsDTOToResults(batch)).thenReturn(mapped);
+        when(resultMapper.convertResultsDTOToResults(batch)).thenReturn(mapped);
         RuntimeException failure = concurrencyFailure
                 ? new ConcurrencyFailureException("SQL deadlock details")
                 : new DataIntegrityViolationException("SQL constraint details");
@@ -358,7 +358,7 @@ class ResultServiceTest {
     void saveResultsPropagatesUnrelatedFailures() {
         List<ResultDTO> batch = validResultBatch();
         List<Result> mapped = List.of(new Result());
-        when(resultImpl.convertResultsDTOToResults(batch)).thenReturn(mapped);
+        when(resultMapper.convertResultsDTOToResults(batch)).thenReturn(mapped);
         RuntimeException failure = new IllegalStateException("unexpected");
         when(resultRepository.saveAllAndFlush(mapped)).thenThrow(failure);
 
@@ -402,9 +402,9 @@ class ResultServiceTest {
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(result, result1, result2));
         when(sprintRepository.findByRaceId(1)).thenReturn(List.of(sprint, sprint1));
 
-        when(driverImpl.driverToDriverDTO(driver)).thenReturn(driverDTO);
-        when(driverImpl.driverToDriverDTO(driver1)).thenReturn(driverDTO1);
-        when(driverImpl.driverToDriverDTO(driver2)).thenReturn(driverDTO2);
+        when(driverMapper.driverToDriverDTO(driver)).thenReturn(driverDTO);
+        when(driverMapper.driverToDriverDTO(driver1)).thenReturn(driverDTO1);
+        when(driverMapper.driverToDriverDTO(driver2)).thenReturn(driverDTO2);
         // Points accumulated before this race: 4, 19, 15. Latest race and sprint
         // produce totals 30, 45, 15, moving Avantifer up and AlbertoMD down.
         Map<DriverDTO, Integer> previousPoints = new HashMap<>(Map.of(
@@ -440,7 +440,7 @@ class ResultServiceTest {
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(result));
         when(sprintRepository.findByRaceId(1)).thenReturn(Collections.emptyList());
 
-        when(driverImpl.driverToDriverDTO(driver)).thenReturn(driverDTO);
+        when(driverMapper.driverToDriverDTO(driver)).thenReturn(driverDTO);
         List<DriverPointsDTO> list = resultService.setTotalPointsByDriver(
                 List.of(result), List.of(), new HashMap<>());
 
@@ -457,7 +457,7 @@ class ResultServiceTest {
         Race tied = new Race(2L, "Tied", "", "", date, season, 1);
         Race older = new Race(99L, "Older", "", "", date.minusDays(1), season, 1);
         SeasonDTO dtoSeason = new SeasonDTO(1L, "Season", 1, "2026");
-        when(driverImpl.driverToDriverDTO(driver)).thenReturn(new DriverDTO(1L, "Driver", 1, "", dtoSeason, null));
+        when(driverMapper.driverToDriverDTO(driver)).thenReturn(new DriverDTO(1L, "Driver", 1, "", dtoSeason, null));
         List<Result> unordered = List.of(new Result(1L, latest, driver, null, 0, 0),
                 new Result(2L, tied, driver, null, 0, 0), new Result(3L, older, driver, null, 0, 0));
 

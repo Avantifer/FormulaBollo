@@ -11,7 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.config.JwtConfig;
-import formula.bollo.impl.AccountImpl;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.repository.AccountRepository;
 import formula.bollo.service.AccountService;
 import formula.bollo.service.EmailService;
@@ -24,8 +24,8 @@ class AccountRateLimitHttpTest {
     @BeforeEach
     void setup() {
         repository = mock(AccountRepository.class);
-        AccountImpl mapper = mock(AccountImpl.class);
-        service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run);
+        AccountMapper mapper = mock(AccountMapper.class);
+        service = new AccountService(repository, mapper, mock(JwtConfig.class), mock(EmailService.class), Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         mvc = MockMvcBuilders.standaloneSetup(new AccountController(service)).build();
     }
 

@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 
-import formula.bollo.impl.ConfigurationImpl;
+import formula.bollo.mapper.ConfigurationMapper;
 import formula.bollo.model.ConfigurationDTO;
 import formula.bollo.repository.ConfigurationRepository;
 import formula.bollo.utils.Constants;
@@ -24,12 +24,12 @@ import lombok.extern.slf4j.Slf4j;
 public class ConfigurationController {
 
     private final ConfigurationRepository configurationRepository;
-    private final ConfigurationImpl configurationImpl;
+    private final ConfigurationMapper configurationMapper;
 
     public ConfigurationController(ConfigurationRepository configurationRepository,
-            ConfigurationImpl configurationImpl) {
+            ConfigurationMapper configurationMapper) {
         this.configurationRepository = configurationRepository;
-        this.configurationImpl = configurationImpl;
+        this.configurationMapper = configurationMapper;
     }
 
     @Operation(summary = "Get all configurations", tags = Constants.TAG_CONFIGURATION)
@@ -37,6 +37,6 @@ public class ConfigurationController {
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<ConfigurationDTO> getAllConfigurations() {
         log.info("Se coge todas las configuraciones");
-        return configurationImpl.convertConfigurationsToConfigurationsDTO(configurationRepository.findAll());
+        return configurationMapper.convertConfigurationsToConfigurationsDTO(configurationRepository.findAll());
     }
 }

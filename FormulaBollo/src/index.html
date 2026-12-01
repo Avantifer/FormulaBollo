@@ -9,7 +9,7 @@
 		<link rel="icon" type="image/x-icon" href="favicon.ico?v=3" />
 		<script>
 			// Precarga la imagen principal de la portada sin esperar a que arranque Angular (mejora el LCP).
-			// Las URLs deben coincidir con apiUrl de src/enviroments/enviroment.ts y enviroment.prod.ts.
+			// Las URLs deben coincidir con apiUrl de src/environments/environment.ts y environment.prod.ts.
 			(function () {
 				if (location.pathname !== '/' && location.pathname !== '/home') return;
 				var api = location.hostname === 'localhost' ? 'http://localhost:8080' : 'https://formulabollo.es:8443';

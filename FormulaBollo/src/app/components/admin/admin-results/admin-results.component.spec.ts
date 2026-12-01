@@ -9,7 +9,6 @@ import { Race } from '../../../../shared/models/race';
 import { Result } from '../../../../shared/models/result';
 import { Sprint } from '../../../../shared/models/sprint';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
-import { FantasyApiService } from '../../../../shared/services/api/fantasy-api.service';
 import { RaceApiService } from '../../../../shared/services/api/race-api.service';
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
 import { SprintApiService } from '../../../../shared/services/api/sprint-api.service';
@@ -25,7 +24,6 @@ describe('AdminResultsComponent', () => {
   let resultApi: jasmine.SpyObj<ResultApiService>;
   let sprintApi: jasmine.SpyObj<SprintApiService>;
   let raceApi: jasmine.SpyObj<ClosingRaceApi>;
-  let fantasyApi: jasmine.SpyObj<FantasyApiService>;
   let messages: jasmine.SpyObj<MessageInfoService>;
   let drivers: Driver[];
   let race: Race;
@@ -37,24 +35,18 @@ describe('AdminResultsComponent', () => {
     race = new Race(11, 'Carrera A', 'flag.png', 'circuit.png',
       '2026-05-01T10:00:00' as unknown as Date, drivers[0].season, 0);
     resultApi = jasmine.createSpyObj<ResultApiService>('ResultApiService',
-      ['getAllResultsPerRacePilots', 'saveResults']);
+      ['getAllResultsPerRacePilots']);
     sprintApi = jasmine.createSpyObj<SprintApiService>('SprintApiService',
       ['getAllSprintPerRace', 'saveSprints']);
-    raceApi = jasmine.createSpyObj<ClosingRaceApi>('RaceApiService', ['getAllRaces', 'saveRace', 'closeRace']);
-    fantasyApi = jasmine.createSpyObj<FantasyApiService>('FantasyApiService',
-      ['saveDriverTeamPoints', 'saveDriverTeamPrices']);
+    raceApi = jasmine.createSpyObj<ClosingRaceApi>('RaceApiService', ['getAllRaces', 'closeRace']);
     messages = jasmine.createSpyObj<MessageInfoService>('MessageInfoService',
       ['showSuccess', 'showError', 'showWarn']);
     resultApi.getAllResultsPerRacePilots.and.returnValue(of([]));
-    resultApi.saveResults.and.returnValue(of('Resultados guardados'));
     sprintApi.getAllSprintPerRace.and.returnValue(of([]));
     sprintApi.saveSprints.and.returnValue(of('Sprint guardado'));
     // Keep the real race selector idle until the test explicitly selects a race.
     raceApi.getAllRaces.and.returnValue(NEVER);
-    raceApi.saveRace.and.returnValue(of('Carrera guardada'));
     raceApi.closeRace.and.returnValue(of('Carrera cerrada'));
-    fantasyApi.saveDriverTeamPoints.and.returnValue(of('Puntos guardados'));
-    fantasyApi.saveDriverTeamPrices.and.returnValue(of('Precios guardados'));
 
     await TestBed.configureTestingModule({
       imports: [AdminResultsComponent],
@@ -64,7 +56,6 @@ describe('AdminResultsComponent', () => {
         { provide: ResultApiService, useValue: resultApi },
         { provide: SprintApiService, useValue: sprintApi },
         { provide: RaceApiService, useValue: raceApi },
-        { provide: FantasyApiService, useValue: fantasyApi },
         { provide: MessageInfoService, useValue: messages },
       ],
     }).compileComponents();
@@ -260,7 +251,6 @@ describe('AdminResultsComponent', () => {
     expectInlineWarning('Necesitas poner el piloto con la vuelta rápida');
     expectInlineWarning('Necesitas poner el piloto con la pole');
     expect(raceApi.closeRace).not.toHaveBeenCalled();
-    expect(resultApi.saveResults).not.toHaveBeenCalled();
   });
 
   for (const flag of ['pole', 'fastlap']) {
@@ -378,10 +368,6 @@ describe('AdminResultsComponent', () => {
     component.saveResults();
     expect(raceApi.closeRace).toHaveBeenCalledTimes(1);
     expect(raceApi.closeRace.calls.mostRecent()?.args[0].finished).toBe(1);
-    expect(resultApi.saveResults).not.toHaveBeenCalled();
-    expect(raceApi.saveRace).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPoints).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPrices).not.toHaveBeenCalled();
     expect(messages.showSuccess).not.toHaveBeenCalled();
     expect(race.finished).toBe(0);
     complete(closing, 'Carrera cerrada');
@@ -398,9 +384,6 @@ describe('AdminResultsComponent', () => {
     raceApi.closeRace.and.returnValue(throwError(() => error));
     component.saveResults();
     await settle();
-    expect(raceApi.saveRace).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPoints).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPrices).not.toHaveBeenCalled();
     expect(messages.showError).toHaveBeenCalledWith(error, error);
     expect(messages.showSuccess).not.toHaveBeenCalled();
     expect(race.finished).toBe(0);
@@ -414,9 +397,6 @@ describe('AdminResultsComponent', () => {
     component.saveResults();
     await settle();
     expect(raceApi.closeRace).toHaveBeenCalledTimes(1);
-    expect(resultApi.saveResults).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPoints).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPrices).not.toHaveBeenCalled();
     expect(messages.showError).toHaveBeenCalledWith(error, error);
     expect(saveButton().disabled).toBeFalse();
     expect(race.finished).toBe(0);
@@ -426,28 +406,6 @@ describe('AdminResultsComponent', () => {
     expect(component.raceSelected?.id).toBe(11);
   });
 
-  it('stops after a Fantasy points error and never calculates prices', async () => {
-    selectNewRace();
-    const error = new Error('No se guardaron los puntos');
-    raceApi.closeRace.and.returnValue(throwError(() => error));
-    component.saveResults();
-    await settle();
-    expect(fantasyApi.saveDriverTeamPrices).not.toHaveBeenCalled();
-    expect(messages.showError).toHaveBeenCalledWith(error, error);
-    expect(messages.showSuccess).not.toHaveBeenCalledWith('Precios guardados');
-    expect(saveButton().disabled).toBeFalse();
-  });
-
-  it('reports a Fantasy prices error and releases the save button', async () => {
-    selectNewRace();
-    const error = new Error('No se guardaron los precios');
-    raceApi.closeRace.and.returnValue(throwError(() => error));
-    component.saveResults();
-    await settle();
-    expect(messages.showError).toHaveBeenCalledWith(error, error);
-    expect(messages.showSuccess).not.toHaveBeenCalledWith('Precios guardados');
-    expect(saveButton().disabled).toBeFalse();
-  });
 
   it('saves a sprint without marking the race finished or running Fantasy', async () => {
     selectNewRace(true);
@@ -455,9 +413,6 @@ describe('AdminResultsComponent', () => {
     await settle();
     expect(sprintApi.saveSprints).toHaveBeenCalledTimes(1);
     expect(raceApi.closeRace).not.toHaveBeenCalled();
-    expect(raceApi.saveRace).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPoints).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPrices).not.toHaveBeenCalled();
     expect(race.finished).toBe(0);
   });
 
@@ -539,14 +494,12 @@ describe('AdminResultsComponent', () => {
       await settle();
       expect(saveButton().disabled).toBeTrue();
       component.saveResults();
-      expect(resultApi.saveResults).not.toHaveBeenCalled();
       expect(raceApi.closeRace).not.toHaveBeenCalled();
       expect(sprintApi.saveSprints).not.toHaveBeenCalled();
       pending.error(new Error('Error cargando'));
       await settle();
       component.saveResults();
       expect(saveButton().disabled).toBeTrue();
-      expect(resultApi.saveResults).not.toHaveBeenCalled();
       expect(raceApi.closeRace).not.toHaveBeenCalled();
       expect(sprintApi.saveSprints).not.toHaveBeenCalled();
       expect(messages.showError).toHaveBeenCalled();
@@ -640,8 +593,6 @@ describe('AdminResultsComponent', () => {
     expect(JSON.parse(JSON.stringify(raceApi.closeRace.calls.mostRecent()?.args[0] ?? {})).dateStart)
       .toBe('2026-06-02T14:30:00');
     expect(savedRows(false).every(row => row.race.id === 11)).toBeTrue();
-    expect(fantasyApi.saveDriverTeamPoints).not.toHaveBeenCalled();
-    expect(fantasyApi.saveDriverTeamPrices).not.toHaveBeenCalled();
   });
 
   it('clears submission errors only when switching to a different selected race', async () => {

@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Sprint;
-import formula.bollo.impl.SprintImpl;
+import formula.bollo.mapper.SprintMapper;
 import formula.bollo.model.SprintDTO;
 import formula.bollo.repository.SprintRepository;
 import formula.bollo.utils.Constants;
@@ -27,11 +27,11 @@ import formula.bollo.utils.ResultBatchValidator;
 public class SprintService {
 
     private SprintRepository sprintRepository;
-    private SprintImpl sprintImpl;
+    private SprintMapper sprintMapper;
 
-    public SprintService(SprintRepository sprintRepository, SprintImpl sprintImpl) {
+    public SprintService(SprintRepository sprintRepository, SprintMapper sprintMapper) {
         this.sprintRepository = sprintRepository;
-        this.sprintImpl = sprintImpl;
+        this.sprintMapper = sprintMapper;
     }
 
     /**
@@ -58,7 +58,7 @@ public class SprintService {
         if (!ResultBatchValidator.isValidSprints(sprintDTOs)) {
             return ResponseEntity.badRequest().body("El lote de sprints no es valido");
         }
-        List<Sprint> sprintsToSave = this.sprintImpl.convertSprintsDTOToSprints(sprintDTOs);
+        List<Sprint> sprintsToSave = this.sprintMapper.convertSprintsDTOToSprints(sprintDTOs);
         sprintsToSave.forEach(sprint -> sprint.setId(null));
         try {
             List<Sprint> existingSprints = this.sprintRepository

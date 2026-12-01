@@ -1,7 +1,7 @@
 import { HttpClient } from "@angular/common/http";
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
-import { environment } from "../../../enviroments/enviroment";
+import { environment } from "../../../environments/environment";
 import { BaseApiService } from "../baseApiService.service";
 import { Season } from "../../models/season";
 import { CacheService } from "../cache.service";
@@ -23,9 +23,7 @@ export class SeasonApiService {
   }
 
   getActualSeason(): Observable<Season> {
-    const cacheKey: string = `actualSeason`;
-
-    return this.cacheService.getOrLoad(cacheKey, () => this.httpClient.get<Season>(`${environment.apiUrl}${this.endpoint}/actual`));
+    return this.httpClient.get<Season>(`${environment.apiUrl}${this.endpoint}/actual`);
   }
 
   getSeasonByDriverName(driverName: string): Observable<Season[]> {

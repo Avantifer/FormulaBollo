@@ -7,7 +7,7 @@ import { Season } from '../../../shared/models/season';
 import { Race } from '../../../shared/models/race';
 import { raceStartInstant } from '../../../shared/helpers/race-time';
 import { RaceDatePipe } from '../../../shared/pipes/raceDate.pipe';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { ERROR_RACE_FETCH } from '../../constants';

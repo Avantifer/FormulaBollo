@@ -9,7 +9,7 @@ import { UtilsService } from '../../../shared/services/utils.service';
 import { SelectSeasonsComponent } from '../../../shared/components/select-seasons/select-seasons.component';
 import { Race } from '../../../shared/models/race';
 import { Season } from '../../../shared/models/season';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { RacesComponent } from './races.component';
 
 describe('RacesComponent', () => {

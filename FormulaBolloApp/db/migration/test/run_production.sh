@@ -113,7 +113,7 @@ database_created=1
 sql < "$script_dir/production_schema.sql"
 initial_schema=$(schema_snapshot)
 initial_unique=$(unique_snapshot)
-expect_error 1060 '(a) V001 sobre produccion' sql < "$migration_dir/V001__align_schema_with_code.sql"
+expect_error 1060 '(a) V001 sobre produccion' sql < "$migration_dir/archive/V001__align_schema_with_code.sql"
 after_v001=$(schema_snapshot)
 assert_equal "$after_v001" "$initial_schema" '(a) V001 no cambia definiciones existentes'
 v001_versions=$(migration_versions)

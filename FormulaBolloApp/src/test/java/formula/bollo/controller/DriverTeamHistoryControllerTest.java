@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import formula.bollo.entity.Driver;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
-import formula.bollo.impl.DriverImpl;
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.repository.DriverRepository;
 import formula.bollo.repository.ResultRepository;
@@ -22,7 +21,7 @@ import formula.bollo.service.DriverService;
 
 class DriverTeamHistoryControllerTest {
     final DriverRepository repository = mock(DriverRepository.class);
-    final DriverImpl mapper = new DriverImpl(Mappers.getMapper(DriverMapper.class));
+    final DriverMapper mapper = Mappers.getMapper(DriverMapper.class);
     final ResultRepository results = mock(ResultRepository.class);
     final DriverService service = new DriverService(results, null, null, null, mapper, null, null);
     final DriverController controller = new DriverController(repository, mapper, service);

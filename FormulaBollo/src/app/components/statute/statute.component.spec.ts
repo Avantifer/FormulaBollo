@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ApplicationInitStatus } from '@angular/core';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, Event as RouterEvent, NavigationEnd, Router, Scroll } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { appConfig } from '../../app.config';
@@ -36,6 +38,8 @@ describe('StatuteComponent', () => {
       imports: [StatuteComponent, HeaderComponent],
       providers: [...appConfig.providers, ...provideComponentTesting()]
     }).compileComponents();
+    TestBed.inject(HttpTestingController).expectOne(request => request.url.endsWith('/seasons/actual')).flush(null);
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     observer = {
       observe: jasmine.createSpy('observe'),
       disconnect: jasmine.createSpy('disconnect'),

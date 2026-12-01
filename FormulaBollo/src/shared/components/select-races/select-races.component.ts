@@ -8,7 +8,7 @@ import { RaceApiService } from '../../services/api/race-api.service';
 import { ERROR_RACE_FETCH } from '../../../app/constants';
 import { Season } from '../../models/season';
 import { MessageInfoService } from '../../services/toastInfo.service';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { catchError, Subscription } from 'rxjs';
 
 @Component({

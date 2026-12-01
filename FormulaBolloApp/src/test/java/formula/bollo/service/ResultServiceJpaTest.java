@@ -17,8 +17,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 import formula.bollo.entity.*;
-import formula.bollo.impl.DriverImpl;
-import formula.bollo.impl.ResultImpl;
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.*;
@@ -35,7 +33,7 @@ import jakarta.persistence.EntityManager;
         "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ResultService.class, ResultImpl.class, DriverImpl.class, ResultServiceJpaTest.MappersConfig.class})
+@Import({ResultService.class, ResultServiceJpaTest.MappersConfig.class})
 @Execution(ExecutionMode.SAME_THREAD)
 class ResultServiceJpaTest {
     @TestConfiguration

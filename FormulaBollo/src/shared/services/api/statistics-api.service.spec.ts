@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { environment } from '../../../enviroments/enviroment';
+import { environment } from '../../../environments/environment';
 import { headToHeadFixture, recordsFixture, statisticsFixture } from '../../../app/components/statistics/statistics.fixture';
 import { CacheService } from '../cache.service';
 import { StatisticsApiService } from './statistics-api.service';

@@ -29,7 +29,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.*;
-import formula.bollo.impl.*;
 import formula.bollo.mapper.*;
 import formula.bollo.repository.*;
 import jakarta.persistence.EntityManager;
@@ -263,11 +262,11 @@ class FantasySaveRegressionJpaTest {
             FantasyPointsTeamRepository pointsTeams, FantasyPriceDriverRepository pricesDrivers,
             FantasyPriceTeamRepository pricesTeams) {
         return new FantasyService(accounts, races, results, elections, pricesDrivers, pricesTeams,
-                pointsDrivers, pointsTeams, new FantasyElectionImpl(Mappers.getMapper(FantasyElectionMapper.class)),
-                new FantasyPriceImpl(Mappers.getMapper(FantasyPriceMapper.class)),
-                new AccountImpl(Mappers.getMapper(AccountMapper.class)),
-                new DriverImpl(Mappers.getMapper(DriverMapper.class)),
-                new TeamImpl(Mappers.getMapper(TeamMapper.class)), Clock.systemUTC(), true);
+                pointsDrivers, pointsTeams, Mappers.getMapper(FantasyElectionMapper.class),
+                Mappers.getMapper(FantasyPriceMapper.class),
+                Mappers.getMapper(AccountMapper.class),
+                Mappers.getMapper(DriverMapper.class),
+                Mappers.getMapper(TeamMapper.class), Clock.systemUTC(), true);
     }
 
     private <T> T failingInserts(Class<T> type, T realRepository) {

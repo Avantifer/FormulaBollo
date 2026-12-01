@@ -71,8 +71,7 @@ public class SecurityConfigurer {
                         .requestMatchers(HttpMethod.GET, "/fantasy/adminPrices").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.HEAD, "/fantasy/adminPrices").hasRole("ADMIN")
                         // Solo administradores: puntos y precios de Fantasy, versión de la caché, y todo PUT/DELETE.
-                        .requestMatchers(HttpMethod.POST, "/fantasy/saveDriverTeamPoints",
-                                "/fantasy/saveDriverTeamPrices", "/cache/update")
+                        .requestMatchers(HttpMethod.POST, "/cache/update")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/**").hasRole("ADMIN")
@@ -118,7 +117,7 @@ public class SecurityConfigurer {
      * @return the PasswordEncoder instance
      */
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new TruncatingBCryptPasswordEncoder();
     }
 }

@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import formula.bollo.config.JwtConfig;
 import formula.bollo.config.RecoveryMailConfig;
 import formula.bollo.entity.Account;
-import formula.bollo.impl.AccountImpl;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.repository.AccountRepository;
 import formula.bollo.service.AccountService;
@@ -42,7 +42,7 @@ class AccountRecoveryHttpTest {
     private static final String RESPONSE = "Si el correo está registrado, recibirás un mensaje con el enlace para recuperar la contraseña";
     private static final String EMAIL = "private@example.com";
     @Mock AccountRepository repository;
-    @Mock AccountImpl mapper;
+    @Mock AccountMapper mapper;
     @Mock JwtConfig jwt;
     @Mock EmailService emailService;
     ThreadPoolTaskExecutor recoveryMailExecutor;
@@ -54,7 +54,7 @@ class AccountRecoveryHttpTest {
     void setup() {
         context = new AnnotationConfigApplicationContext(RecoveryMailConfig.class);
         recoveryMailExecutor = context.getBean("recoveryMailExecutor", ThreadPoolTaskExecutor.class);
-        service = new AccountService(repository, mapper, jwt, emailService, recoveryMailExecutor);
+        service = new AccountService(repository, mapper, jwt, emailService, recoveryMailExecutor, formula.bollo.config.SecurityConfigurer.passwordEncoder());
         mvc = MockMvcBuilders.standaloneSetup(new AccountController(service)).build();
     }
 
