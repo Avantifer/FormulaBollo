@@ -8,10 +8,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import formula.bollo.model.AccountDTO;
+import formula.bollo.config.JwtRequestFilter;
 import formula.bollo.service.AccountService;
 import formula.bollo.utils.Constants;
 
@@ -41,30 +41,33 @@ public class AccountController {
 
     @Operation(summary = "Register account", tags = Constants.TAG_ACCOUNT)
     @PostMapping(path = "/register", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> register(@RequestBody AccountDTO accountDTO) {
+    public ResponseEntity<String> register(@RequestBody AccountDTO accountDTO, HttpServletRequest request) {
         log.info("Solicitud de registro");
-        return this.accountService.register(accountDTO);
+        return this.accountService.register(accountDTO, request.getRemoteAddr());
     }
 
     @Operation(summary = "Change Password", tags = Constants.TAG_ACCOUNT)
     @PostMapping(path = "/changePassword", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> changePassword(@RequestBody PasswordChangeRequest request,
-            Principal principal) {
+            Principal principal, HttpServletRequest httpRequest) {
         log.info("Solicitud de cambio de contraseña");
-        return this.accountService.changePassword(principal, request.password());
+        return this.accountService.changePassword(principal, request.password(), request.currentPassword(),
+                (String) httpRequest.getAttribute(JwtRequestFilter.TOKEN_PURPOSE), httpRequest.getRemoteAddr());
     }
 
-    public record PasswordChangeRequest(String password) {
+    public record PasswordChangeRequest(String password, String currentPassword) {
         @Override
         public String toString() {
-            return "PasswordChangeRequest[password=***]";
+            return "PasswordChangeRequest[password=***, currentPassword=***]";
         }
     }
 
     @Operation(summary = "Recover Password", tags = Constants.TAG_ACCOUNT)
     @PostMapping(path = "/recoverPassword", produces = MediaType.TEXT_PLAIN_VALUE)
-    public ResponseEntity<String> recoverPassword(@RequestParam String email, HttpServletRequest request) {
+    public ResponseEntity<String> recoverPassword(@RequestBody RecoveryRequest body, HttpServletRequest request) {
         log.info("Solicitud de recuperacion de contraseña");
-        return this.accountService.recoverPassword(email, request.getRemoteAddr());
+        return this.accountService.recoverPassword(body.email(), request.getRemoteAddr());
     }
+
+    public record RecoveryRequest(String email) {}
 }

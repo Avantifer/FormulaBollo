@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 import formula.bollo.impl.AccountImpl;
 import formula.bollo.repository.AccountRepository;
@@ -35,9 +36,10 @@ class AccountControllerTest {
 
     @Test
     void changePasswordWithoutPasswordIsRejected() {
-        AccountService service = new AccountService(accountRepository, accountImpl, null, null);
+        AccountService service = new AccountService(accountRepository, accountImpl, null, null, Runnable::run);
         AccountController controller = new AccountController(service);
-        ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest(null), () -> "ana");
+        ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest(null, null), () -> "ana",
+                new MockHttpServletRequest());
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("La contraseña debe tener al menos 8 caracteres", response.getBody());
@@ -46,9 +48,10 @@ class AccountControllerTest {
 
     @Test
     void changePasswordWithBlankPasswordIsRejected() {
-        AccountService service = new AccountService(accountRepository, accountImpl, null, null);
+        AccountService service = new AccountService(accountRepository, accountImpl, null, null, Runnable::run);
         AccountController controller = new AccountController(service);
-        ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest("        "), () -> "ana");
+        ResponseEntity<String> response = controller.changePassword(new AccountController.PasswordChangeRequest("        ", null), () -> "ana",
+                new MockHttpServletRequest());
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("La contraseña debe tener al menos 8 caracteres", response.getBody());
@@ -58,11 +61,14 @@ class AccountControllerTest {
     @Test
     void changePasswordWithOwnTokenIsAllowed() {
         Principal principal = () -> "ana";
-        when(accountService.changePassword(principal, "nueva123")).thenReturn(ResponseEntity.ok("ok"));
+        var request = new MockHttpServletRequest();
+        when(accountService.changePassword(principal, "nueva123", "actual123", null, request.getRemoteAddr()))
+                .thenReturn(ResponseEntity.ok("ok"));
 
-        ResponseEntity<String> response = accountController.changePassword(new AccountController.PasswordChangeRequest("nueva123"), principal);
+        ResponseEntity<String> response = accountController.changePassword(
+                new AccountController.PasswordChangeRequest("nueva123", "actual123"), principal, request);
 
         assertEquals(200, response.getStatusCode().value());
-        verify(accountService).changePassword(principal, "nueva123");
+        verify(accountService).changePassword(principal, "nueva123", "actual123", null, request.getRemoteAddr());
     }
 }

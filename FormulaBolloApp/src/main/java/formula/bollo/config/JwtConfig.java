@@ -24,7 +24,7 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class JwtConfig implements Serializable {
     private static final long serialVersionUID = -2550185165626007488L;
-    public static final int JWT_TOKEN_VALIDITY = 60 * 24 * 30; // 30 days expiration
+    public static final int JWT_TOKEN_VALIDITY = 60 * 24 * 7; // La sesión caduca a los 7 días.
     public static final int RECOVERY_TOKEN_VALIDITY = 30; // minutes: el enlace del correo caduca pronto
 
     @Value("${jwt.secret}")

@@ -3,7 +3,6 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../enviroments/enviroment';
 import { Account } from '../../models/account';
-import { BaseApiService } from '../baseApiService.service';
 
 @Injectable({
   providedIn: 'root'
@@ -11,7 +10,6 @@ import { BaseApiService } from '../baseApiService.service';
 export class AccountApiService {
   private readonly endpoint: string = "/account";
   private readonly httpClient: HttpClient = inject(HttpClient);
-  private readonly baseApiService: BaseApiService = inject(BaseApiService);
 
   login(account: Account): Observable<string> {
     const headers = new HttpHeaders({
@@ -47,9 +45,7 @@ export class AccountApiService {
       Accept: "text/plain",
     });
 
-    const params = this.baseApiService.createParams({ email: email });
-
-    return this.httpClient.post<string>(`${environment.apiUrl}${this.endpoint}/recoverPassword`, null, { params, headers, responseType: "text" as "json" });
+    return this.httpClient.post<string>(`${environment.apiUrl}${this.endpoint}/recoverPassword`, { email }, { headers, responseType: "text" as "json" });
   }
 
 }

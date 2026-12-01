@@ -80,7 +80,6 @@ public class Constants {
 
     // Urls
     public static final String PRODUCTION_FRONTEND = "https://formulabollo.es/";
-    public static final String LOCAL_FRONTEND = "http://localhost:4200/";
 
     // Season
     // shortcut: el frontend tiene su copia en src/enviroments; cambiar ambas al empezar temporada.

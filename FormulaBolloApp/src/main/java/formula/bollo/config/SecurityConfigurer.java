@@ -67,7 +67,9 @@ public class SecurityConfigurer {
                         .requestMatchers(HttpMethod.POST, "/account/changePassword", "/fantasy/saveFantasyElection")
                         .authenticated()
                         .requestMatchers(HttpMethod.GET, "/fantasy/fantasyElection").authenticated()
+                        .requestMatchers(HttpMethod.HEAD, "/fantasy/fantasyElection").authenticated()
                         .requestMatchers(HttpMethod.GET, "/fantasy/adminPrices").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.HEAD, "/fantasy/adminPrices").hasRole("ADMIN")
                         // Solo administradores: puntos y precios de Fantasy, versión de la caché, y todo PUT/DELETE.
                         .requestMatchers(HttpMethod.POST, "/fantasy/saveDriverTeamPoints",
                                 "/fantasy/saveDriverTeamPrices", "/cache/update")
@@ -76,6 +78,7 @@ public class SecurityConfigurer {
                         .requestMatchers(HttpMethod.DELETE, "/**").hasRole("ADMIN")
                         // Las cuentas (con su hash de contraseña y correo) no se consultan sin ser administrador.
                         .requestMatchers(HttpMethod.GET, "/account/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.HEAD, "/account/**").hasRole("ADMIN")
                         // Cualquier otro POST/PATCH queda cerrado salvo con sesión.
                         .requestMatchers(HttpMethod.POST, "/**").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/**").authenticated()
