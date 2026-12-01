@@ -69,6 +69,9 @@ El backend no trae secretos en el repositorio; deben llegar por ficheros de perf
   frontend los muestre. Antes Spring ocultaba el motivo y el usuario veía «Ha ocurrido un error».
 - WebSocket `/ws/cache-version`: solo acepta los orígenes `https://formulabollo.es` y `http://localhost:4200`, con un
   máximo de 500 conexiones simultáneas. Si el frontend se sirve desde otro dominio hay que añadirlo en `WebSocketConfig`.
+  Además hay un máximo de 20 conexiones por IP (`websocket.max-sessions-per-ip`; las IPv6 se cuentan por dirección
+  exacta). La IP es la de `session.getRemoteAddress()`: detrás de un proxy inverso todos compartirían el cupo. El
+  servidor envía un ping cada 30 s y cierra las conexiones sin respuesta durante 90 s.
 - `spring.jpa.open-in-view` pasa a `false`: la sesión de Hibernate ya no dura toda la petición. Todos los GET de los
   controladores llevan `@Transactional(readOnly = true)`; un endpoint nuevo que lea relaciones LAZY sin esa
   anotación falla con `LazyInitializationException`. Comprobado contra MariaDB real con 180 URLs GET: todas 200 y
