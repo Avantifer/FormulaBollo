@@ -1,6 +1,6 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { WebSocketSubject, WebSocketSubjectConfig, webSocket } from 'rxjs/webSocket';
-import { defer, Observable, repeat, retry, share, Subject, takeUntil, timer } from 'rxjs';
+import { defer, Observable, repeat, retry, share, Subject, takeUntil, tap, timer } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 
 export const CACHE_SOCKET_FACTORY = new InjectionToken<(config: WebSocketSubjectConfig<number>) => WebSocketSubject<number>>(
@@ -21,12 +21,12 @@ export class WebSocketService {
     this.socket$ = this.createSocket({
       url: environment.wsUrl,
       openObserver: { next: () => {
-        this.reconnectAttempt = 0;
         this.connectionSubject.next();
       } }
     });
     return this.socket$;
   }).pipe(
+    tap(() => { this.reconnectAttempt = 0; }),
     retry({ delay: this.reconnectDelay }),
     repeat({ delay: this.reconnectDelay }),
     takeUntil(this.stopped$),

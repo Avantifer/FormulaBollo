@@ -142,7 +142,7 @@ public class FantasyController {
     @Operation(summary = Constants.FANTASY_CLASIFICATION_SUMMARY, tags = Constants.TAG_FANTASY)
     @Transactional(readOnly = true)
     @GetMapping(path = "/clasification", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true, key = "'fantasyClasification:' + #numberSeason")
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public FantasyClasificationDTO getFantasyClasification(@RequestParam Integer numberSeason) {
         log.info("Coger la clasificacion completa del fantasy de la temporada " + numberSeason);
         return this.fantasyService.getFantasyClasification(numberSeason);

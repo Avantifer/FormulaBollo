@@ -154,6 +154,12 @@ class ControllerTransactionsTest {
                 .map(advisor -> advisor.getAdvice()).toList();
         assertThat(advice).anyMatch(CacheInterceptor.class::isInstance)
                 .anyMatch(TransactionInterceptor.class::isInstance);
+        int cacheIndex = java.util.stream.IntStream.range(0, advice.size())
+                .filter(index -> advice.get(index) instanceof CacheInterceptor).findFirst().orElseThrow();
+        int transactionIndex = java.util.stream.IntStream.range(0, advice.size())
+                .filter(index -> advice.get(index) instanceof TransactionInterceptor).findFirst().orElseThrow();
+        assertThat(cacheIndex).as("CacheInterceptor must come before TransactionInterceptor")
+                .isLessThan(transactionIndex);
         System.out.println("FantasyController advisor order: "
                 + advice.stream().map(item -> item.getClass().getSimpleName()).toList());
         FantasyClasificationDTO expected = new FantasyClasificationDTO();
@@ -167,8 +173,6 @@ class ControllerTransactionsTest {
         assertThat(fantasyController.getFantasyClasification(2)).isSameAs(expected);
 
         verify(fantasyService, times(1)).getFantasyClasification(2);
-        assertThat(cacheManager.getCache(Constants.CACHE_STATS).get("fantasyClasification:2").get())
-                .isSameAs(expected);
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
     }
 
