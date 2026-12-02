@@ -783,7 +783,11 @@ class JwtHttpSecurityTest {
             };
         }
         @Bean ResultController resultController(ResultService service) {
-            return new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), service);
+            var seasons = mock(formula.bollo.repository.SeasonRepository.class);
+            when(seasons.findByNumber(1)).thenReturn(new formula.bollo.entity.Season());
+            return new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), service,
+                    new formula.bollo.controller.StatisticsRequestValidator(seasons,
+                            mock(formula.bollo.repository.DriverRepository.class)));
         }
         @Bean RaceCloseService raceClose() { return mock(RaceCloseService.class); }
         @Bean RaceCloseController raceCloseController(RaceCloseService service) {

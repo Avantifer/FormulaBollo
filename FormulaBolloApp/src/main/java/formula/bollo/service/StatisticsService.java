@@ -14,6 +14,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,6 +32,7 @@ import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
 import formula.bollo.repository.TeamRepository;
 import formula.bollo.utils.ResultPoints;
+import formula.bollo.utils.Constants;
 
 @Service
 public class StatisticsService {
@@ -59,6 +61,7 @@ public class StatisticsService {
         this.teamService = teamService;
     }
 
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public StatisticsOverviewDTO getOverview(int season) {
         int scope = Math.max(0, season);
         var drivers = driverRepository.findForStatistics(scope);
@@ -321,6 +324,7 @@ public class StatisticsService {
                 race.getSeason().getNumber(), orders.get(race.getId()), race.getFinished() == 1)).toList(), series);
     }
 
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public StatisticsHeadToHeadDTO getHeadToHead(int season, String a, String b) {
         if (a == null || b == null || a.isBlank() || b.isBlank() || a.strip().equalsIgnoreCase(b.strip())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Two distinct driver names are required");

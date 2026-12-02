@@ -65,6 +65,12 @@ class CachePublicationJpaTest {
     static class Config {
         @Bean CacheManager cacheManager() { return new CaffeineCacheManager(Constants.CACHE_STATS); }
         @Bean StatisticsService statisticsService() { return mock(StatisticsService.class); }
+        @Bean StatisticsRequestValidator statisticsRequestValidator() {
+            var validator = mock(StatisticsRequestValidator.class);
+            when(validator.canonicalPair(anyInt(), anyString(), anyString()))
+                    .thenAnswer(call -> List.of(call.getArgument(1), call.getArgument(2)));
+            return validator;
+        }
         @Bean CacheWebSocketHandler socket() { return mock(CacheWebSocketHandler.class); }
         @Bean ResultService resultService() {
             return new ResultService(mock(ResultRepository.class), mock(SprintRepository.class),
@@ -85,6 +91,7 @@ class CachePublicationJpaTest {
 
     @BeforeEach
     void seed() {
+        source = org.springframework.test.util.AopTestUtils.getTargetObject(source);
         reset(source, socket);
         cacheManager.getCache(Constants.CACHE_STATS).clear();
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {

@@ -23,9 +23,11 @@ import lombok.extern.slf4j.Slf4j;
 @Tag(name = Constants.TAG_STATISTICS, description = Constants.TAG_STATISTICS_SUMMARY)
 public class StatisticsController {
     private final StatisticsService statisticsService;
+    private final StatisticsRequestValidator validator;
 
-    public StatisticsController(StatisticsService statisticsService) {
+    public StatisticsController(StatisticsService statisticsService, StatisticsRequestValidator validator) {
         this.statisticsService = statisticsService;
+        this.validator = validator;
     }
 
     @Operation(summary = Constants.STATISTICS_RECORDS_SUMMARY, tags = Constants.TAG_STATISTICS)
@@ -40,18 +42,19 @@ public class StatisticsController {
     @Operation(summary = Constants.STATISTICS_HEAD_TO_HEAD_SUMMARY, tags = Constants.TAG_STATISTICS)
     @Transactional(readOnly = true)
     @GetMapping(path = "/headToHead", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public StatisticsHeadToHeadDTO getHeadToHead(@RequestParam Integer season,
             @RequestParam String a, @RequestParam String b) {
-        log.info("Se compara la informacion de {} y {} de la temporada {}", a, b, season);
-        return statisticsService.getHeadToHead(season, a, b);
+        validator.validateSeason(season);
+        var names = validator.canonicalPair(season, a, b);
+        log.info("Se compara la informacion de {} y {} de la temporada {}", names.get(0), names.get(1), season);
+        return statisticsService.getHeadToHead(season, names.get(0), names.get(1));
     }
 
     @Operation(summary = Constants.STATISTICS_OVERVIEW_SUMMARY, tags = Constants.TAG_STATISTICS)
     @Transactional(readOnly = true)
     @GetMapping(path = "/overview", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public StatisticsOverviewDTO getOverview(@RequestParam Integer season) {
+        validator.validateSeason(season);
         log.info("Se coge la informacion de estadisticas de la temporada {}", season);
         return statisticsService.getOverview(season);
     }

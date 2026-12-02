@@ -21,6 +21,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import formula.bollo.config.ResponseStatusExceptionHandler;
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.entity.Result;
+import formula.bollo.entity.Season;
+import formula.bollo.repository.SeasonRepository;
+import formula.bollo.repository.DriverRepository;
 import formula.bollo.model.*;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.service.ResultService;
@@ -30,12 +33,17 @@ class ResultControllerTest {
     private final ResultRepository repository = mock(ResultRepository.class);
     private final ResultMapper mapper = mock(ResultMapper.class);
     private final ResultService service = mock(ResultService.class);
+    private final DriverRepository drivers = mock(DriverRepository.class);
+    private final SeasonRepository seasons = mock(SeasonRepository.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
 
     @BeforeEach
     void setup() {
-        mvc = MockMvcBuilders.standaloneSetup(new ResultController(repository, mapper, service))
+        when(seasons.findByNumber(1)).thenReturn(new Season());
+        when(drivers.countByIdIn(anyList())).thenAnswer(call -> (long) ((List<?>) call.getArgument(0)).size());
+        mvc = MockMvcBuilders.standaloneSetup(new ResultController(repository, mapper, service,
+                new StatisticsRequestValidator(seasons, drivers)))
                 .setControllerAdvice(new ResponseStatusExceptionHandler()).build();
     }
 
@@ -47,6 +55,14 @@ class ResultControllerTest {
                 .andExpect(content().contentTypeCompatibleWith("text/plain"))
                 .andExpect(content().string("Demasiados pilotos en la consulta"));
         verifyNoInteractions(service, repository, mapper);
+    }
+
+    @Test
+    void driverIdsAreSortedBeforeRequestingResults() throws Exception {
+        mvc.perform(post("/results/totalPerSpecificDrivers").param("season", "0")
+                .contentType("application/json").content("[2,1]"))
+                .andExpect(status().isOk());
+        verify(service).getTotalResultsSpecificPerDriver(0, List.of(1L, 2L));
     }
 
     @Test

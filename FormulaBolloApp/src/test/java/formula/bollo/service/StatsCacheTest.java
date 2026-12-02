@@ -3,6 +3,10 @@ package formula.bollo.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -27,6 +31,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.ResultMapper;
@@ -37,10 +42,13 @@ import formula.bollo.mapper.FantasyPointsMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.controller.FantasyController;
 import formula.bollo.controller.StatisticsController;
+import formula.bollo.controller.StatisticsRequestValidator;
+import formula.bollo.entity.Season;
 import formula.bollo.config.WebSocketConfig;
 import formula.bollo.config.CacheConfig;
 import formula.bollo.repository.CacheRepository;
 import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.SeasonRepository;
 import formula.bollo.repository.TeamRepository;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.PenaltyRepository;
@@ -91,10 +99,29 @@ class StatsCacheTest {
         }
 
         @Bean
-        StatisticsController statisticsController(ResultRepository results, SprintRepository sprints) {
-            return new StatisticsController(new StatisticsService(mock(DriverRepository.class),
+        StatisticsService statisticsService(ResultRepository results, SprintRepository sprints) {
+            return new StatisticsService(mock(DriverRepository.class),
                     mock(TeamRepository.class), mock(RaceRepository.class), results, sprints,
-                    mock(PenaltyRepository.class), mock(DriverService.class), mock(TeamService.class)));
+                    mock(PenaltyRepository.class), mock(DriverService.class), mock(TeamService.class));
+        }
+
+        @Bean
+        SeasonRepository seasonRepository() {
+            var seasons = mock(SeasonRepository.class);
+            when(seasons.findByNumber(anyInt())).thenReturn(new Season());
+            return seasons;
+        }
+
+        @Bean
+        StatisticsController statisticsController(StatisticsService service, SeasonRepository seasons) {
+            var drivers = mock(DriverRepository.class);
+            when(drivers.findCanonicalNames(anyInt(), anyString())).thenAnswer(call -> {
+                        String name = call.getArgument(1);
+                        if (name.equalsIgnoreCase("Ana")) return java.util.List.of("Ana");
+                        if (name.equalsIgnoreCase("Bea")) return java.util.List.of("Bea");
+                        return java.util.List.of();
+                    });
+            return new StatisticsController(service, new StatisticsRequestValidator(seasons, drivers));
         }
 
         @Bean
@@ -155,6 +182,9 @@ class StatsCacheTest {
 
     @Autowired
     private StatisticsController statisticsController;
+
+    @Autowired
+    private SeasonRepository seasonRepository;
 
     @Autowired
     private CacheNotifier cacheNotifier;
@@ -235,6 +265,31 @@ class StatsCacheTest {
         statisticsController.getHeadToHead(32, "Ana", "Bea");
         verify(resultRepository, times(4)).findForStatistics(31);
         verify(resultRepository, times(2)).findForStatistics(32);
+    }
+
+    @Test
+    void cachedStatisticsStillValidateTheSeasonOnEveryRequest() {
+        cacheNotifier.publish();
+        statisticsController.getOverview(45);
+        statisticsController.getHeadToHead(45, "Ana", "Bea");
+        when(seasonRepository.findByNumber(45)).thenReturn(null);
+        try {
+            assertEquals(404, assertThrows(ResponseStatusException.class,
+                    () -> statisticsController.getOverview(45)).getStatusCode().value());
+            assertEquals(404, assertThrows(ResponseStatusException.class,
+                    () -> statisticsController.getHeadToHead(45, "Ana", "Bea")).getStatusCode().value());
+        } finally {
+            when(seasonRepository.findByNumber(45)).thenReturn(new Season());
+        }
+    }
+
+    @Test
+    void nameVariantsReuseTheCachedComparison() {
+        cacheNotifier.publish();
+        clearInvocations(resultRepository);
+        var first = statisticsController.getHeadToHead(31, "Ana", "Bea");
+        assertSame(first, statisticsController.getHeadToHead(31, " ANA ", " bea "));
+        verify(resultRepository, times(1)).findForStatistics(31);
     }
 
     @Test
