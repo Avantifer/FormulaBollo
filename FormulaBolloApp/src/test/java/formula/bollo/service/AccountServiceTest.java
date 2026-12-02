@@ -3,6 +3,8 @@ package formula.bollo.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -21,6 +23,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
@@ -348,6 +351,52 @@ class AccountServiceTest {
     void invalidEmailIsRejectedBeforePersistence(String email) {
         assertEquals(400, accountService.register(new AccountDTO(null, "ana", "password", 0, email, 0), "192.0.2.1").getStatusCode().value());
         verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a.b@sub.example.com", "a-b@x-y.com", "a.b.c@a--b.co.uk"})
+    void validEmailIsAccepted(String email) {
+        assertEquals(200, accountService.register(new AccountDTO(null, "ana", "password", 0, email, 0), "192.0.2.1")
+                .getStatusCode().value());
+        verify(accountRepository).save(any());
+    }
+
+    @ParameterizedTest
+    @ExtendWith(OutputCaptureExtension.class)
+    @CsvSource(value = {
+            "failed HTTPS://other.example/secret | failed [redacted]",
+            "failed other@example.com | failed [redacted]",
+            "failed <a@b.com> | failed <[redacted]>",
+            "https://other.example/secret a@b.com <c@d.com> http://another.example/token | [redacted] [redacted] <[redacted]> [redacted]",
+            "failed a@b@c | failed [redacted]@c"
+    }, delimiter = '|')
+    void recoveryEmailFailureRedactsUrlsAndEmails(String detail, String expected, CapturedOutput output) {
+        failRecoveryEmail(detail);
+
+        assertTrue(output.getAll().contains("causa=IllegalStateException: " + expected + System.lineSeparator()));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void recoveryEmailFailureWithoutAnAtSignFinishesQuickly(CapturedOutput output) {
+        String detail = "x".repeat(50_000);
+
+        assertTimeout(java.time.Duration.ofSeconds(2), () -> failRecoveryEmail(detail));
+
+        assertTrue(output.getAll().contains("causa=IllegalStateException: " + detail + System.lineSeparator()));
+    }
+
+    private void failRecoveryEmail(String detail) {
+        accountDTO = new AccountDTO(1L, "ana", "hash", 0, "ana@example.com", 0);
+        account = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0);
+        when(accountRepository.findByEmail("ana@example.com")).thenReturn(Arrays.asList(account));
+        when(accountMapper.accountToAccountDTO(account)).thenReturn(accountDTO);
+        when(jwtConfig.generateRecoveryToken(accountDTO)).thenReturn("recovery-token");
+        when(emailService.sendSimpleMessage(anyString(), anyString(), anyString()))
+                .thenReturn(new IllegalStateException(detail));
+
+        assertEquals(200, accountService.recoverPassword("ana@example.com", "192.0.2.1").getStatusCode().value());
+        verify(emailService).sendSimpleMessage(eq("ana@example.com"), anyString(), anyString());
     }
 
     @Test

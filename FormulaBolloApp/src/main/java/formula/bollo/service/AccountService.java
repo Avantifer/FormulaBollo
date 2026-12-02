@@ -38,7 +38,7 @@ public class AccountService {
     private static final String REGISTRATION_CONFLICT = "El usuario o el correo no están disponibles";
     private static final Pattern USERNAME = Pattern.compile("^[\\p{L}\\p{N}_ .-]{3,25}$");
     private static final Pattern INVISIBLE_LETTERS = Pattern.compile("[\u115F\u1160\u3164\uFFA0]");
-    private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*$");
+    private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*+$");
     private AccountAttemptLimiter attemptLimiter = AccountAttemptLimiter.withDefaults(System::nanoTime);
 
     @Autowired
@@ -395,7 +395,7 @@ public class AccountService {
                 }
             }
             // Los errores SMTP pueden incluir otros correos o URLs. Nunca registrar la excepción sin redactar.
-            detail = detail.replaceAll("(?i)https?://\\S+|[^\\s<>@]+@[^\\s<>@]+", "[redacted]");
+            detail = detail.replaceAll("(?i)https?://\\S+|(?<![^\\s<>@])[^\\s<>@]++@[^\\s<>@]++", "[redacted]");
             log.error("Error al enviar {}: cuenta={}, causa={}: {}", confirmation ? "confirmacion" : "recuperacion", accountDTO.getId(),
                     root.getClass().getSimpleName(), singleLine(detail));
         }
