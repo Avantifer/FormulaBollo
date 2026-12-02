@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -59,6 +60,7 @@ import formula.bollo.mapper.AccountMapper;
 import formula.bollo.mapper.FantasyElectionMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.AccountDTO;
+import formula.bollo.model.AdminPricesDTO;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.FantasyElectionDTO;
 import formula.bollo.model.FantasyInfoDTO;
@@ -832,6 +834,170 @@ class FantasyServiceTest {
 
     private static Race raceOn(long id, int day, int finished, Season season) {
         return new Race(id, "GP" + id, "", "", LocalDateTime.of(2025, 3, day, 12, 0), season, finished);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driver", "race"})
+    void storedDriverPriceWithMissingAssociationIsBadRequest(String missing) {
+        Season season = new Season(2L, "Current", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
+        Team team = new Team(1L, "Haas", "", "", season);
+        Driver driver = new Driver(1L, "Uno", 2, "", season, team);
+        Race race = raceOn(1L, 1, 1, season);
+        when(raceRepository.findWithSeasonById(1)).thenReturn(Optional.of(race));
+        when(resultRepository.findByRaceId(1)).thenReturn(List.of(
+                new Result(1L, race, driver, new Position(1L, 1, 25), 0, 0)));
+        when(fantasyPriceDriverRepository.findByRaceId(1)).thenReturn(List.of(
+                new FantasyPriceDriver(1L, missing.equals("driver") ? null : driver,
+                        missing.equals("race") ? null : race, 6_000_000)));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> fantasyService.saveDriverTeamPoints(1));
+
+        assertEquals(400, error.getStatusCode().value());
+        assertEquals("Precios incompletos para Fantasy", error.getReason());
+        verify(fantasyPriceDriverRepository).findByRaceId(1);
+        verify(fantasyPointsDriverRepository).findByRaceId(1);
+        verifyNoMoreInteractions(fantasyPriceDriverRepository, fantasyPointsDriverRepository);
+        verifyNoInteractions(fantasyPriceTeamRepository, fantasyPointsTeamRepository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+    void saveAdminPricesTranslatesPersistenceConflicts(boolean concurrencyFailure, boolean teamFailure) {
+        Season season = new Season(2L, "Current", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
+        Team team = new Team(1L, "Haas", "", "", season);
+        Driver driver = new Driver(1L, "Uno", 2, "", season, team);
+        Race race = raceOn(1L, 1, 0, season);
+        FantasyPriceDriver driverPrice = new FantasyPriceDriver(1L, driver, race, 6_000_000);
+        FantasyPriceTeam teamPrice = new FantasyPriceTeam(1L, team, race, 7_000_000);
+        when(raceRepository.findWithSeasonById(1)).thenReturn(Optional.of(race));
+        when(fantasyPriceDriverRepository.findSeasonDrivers(season.getNumber())).thenReturn(List.of(driver));
+        when(fantasyPriceTeamRepository.findSeasonTeams(season.getNumber())).thenReturn(List.of(team));
+        when(fantasyPriceDriverRepository.findByRaceId(1)).thenReturn(List.of(driverPrice));
+        when(fantasyPriceTeamRepository.findByRaceId(1)).thenReturn(List.of(teamPrice));
+        AdminPricesDTO.Update update = new AdminPricesDTO.Update(
+                List.of(new AdminPricesDTO.Price(1L, BigDecimal.valueOf(8_000_000))),
+                List.of(new AdminPricesDTO.Price(1L, BigDecimal.valueOf(9_000_000))));
+        RuntimeException failure = concurrencyFailure
+                ? new ConcurrencyFailureException("SQL deadlock details")
+                : new DataIntegrityViolationException("SQL constraint details");
+        if (teamFailure) {
+            when(fantasyPriceTeamRepository.saveAllAndFlush(anyList())).thenThrow(failure);
+        } else {
+            when(fantasyPriceDriverRepository.saveAllAndFlush(anyList())).thenThrow(failure);
+        }
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> fantasyService.saveAdminPrices(1, update));
+
+        assertEquals(409, error.getStatusCode().value());
+        assertEquals("Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo", error.getReason());
+        verify(fantasyPriceDriverRepository).saveAllAndFlush(List.of(driverPrice));
+        assertEquals(8_000_000, driverPrice.getPrice());
+        if (teamFailure) {
+            verify(fantasyPriceTeamRepository).saveAllAndFlush(List.of(teamPrice));
+            assertEquals(9_000_000, teamPrice.getPrice());
+        } else {
+            verify(fantasyPriceTeamRepository, never()).saveAllAndFlush(anyList());
+            assertEquals(7_000_000, teamPrice.getPrice());
+        }
+        verifyNoInteractions(fantasyPointsDriverRepository, fantasyPointsTeamRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driver", "race"})
+    void storedDriverPointsWithMissingAssociationRejectPriceCalculation(String missing) {
+        Season season = new Season(2L, "Current", formula.bollo.utils.Constants.ACTUAL_SEASON, 2025);
+        Team team = new Team(1L, "Haas", "", "", season);
+        Driver driver = new Driver(1L, "Uno", 2, "", season, team);
+        Race race = raceOn(1L, 1, 1, season);
+        Race next = raceOn(2L, 8, 0, season);
+        when(raceRepository.findWithSeasonById(1)).thenReturn(Optional.of(race));
+        when(raceRepository.findBySeason(season.getNumber())).thenReturn(List.of(race, next));
+        when(resultRepository.findByRaceId(1)).thenReturn(List.of(
+                new Result(1L, race, driver, new Position(1L, 1, 25), 0, 0)));
+        when(fantasyPriceDriverRepository.findByRaceId(2)).thenReturn(List.of());
+        when(fantasyPriceDriverRepository.findByRaceId(1)).thenReturn(List.of(
+                new FantasyPriceDriver(1L, driver, race, 6_000_000)));
+        when(fantasyPointsDriverRepository.findByRaceId(1)).thenReturn(List.of(
+                new FantasyPointsDriver(1L, missing.equals("driver") ? null : driver,
+                        missing.equals("race") ? null : race, 10)));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> fantasyService.saveDriverTeamPrices(1));
+
+        assertEquals(400, error.getStatusCode().value());
+        assertEquals("Puntos incompletos para Fantasy", error.getReason());
+        verify(fantasyPointsDriverRepository).findByRaceId(1);
+        verifyNoMoreInteractions(fantasyPointsDriverRepository);
+        verify(fantasyPriceDriverRepository, never()).deleteAll(anyList());
+        verify(fantasyPriceDriverRepository, never()).saveAllAndFlush(anyList());
+        verifyNoInteractions(fantasyPriceTeamRepository, fantasyPointsTeamRepository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 1", "2, 1", "5, 4", "23, 16"})
+    void singleDriverTeamPointsUseZeroForSecondDriverAndRoundHalfUp(int driverPoints, int expectedPoints) {
+        Team team = new Team();
+        team.setId(1L);
+        Driver driver = new Driver();
+        driver.setTeam(team);
+        Race race = new Race();
+
+        List<FantasyPointsTeam> points = fantasyService.createTeamsPoints(List.of(
+                new FantasyPointsDriver(1L, driver, race, driverPoints)));
+
+        assertEquals(1, points.size());
+        assertEquals(expectedPoints, points.getFirst().getPoints());
+        assertSame(team, points.getFirst().getTeam());
+        assertSame(race, points.getFirst().getRace());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1000, 20.0, -20.0", "0, 0.0, 0.0"})
+    void previousDuplicatePricesKeepFirstAndZeroLeavesDefaultDifference(int previousPrice,
+            double expectedDriverDifference, double expectedTeamDifference) {
+        Season season = new Season(2L, "Current", 2, 2025);
+        Team team = new Team(1L, "Haas", "", "", season);
+        Driver driver = new Driver(1L, "Uno", 2, "", season, team);
+        Race previous = raceOn(10L, 1, 1, season);
+        Race requested = raceOn(11L, 8, 0, season);
+        SeasonDTO seasonDTO = new SeasonDTO(2L, "Current", 2, "2025");
+        TeamDTO teamDTO = new TeamDTO(1L, "Haas", "", "", seasonDTO);
+        DriverDTO driverDTO = new DriverDTO(1L, "Uno", 2, "", seasonDTO, teamDTO);
+        RaceDTO raceDTO = new RaceDTO(11L, "GP11", "", "", requested.getDateStart(), seasonDTO, 0);
+        when(raceRepository.findById(11L)).thenReturn(Optional.of(requested));
+        when(raceRepository.findBySeason(2)).thenReturn(List.of(requested, previous));
+        when(fantasyPriceDriverRepository.findByRaceId(11)).thenReturn(List.of());
+        when(fantasyPriceTeamRepository.findByRaceId(11)).thenReturn(List.of());
+        when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
+                new java.util.ArrayList<>(List.of(new FantasyPriceDriverDTO(3L, driverDTO, raceDTO, 1200,
+                        new FantasyInfoDTO(99, 99.0, 99.0)))));
+        when(fantasyPriceMapper.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList())).thenReturn(
+                new java.util.ArrayList<>(List.of(new FantasyPriceTeamDTO(3L, teamDTO, raceDTO, 800,
+                        new FantasyInfoDTO(99, 99.0, 99.0)))));
+        when(fantasyPriceDriverRepository.findByRaceId(10)).thenReturn(List.of(
+                new FantasyPriceDriver(1L, driver, previous, previousPrice),
+                new FantasyPriceDriver(2L, driver, previous, 2000)));
+        when(fantasyPriceTeamRepository.findByRaceId(10)).thenReturn(List.of(
+                new FantasyPriceTeam(1L, team, previous, previousPrice),
+                new FantasyPriceTeam(2L, team, previous, 2000)));
+
+        List<FantasyPriceDriverDTO> drivers = fantasyService.getAllDriverPrices(11);
+        List<FantasyPriceTeamDTO> teams = fantasyService.getAllTeamPrices(11);
+
+        assertEquals(1, drivers.size());
+        assertEquals(1, teams.size());
+        assertEquals(1200, drivers.getFirst().getPrice());
+        assertEquals(800, teams.getFirst().getPrice());
+        assertEquals(expectedDriverDifference, drivers.getFirst().getFantasyInfo().getDifferencePrice(), 0.0001);
+        assertEquals(expectedTeamDifference, teams.getFirst().getFantasyInfo().getDifferencePrice(), 0.0001);
+        assertEquals(0, drivers.getFirst().getFantasyInfo().getTotalPoints());
+        assertEquals(0, teams.getFirst().getFantasyInfo().getTotalPoints());
+        assertEquals(0.0, drivers.getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
+        assertEquals(0.0, teams.getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
+        verify(fantasyPriceDriverRepository).findByRaceId(10);
+        verify(fantasyPriceTeamRepository).findByRaceId(10);
     }
 
     @ParameterizedTest

@@ -412,6 +412,70 @@ class FantasyPriceContractJpaTest {
                 () -> verify(socket).checkAndNotify());
     }
 
+    @Test
+    void successfulSaveDriverTeamPointsEvictsStats() throws Exception {
+        pricePair(ana, team, race, 6_000_000);
+        withCommittedFixtures(() -> {
+            var stats = cacheManager.getCache(Constants.CACHE_STATS);
+            stats.put("sentinel", "old stats");
+            assertThat(stats.get("sentinel", String.class)).isEqualTo("old stats");
+
+            ResponseEntity<String> response = service.saveDriverTeamPoints(race.getId().intValue());
+
+            assertAll(
+                    () -> assertThat(response.getStatusCode().value()).isEqualTo(200),
+                    () -> assertThat(response.getBody()).isEqualTo("Puntos guardados correctamente"),
+                    () -> assertThat(driverPoints.findByRaceId(race.getId().intValue()))
+                            .extracting(FantasyPointsDriver::getPoints).containsExactlyInAnyOrder(22, 11),
+                    () -> assertThat(teamPoints.findByRaceId(race.getId().intValue()))
+                            .singleElement().extracting(FantasyPointsTeam::getPoints).isEqualTo(19),
+                    () -> assertThat(stats.get("sentinel")).isNull());
+        });
+    }
+
+    @Test
+    void successfulSaveDriverTeamPricesEvictsStats() throws Exception {
+        pricePair(ana, team, race, 6_000_000);
+        points();
+        withCommittedFixtures(() -> {
+            var stats = cacheManager.getCache(Constants.CACHE_STATS);
+            stats.put("sentinel", "old stats");
+            assertThat(stats.get("sentinel", String.class)).isEqualTo("old stats");
+
+            ResponseEntity<String> response = service.saveDriverTeamPrices(race.getId().intValue());
+
+            assertAll(
+                    () -> assertThat(response.getStatusCode().value()).isEqualTo(200),
+                    () -> assertThat(response.getBody()).isEqualTo("Precios guardados correctamente"),
+                    () -> assertThat(driverPrices.findByRaceId(next.getId().intValue()))
+                            .extracting(FantasyPriceDriver::getPrice)
+                            .containsExactlyInAnyOrder(8_000_000, 27_000_000, 8_000_000),
+                    () -> assertThat(teamPrices.findByRaceId(next.getId().intValue()))
+                            .extracting(FantasyPriceTeam::getPrice).containsExactlyInAnyOrder(21_300_000, 7_000_000),
+                    () -> assertThat(stats.get("sentinel")).isNull());
+        });
+    }
+
+    @Test
+    void successfulDeleteDriverTeamPointsEvictsStats() throws Exception {
+        points();
+        persist(new FantasyPointsTeam(null, team, race, 10));
+        withCommittedFixtures(() -> {
+            assertThat(driverPoints.findByRaceId(race.getId().intValue())).hasSize(2);
+            assertThat(teamPoints.findByRaceId(race.getId().intValue())).hasSize(1);
+            var stats = cacheManager.getCache(Constants.CACHE_STATS);
+            stats.put("sentinel", "old stats");
+            assertThat(stats.get("sentinel", String.class)).isEqualTo("old stats");
+
+            service.deleteDriverTeamPoints(race.getId().intValue());
+
+            assertAll(
+                    () -> assertThat(driverPoints.findByRaceId(race.getId().intValue())).isEmpty(),
+                    () -> assertThat(teamPoints.findByRaceId(race.getId().intValue())).isEmpty(),
+                    () -> assertThat(stats.get("sentinel")).isNull());
+        });
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "null", "{}", "{\"drivers\":[],\"teams\":[]}",
             "duplicate-driver", "duplicate-team", "foreign-driver", "foreign-team", "unknown-driver", "unknown-team",
