@@ -3,8 +3,10 @@ package formula.bollo.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -54,7 +56,7 @@ import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.service.DriverService;
-import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyClasificationService;
 import formula.bollo.service.FantasyPriceService;
 import formula.bollo.service.FantasyElectionService;
 import formula.bollo.service.ResultService;
@@ -84,13 +86,15 @@ class ControllerTransactionsTest {
     @Autowired DriverController driverController;
     @Autowired ResultService resultService;
     @Autowired FantasyController fantasyController;
-    @Autowired FantasyService fantasyService;
+    @Autowired FantasyClasificationService fantasyClasificationService;
+    @Autowired FantasyPriceService fantasyPriceService;
     @Autowired CacheManager cacheManager;
 
     Long driverId;
 
     @BeforeEach
     void seed() {
+        reset(fantasyClasificationService, fantasyPriceService);
         cacheManager.getCache(Constants.CACHE_STATS).clear();
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Season season = new Season(null, "Season 2", 2, 2026);
@@ -134,6 +138,7 @@ class ControllerTransactionsTest {
             assertThat(driver.getTeam().getName()).isEqualTo("Bollo");
             assertThat(driver.getTeam().getSeason().getNumber()).isEqualTo(2);
         });
+        verifyNoInteractions(fantasyClasificationService, fantasyPriceService);
     }
 
     @Test
@@ -164,7 +169,7 @@ class ControllerTransactionsTest {
         System.out.println("FantasyController advisor order: "
                 + advice.stream().map(item -> item.getClass().getSimpleName()).toList());
         FantasyClasificationDTO expected = new FantasyClasificationDTO();
-        when(fantasyService.getFantasyClasification(2)).thenAnswer(invocation -> {
+        when(fantasyClasificationService.getFantasyClasification(2)).thenAnswer(invocation -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
             assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
             return expected;
@@ -173,7 +178,7 @@ class ControllerTransactionsTest {
         assertThat(fantasyController.getFantasyClasification(2)).isSameAs(expected);
         assertThat(fantasyController.getFantasyClasification(2)).isSameAs(expected);
 
-        verify(fantasyService, times(1)).getFantasyClasification(2);
+        verify(fantasyClasificationService, times(1)).getFantasyClasification(2);
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
     }
 
@@ -195,8 +200,13 @@ class ControllerTransactionsTest {
         }
 
         @Bean
-        FantasyService fantasyService() {
-            return mock(FantasyService.class);
+        FantasyClasificationService fantasyClasificationService() {
+            return mock(FantasyClasificationService.class);
+        }
+
+        @Bean
+        FantasyPriceService fantasyPriceService() {
+            return mock(FantasyPriceService.class);
         }
 
         @Bean
@@ -207,10 +217,11 @@ class ControllerTransactionsTest {
         @Bean
         FantasyController fantasyController(FantasyPointsDriverRepository driverPoints,
                 FantasyPriceDriverRepository driverPrices, FantasyPriceTeamRepository teamPrices,
-                FantasyPointsTeamRepository teamPoints, FantasyService service) {
+                FantasyPointsTeamRepository teamPoints, FantasyClasificationService service,
+                FantasyPriceService prices) {
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints,
                     mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service,
-                    mock(FantasyPriceService.class), mock(FantasyElectionService.class));
+                    prices, mock(FantasyElectionService.class));
         }
     }
 }

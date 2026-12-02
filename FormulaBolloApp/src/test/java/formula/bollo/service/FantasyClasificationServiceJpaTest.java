@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Execution(ExecutionMode.SAME_THREAD)
-class FantasyServiceJpaTest {
+class FantasyClasificationServiceJpaTest {
     @Autowired EntityManager em;
     @Autowired AccountRepository accounts;
     @Autowired RaceRepository races;
@@ -45,13 +45,11 @@ class FantasyServiceJpaTest {
     @Autowired FantasyPointsDriverRepository driverPoints;
     @Autowired FantasyPointsTeamRepository teamPoints;
 
-    FantasyService service;
+    FantasyClasificationService service;
 
     @BeforeEach
     void createService() {
-        service = new FantasyService(races, elections, driverPrices, teamPrices,
-                driverPoints, teamPoints,
-                Mappers.getMapper(FantasyPriceMapper.class),
+        service = new FantasyClasificationService(races, elections, driverPoints, teamPoints,
                 Mappers.getMapper(AccountMapper.class),
                 Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class));
     }

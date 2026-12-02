@@ -65,7 +65,7 @@ import jakarta.persistence.EntityManager;
         "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({FantasyController.class, FantasyService.class, FantasyPriceService.class, FantasyPointsService.class, FantasyElectionService.class, CacheService.class, CacheNotifier.class,
+@Import({FantasyController.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyPointsService.class, FantasyElectionService.class, CacheService.class, CacheNotifier.class,
         CacheVersionInterceptor.class, CacheVersionWebConfig.class, CacheConfig.class,
         FantasyPriceContractJpaTest.Config.class})
 @Isolated

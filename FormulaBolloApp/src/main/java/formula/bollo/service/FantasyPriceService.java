@@ -17,6 +17,10 @@ import java.util.function.Function;
 import java.util.HashSet;
 import java.util.Set;
 import formula.bollo.model.AdminPricesDTO;
+import formula.bollo.model.FantasyInfoDTO;
+import formula.bollo.model.FantasyPriceDriverDTO;
+import formula.bollo.model.FantasyPriceTeamDTO;
+import formula.bollo.mapper.FantasyPriceMapper;
 
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -28,11 +32,13 @@ import org.springframework.http.HttpStatus;
 import formula.bollo.entity.Driver;
 import formula.bollo.entity.Team;
 import formula.bollo.entity.FantasyPointsDriver;
+import formula.bollo.entity.FantasyPointsTeam;
 import formula.bollo.entity.FantasyPriceDriver;
 import formula.bollo.entity.FantasyPriceTeam;
 import formula.bollo.entity.Race;
 import formula.bollo.entity.Result;
 import formula.bollo.repository.FantasyPointsDriverRepository;
+import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.repository.RaceRepository;
@@ -51,18 +57,126 @@ public class FantasyPriceService {
     private FantasyPriceDriverRepository fantasyPriceDriverRepository;
     private FantasyPriceTeamRepository fantasyPriceTeamRepository;
     private FantasyPointsDriverRepository fantasyPointsDriverRepository;
+    private FantasyPointsTeamRepository fantasyPointsTeamRepository;
+
+    private FantasyPriceMapper fantasyPriceMapper;
 
     public FantasyPriceService(
             RaceRepository raceRepository,
             ResultRepository resultRepository,
             FantasyPriceDriverRepository fantasyPriceDriverRepository,
             FantasyPriceTeamRepository fantasyPriceTeamRepository,
-            FantasyPointsDriverRepository fantasyPointsDriverRepository) {
+            FantasyPointsDriverRepository fantasyPointsDriverRepository,
+            FantasyPointsTeamRepository fantasyPointsTeamRepository,
+            FantasyPriceMapper fantasyPriceMapper) {
         this.raceRepository = raceRepository;
         this.resultRepository = resultRepository;
         this.fantasyPriceDriverRepository = fantasyPriceDriverRepository;
         this.fantasyPriceTeamRepository = fantasyPriceTeamRepository;
         this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
+        this.fantasyPointsTeamRepository = fantasyPointsTeamRepository;
+        this.fantasyPriceMapper = fantasyPriceMapper;
+    }
+
+    /** Carreras de la misma temporada que se corren antes que la dada, en orden de calendario. */
+    private List<Race> racesBefore(Race race) {
+        return raceRepository.findBySeason(race.getSeason().getNumber()).stream()
+                .filter(other -> CALENDAR_ORDER.compare(other, race) < 0)
+                .sorted(CALENDAR_ORDER)
+                .toList();
+    }
+
+    /** Puntos y media hasta antes de la carrera; la variación es el cambio del precio frente a la carrera anterior. */
+    private static FantasyInfoDTO fantasyInfo(int totalPoints, int finishedRaces, Integer previousPrice, int price) {
+        FantasyInfoDTO info = new FantasyInfoDTO();
+        info.setTotalPoints(totalPoints);
+        info.setAveragePoints(finishedRaces != 0 ? Math.round(totalPoints * 10.0 / finishedRaces) / 10.0 : 0);
+        if (previousPrice != null && previousPrice != 0)
+            info.setDifferencePrice((price - previousPrice) / (double) previousPrice * 100);
+        return info;
+    }
+
+    /**
+     * Retrieves a list of all drivers' prices for a specific race, along with their
+     * fantasy information,
+     * such as total points, average points, and price difference.
+     * 
+     * @param raceId the ID of the race for which the drivers' fantasy prices and
+     *               stats are fetched
+     * @return a list of FantasyPriceDriverDTO containing drivers' prices, total
+     *         points, average points and price change percentage
+     */
+    public List<FantasyPriceDriverDTO> getAllDriverPrices(Integer raceId) {
+        List<FantasyPriceDriverDTO> fantasyPriceDriverDTOs = this.fantasyPriceMapper
+                .convertFantasyPriceDriverToFantasyPriceDriverDTO(
+                        this.fantasyPriceDriverRepository.findByRaceId(raceId));
+        // Puntos y variación de precio se calculan con las carreras anteriores de la temporada, no con todas.
+        List<Race> previousRaces = this.raceRepository.findById(raceId.longValue()).map(this::racesBefore)
+                .orElse(List.of());
+        int finishedRaces = (int) previousRaces.stream().filter(race -> race.getFinished() == 1).count();
+        List<Long> driverIds = fantasyPriceDriverDTOs.stream().map(dto -> dto.getDriver().getId()).toList();
+
+        Map<Long, Integer> totalPoints = previousRaces.isEmpty() || driverIds.isEmpty() ? Map.of()
+                : this.fantasyPointsDriverRepository
+                        .findByDriverIdsAndRaceIds(driverIds, previousRaces.stream().map(Race::getId).toList())
+                        .stream().collect(Collectors.groupingBy(points -> points.getDriver().getId(),
+                                Collectors.summingInt(FantasyPointsDriver::getPoints)));
+        Map<Long, Integer> previousPrices = previousRaces.isEmpty() ? Map.of()
+                : this.fantasyPriceDriverRepository.findByRaceId(previousRaces.getLast().getId().intValue()).stream()
+                        .collect(Collectors.toMap(price -> price.getDriver().getId(), FantasyPriceDriver::getPrice,
+                                (first, second) -> first));
+
+        for (FantasyPriceDriverDTO dto : fantasyPriceDriverDTOs) {
+            Long driverId = dto.getDriver().getId();
+            dto.setFantasyInfo(fantasyInfo(totalPoints.getOrDefault(driverId, 0), finishedRaces,
+                    previousPrices.get(driverId), dto.getPrice()));
+        }
+
+        fantasyPriceDriverDTOs.sort(Comparator
+                .comparingInt((FantasyPriceDriverDTO dto) -> dto.getFantasyInfo().getTotalPoints()).reversed());
+
+        return fantasyPriceDriverDTOs;
+    }
+
+    /**
+     * Retrieves a list of all teams' prices for a specific race, along with their
+     * fantasy information,
+     * such as total points, average points, and price difference.
+     * 
+     * @param raceId the ID of the race for which the teams' fantasy prices and
+     *               stats are fetched
+     * @return a list of FantasyPriceTeamDTO containing teams' prices, total points,
+     *         average points and price change percentage
+     */
+    public List<FantasyPriceTeamDTO> getAllTeamPrices(Integer raceId) {
+        List<FantasyPriceTeamDTO> fantasyPriceTeamDTOs = this.fantasyPriceMapper
+                .convertFantasyPriceTeamToFantasyPriceTeamDTO(this.fantasyPriceTeamRepository.findByRaceId(raceId));
+        // Puntos y variación de precio se calculan con las carreras anteriores de la temporada, no con todas.
+        List<Race> previousRaces = this.raceRepository.findById(raceId.longValue()).map(this::racesBefore)
+                .orElse(List.of());
+        int finishedRaces = (int) previousRaces.stream().filter(race -> race.getFinished() == 1).count();
+        List<Long> teamIds = fantasyPriceTeamDTOs.stream().map(dto -> dto.getTeam().getId()).toList();
+
+        Map<Long, Integer> totalPoints = previousRaces.isEmpty() || teamIds.isEmpty() ? Map.of()
+                : this.fantasyPointsTeamRepository
+                        .findByTeamIdsAndRaceIds(teamIds, previousRaces.stream().map(Race::getId).toList())
+                        .stream().collect(Collectors.groupingBy(points -> points.getTeam().getId(),
+                                Collectors.summingInt(FantasyPointsTeam::getPoints)));
+        Map<Long, Integer> previousPrices = previousRaces.isEmpty() ? Map.of()
+                : this.fantasyPriceTeamRepository.findByRaceId(previousRaces.getLast().getId().intValue()).stream()
+                        .collect(Collectors.toMap(price -> price.getTeam().getId(), FantasyPriceTeam::getPrice,
+                                (first, second) -> first));
+
+        for (FantasyPriceTeamDTO dto : fantasyPriceTeamDTOs) {
+            Long teamId = dto.getTeam().getId();
+            dto.setFantasyInfo(fantasyInfo(totalPoints.getOrDefault(teamId, 0), finishedRaces,
+                    previousPrices.get(teamId), dto.getPrice()));
+        }
+
+        fantasyPriceTeamDTOs.sort(Comparator
+                .comparingInt((FantasyPriceTeamDTO dto) -> dto.getFantasyInfo().getTotalPoints()).reversed());
+
+        return fantasyPriceTeamDTOs;
     }
 
     public void validateResults(List<Result> results) {

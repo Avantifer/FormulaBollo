@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doReturn;
@@ -42,7 +43,7 @@ import formula.bollo.repository.FantasyPointsDriverRepository;
 import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
-import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyClasificationService;
 import formula.bollo.service.FantasyPriceService;
 import formula.bollo.service.FantasyElectionService;
 
@@ -70,7 +71,7 @@ class FantasyControllerTest {
     private FantasyPointsMapper fantasyPointsMapper;
 
     @Mock
-    private FantasyService fantasyService;
+    private FantasyClasificationService fantasyClasificationService;
 
     @Mock
     private FantasyPriceService fantasyPriceService;
@@ -80,9 +81,10 @@ class FantasyControllerTest {
 
     @BeforeEach
     void createController() {
+        reset(fantasyClasificationService, fantasyPriceService, fantasyElectionService);
         fantasyController = new FantasyController(fantasyPointsDriverRepository, fantasyPriceDriverRepository,
                 fantasyPriceTeamRepository, fantasyPointsTeamRepository, fantasyPriceMapper,
-                fantasyPointsMapper, fantasyService, fantasyPriceService,
+                fantasyPointsMapper, fantasyClasificationService, fantasyPriceService,
                 fantasyElectionService);
     }
 
@@ -97,7 +99,7 @@ class FantasyControllerTest {
         DriverDTO driver = new DriverDTO(1L, "Driver", 7, "", null, null);
         TeamDTO team = new TeamDTO(2L, "Team", "", "", null);
         AccountDTO account = new AccountDTO(3L, "Ana", "test-password", 1, "ana@example.test");
-        when(fantasyService.getFantasyClasification(4)).thenReturn(new FantasyClasificationDTO(4,
+        when(fantasyClasificationService.getFantasyClasification(4)).thenReturn(new FantasyClasificationDTO(4,
                 List.of(new FantasyClasificationRaceDTO(8L, "Race", 1, true),
                         new FantasyClasificationRaceDTO(9L, "Next", 2, false)),
                 List.of(driver, new DriverDTO(4L, "Second", 8, "", null, null),
@@ -146,12 +148,12 @@ class FantasyControllerTest {
                 .andExpect(jsonPath("$.entries[0].teams[0].length()").value(2))
                 .andExpect(jsonPath("$.entries[0].teams[0].teamId").value(2))
                 .andExpect(jsonPath("$.entries[0].teams[0].points").value(7));
-        verify(fantasyService).getFantasyClasification(4);
+        verify(fantasyClasificationService).getFantasyClasification(4);
     }
 
     @Test
     void clasificationReturnsOkWithEmptyLists() throws Exception {
-        when(fantasyService.getFantasyClasification(99))
+        when(fantasyClasificationService.getFantasyClasification(99))
                 .thenReturn(new FantasyClasificationDTO(99, List.of(), List.of(), List.of(), List.of()));
 
         MockMvcBuilders.standaloneSetup(fantasyController).build()
@@ -171,7 +173,7 @@ class FantasyControllerTest {
                 () -> fantasyController.getFantasyElection(12, null));
 
         assertEquals(403, error.getStatusCode().value());
-        verifyNoInteractions(fantasyService, fantasyPriceService, fantasyElectionService);
+        verifyNoInteractions(fantasyClasificationService, fantasyPriceService, fantasyElectionService);
     }
 
     @Test
@@ -188,7 +190,7 @@ class FantasyControllerTest {
         ResponseEntity<String> response = fantasyController.saveFantasyElection(electionOf("ana"), null);
 
         assertEquals(403, response.getStatusCode().value());
-        verifyNoInteractions(fantasyService, fantasyPriceService, fantasyElectionService);
+        verifyNoInteractions(fantasyClasificationService, fantasyPriceService, fantasyElectionService);
     }
 
     @Test

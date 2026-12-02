@@ -79,7 +79,7 @@ import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.ResultRepository;
 
 @ExtendWith(MockitoExtension.class)
-class FantasyServiceTest {
+class FantasyOperationsTest {
 
     @Test
     void teamPointsRoundHalfUpWithoutFloatingPointLoss() {
@@ -98,7 +98,6 @@ class FantasyServiceTest {
         assertEquals(19, points.getFirst().getPoints());
     }
 
-    private FantasyService fantasyService;
     private FantasyPointsService fantasyPointsService;
     private FantasyPriceService fantasyPriceService;
     private FantasyElectionService fantasyElectionService;
@@ -106,11 +105,8 @@ class FantasyServiceTest {
     @BeforeEach
     void createService() {
         fantasyPriceService = new FantasyPriceService(raceRepository, resultRepository,
-                fantasyPriceDriverRepository, fantasyPriceTeamRepository, fantasyPointsDriverRepository);
-        fantasyService = new FantasyService(raceRepository,
-                fantasyElectionRepository, fantasyPriceDriverRepository, fantasyPriceTeamRepository,
-                fantasyPointsDriverRepository, fantasyPointsTeamRepository,
-                fantasyPriceMapper, accountMapper, driverMapper, teamMapper);
+                fantasyPriceDriverRepository, fantasyPriceTeamRepository, fantasyPointsDriverRepository,
+                fantasyPointsTeamRepository, fantasyPriceMapper);
         fantasyPointsService = new FantasyPointsService(resultRepository,
                 fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyPriceService);
         fantasyElectionService = new FantasyElectionService(accountRepository, raceRepository,
@@ -721,7 +717,7 @@ class FantasyServiceTest {
         when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList()))
                 .thenReturn(Arrays.asList(fantasyPriceDriverDTO, fantasyPriceDriverDTO));
 
-        List<FantasyPriceDriverDTO> fantasyPriceDriverDTOs = fantasyService.getAllDriverPrices(0);
+        List<FantasyPriceDriverDTO> fantasyPriceDriverDTOs = fantasyPriceService.getAllDriverPrices(0);
 
         assertEquals(2, fantasyPriceDriverDTOs.size());
     }
@@ -739,7 +735,7 @@ class FantasyServiceTest {
         when(fantasyPriceMapper.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList()))
                 .thenReturn(Arrays.asList(fantasyPriceDriverDTO, fantasyPriceDriverDTO));
 
-        List<FantasyPriceTeamDTO> fantasyPriceDriverDTOs = fantasyService.getAllTeamPrices(0);
+        List<FantasyPriceTeamDTO> fantasyPriceDriverDTOs = fantasyPriceService.getAllTeamPrices(0);
 
         assertEquals(2, fantasyPriceDriverDTOs.size());
     }
@@ -993,8 +989,8 @@ class FantasyServiceTest {
                 new FantasyPriceTeam(1L, team, previous, previousPrice),
                 new FantasyPriceTeam(2L, team, previous, 2000)));
 
-        List<FantasyPriceDriverDTO> drivers = fantasyService.getAllDriverPrices(11);
-        List<FantasyPriceTeamDTO> teams = fantasyService.getAllTeamPrices(11);
+        List<FantasyPriceDriverDTO> drivers = fantasyPriceService.getAllDriverPrices(11);
+        List<FantasyPriceTeamDTO> teams = fantasyPriceService.getAllTeamPrices(11);
 
         assertEquals(1, drivers.size());
         assertEquals(1, teams.size());
@@ -1039,9 +1035,9 @@ class FantasyServiceTest {
                 .thenReturn(List.of(new FantasyPointsTeam(1L, team, earlier1, totalPoints)));
 
         assertEquals(expectedAverage,
-                fantasyService.getAllDriverPrices(3).getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
+                fantasyPriceService.getAllDriverPrices(3).getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
         assertEquals(expectedAverage,
-                fantasyService.getAllTeamPrices(3).getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
+                fantasyPriceService.getAllTeamPrices(3).getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
     }
 
     @Test
@@ -1076,8 +1072,8 @@ class FantasyServiceTest {
         when(fantasyPointsTeamRepository.findByTeamIdsAndRaceIds(List.of(1L), List.of(10L, 11L)))
                 .thenReturn(List.of(new FantasyPointsTeam(1L, team, first, 30)));
 
-        FantasyInfoDTO driverInfo = fantasyService.getAllDriverPrices(12).getFirst().getFantasyInfo();
-        FantasyInfoDTO teamInfo = fantasyService.getAllTeamPrices(12).getFirst().getFantasyInfo();
+        FantasyInfoDTO driverInfo = fantasyPriceService.getAllDriverPrices(12).getFirst().getFantasyInfo();
+        FantasyInfoDTO teamInfo = fantasyPriceService.getAllTeamPrices(12).getFirst().getFantasyInfo();
 
         assertEquals(16, driverInfo.getTotalPoints());
         assertEquals(8.0, driverInfo.getAveragePoints(), 0.0001);
@@ -1101,7 +1097,7 @@ class FantasyServiceTest {
         when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceDriverDTO(1L, driverDTO, raceDTO, 1200, null))));
 
-        FantasyInfoDTO info = fantasyService.getAllDriverPrices(10).getFirst().getFantasyInfo();
+        FantasyInfoDTO info = fantasyPriceService.getAllDriverPrices(10).getFirst().getFantasyInfo();
 
         assertEquals(0, info.getTotalPoints());
         assertEquals(0.0, info.getAveragePoints(), 0.0001);
