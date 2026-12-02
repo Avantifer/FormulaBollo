@@ -189,6 +189,7 @@ public class FantasyPointsService {
      *         points for each team.
      */
     public List<FantasyPointsTeam> createTeamsPoints(List<FantasyPointsDriver> driversPoints) {
+        if (driversPoints.isEmpty()) return List.of();
         Race race = driversPoints.get(0).getRace();
 
         return driversPoints.stream()

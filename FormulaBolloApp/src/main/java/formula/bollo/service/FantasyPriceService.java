@@ -221,9 +221,11 @@ public class FantasyPriceService {
             Function<T, Integer> price) {
         int season = race.getSeason().getNumber();
         Map<String, Integer> effective = new HashMap<>();
+        Set<List<Long>> seen = new HashSet<>();
         history.stream().filter(row -> event.apply(row).getSeason().getNumber() < season
                 || (event.apply(row).getSeason().getNumber() == season
                     && CALENDAR_ORDER.compare(event.apply(row), race) <= 0))
+                .filter(row -> seen.add(List.of(event.apply(row).getId(), id.apply(row))))
                 .sorted(Comparator.comparing((T row) -> event.apply(row).getSeason().getNumber())
                         .thenComparing(event, CALENDAR_ORDER))
                 .forEach(row -> effective.put(event.apply(row).getSeason().getNumber() == season
@@ -256,12 +258,12 @@ public class FantasyPriceService {
         List<FantasyPriceDriver> driverStored = fantasyPriceDriverRepository.findByRaceId(raceId);
         Map<Long, FantasyPriceDriver> effective = pricesByDriver(race, drivers, driverStored);
         Map<Long, Integer> stored = driverStored.stream()
-                .collect(Collectors.toMap(p -> p.getDriver().getId(), FantasyPriceDriver::getPrice));
+                .collect(Collectors.toMap(p -> p.getDriver().getId(), FantasyPriceDriver::getPrice, (first, second) -> first));
         List<FantasyPriceTeam> teamHistory = fantasyPriceTeamRepository.findHistory(season);
         Map<String, Integer> teamEffective = effectiveHistory(race, teamHistory, FantasyPriceTeam::getRace,
                 p -> p.getTeam().getId(), p -> p.getTeam().getName(), FantasyPriceTeam::getPrice);
         Map<Long, Integer> teamStored = fantasyPriceTeamRepository.findByRaceId(raceId).stream()
-                .collect(Collectors.toMap(p -> p.getTeam().getId(), FantasyPriceTeam::getPrice));
+                .collect(Collectors.toMap(p -> p.getTeam().getId(), FantasyPriceTeam::getPrice, (first, second) -> first));
         return new AdminPricesDTO(drivers.stream().map(d -> new AdminPricesDTO.Entry(d.getId(), d.getName(),
                 stored.get(d.getId()), effective.containsKey(d.getId()) ? effective.get(d.getId()).getPrice() : null)).toList(),
                 fantasyPriceTeamRepository.findSeasonTeams(season).stream().map(t -> new AdminPricesDTO.Entry(
@@ -284,9 +286,9 @@ public class FantasyPriceService {
         validateAdminPrices(drivers, seasonDrivers.keySet());
         validateAdminPrices(teams, seasonTeams.keySet());
         Map<Long, FantasyPriceDriver> storedDrivers = fantasyPriceDriverRepository.findByRaceId(raceId).stream()
-                .collect(Collectors.toMap(p -> p.getDriver().getId(), Function.identity()));
+                .collect(Collectors.toMap(p -> p.getDriver().getId(), Function.identity(), (first, second) -> first));
         Map<Long, FantasyPriceTeam> storedTeams = fantasyPriceTeamRepository.findByRaceId(raceId).stream()
-                .collect(Collectors.toMap(p -> p.getTeam().getId(), Function.identity()));
+                .collect(Collectors.toMap(p -> p.getTeam().getId(), Function.identity(), (first, second) -> first));
         try {
             fantasyPriceDriverRepository.saveAllAndFlush(drivers.stream().map(p -> {
                 FantasyPriceDriver row = storedDrivers.getOrDefault(p.id(), new FantasyPriceDriver(null, seasonDrivers.get(p.id()), race, p.price().intValueExact()));
