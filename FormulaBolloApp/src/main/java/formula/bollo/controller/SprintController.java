@@ -46,7 +46,7 @@ public class SprintController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/race", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SprintDTO> getSprintsPerRace(@RequestParam Integer raceId) {
-        log.info("Coger las sprints por la carrera " + raceId);
+        log.info("Coger las sprints por la carrera {}", raceId);
         return this.sprintService.orderSprintsByPoints(
                 this.sprintMapper.convertSprintsToSprintsDTO(this.sprintRepository.findByRaceId(raceId)));
     }
@@ -66,7 +66,7 @@ public class SprintController {
     @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping(path = "/delete", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> deleteSprints(@RequestParam Integer raceId) {
-        log.info("Eliminar los siguientes resultados " + raceId);
+        log.info("Eliminar los siguientes resultados {}", raceId);
         return this.sprintService.deleteSprints(raceId);
     }
 }

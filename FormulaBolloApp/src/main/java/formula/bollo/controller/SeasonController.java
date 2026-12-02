@@ -53,7 +53,7 @@ public class SeasonController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/byTeamName", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getSeasonsByTeamName(@RequestParam String teamName) {
-        log.info("Coger las temporadas del equipo " + teamName);
+        log.info("Coger las temporadas del equipo {}", teamName);
         return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByTeamName(teamName));
     }
 
@@ -61,7 +61,7 @@ public class SeasonController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/byDriverName", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getSeasonsByDriverName(@RequestParam String driverName) {
-        log.info("Coger las temporadas del piloto " + driverName);
+        log.info("Coger las temporadas del piloto {}", driverName);
         return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByDriverName(driverName));
     }
 

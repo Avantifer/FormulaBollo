@@ -54,7 +54,7 @@ public class ResultController {
     public List<DriverPointsDTO> getTotalResultsPerDriver(
             @RequestParam Integer season,
             @RequestParam(required = false) Integer numResults) {
-        log.info("Coger todos los resultados de la temporada " + season + " y con la cantidad de " + numResults);
+        log.info("Coger todos los resultados de la temporada {} y con la cantidad de {}", season, numResults);
         return this.resultService.getTotalResultsPerDriver(season, numResults);
     }
 
@@ -75,7 +75,7 @@ public class ResultController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/raceByPilots", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<ResultDTO> getResultsPerRacePilots(@RequestParam Integer raceId) {
-        log.info("Coger los resultados agrupados por pilotos de la carrera " + raceId);
+        log.info("Coger los resultados agrupados por pilotos de la carrera {}", raceId);
         return this.resultService.orderResultsByPoints(
                 this.resultMapper.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
     }
@@ -84,7 +84,7 @@ public class ResultController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/raceByTeams", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<ResultTeamDTO> getResultsPerRaceTeams(@RequestParam Integer raceId) {
-        log.info("Coger los resultados agrupados por equipos de la carrera " + raceId);
+        log.info("Coger los resultados agrupados por equipos de la carrera {}", raceId);
         return this.resultService.orderResultsByPointsByTeams(
                 this.resultMapper.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
     }
@@ -93,7 +93,7 @@ public class ResultController {
     @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping(path = "/delete", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> deleteResults(@RequestParam Integer raceId) {
-        log.info("Eliminar los siguientes resultados " + raceId);
+        log.info("Eliminar los siguientes resultados {}", raceId);
         return this.raceCloseService.reopenRace(raceId);
     }
 }

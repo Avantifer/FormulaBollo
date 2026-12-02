@@ -51,7 +51,7 @@ public class TeamController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<TeamDTO> getAllTeams(@RequestParam Integer season) {
-        log.info("Coger todos los equipos de la temporada " + season);
+        log.info("Coger todos los equipos de la temporada {}", season);
         return teamMapper.convertTeamsToTeamsDTO(teamRepository.findBySeason(season));
     }
 
@@ -59,7 +59,7 @@ public class TeamController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/withDrivers", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<TeamWithDriversDTO> getAllTeamsWithDrivers(@RequestParam Integer season) {
-        log.info("Coger todos los equipos con sus pilotos de la temporada " + season);
+        log.info("Coger todos los equipos con sus pilotos de la temporada {}", season);
         return teamService.getTeamWithDriversDTO(driverRepository.findAllBySeason(season));
     }
 
@@ -68,7 +68,7 @@ public class TeamController {
     @GetMapping(path = "/infoTeamByName", produces = MediaType.APPLICATION_JSON_VALUE)
     public TeamInfoDTO getInfoTeamByName(@RequestParam(required = false) Integer season,
             @RequestParam String teamName) {
-        log.info("Coger la informacion del equipo " + teamName + " de la temporada " + season);
+        log.info("Coger la informacion del equipo {} de la temporada {}", teamName, season);
         List<Team> teams = (season == null || season == 0) ? teamRepository.findByName(teamName)
                 : teamRepository.findByNameAndSeason(season, teamName);
         return this.teamService.getAllInfoTeam(teams);
