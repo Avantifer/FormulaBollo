@@ -67,6 +67,11 @@ export class AccountApiService {
     return this.httpClient.get<AccountProfile>(`${environment.apiUrl}${this.endpoint}/me`, { headers });
   }
 
+  logout(token: string): Observable<string> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/logout`, null, { headers, responseType: 'text' });
+  }
+
   deleteAccount(currentPassword: string, token: string): Observable<string> {
     const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
     return this.httpClient.delete(`${environment.apiUrl}${this.endpoint}/me`, { headers, body: { currentPassword }, responseType: 'text' });

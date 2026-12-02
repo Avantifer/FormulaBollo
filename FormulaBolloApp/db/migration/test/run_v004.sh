@@ -38,6 +38,7 @@ sql < "$script_dir/v004_before.sql"
 sql < "$migration_dir/V002__unique_keys.sql"
 sql < "$migration_dir/V003__unique_keys.sql"
 sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
+sql < "$migration_dir/V006__account_token_version.sql"
 assert_equal() {
     if [[ "$1" != "$2" ]]; then
         printf 'V004 ERROR: %s\nEsperado:\n%s\nObtenido:\n%s\n' "$3" "$2" "$1" >&2

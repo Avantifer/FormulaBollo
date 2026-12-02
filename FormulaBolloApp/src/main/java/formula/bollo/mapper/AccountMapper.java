@@ -12,5 +12,6 @@ public interface AccountMapper {
 
     @Mapping(target = "emailConfirmed", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
+    @Mapping(target = "tokenVersion", ignore = true)
     public Account accountDTOToAccount(AccountDTO accountDTO);
 }

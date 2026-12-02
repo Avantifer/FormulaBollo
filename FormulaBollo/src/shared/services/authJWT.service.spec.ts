@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { CacheService } from './cache.service';
 import { AuthJWTService } from './authJWT.service';
 import { MessageInfoService } from './toastInfo.service';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideRouter, Router } from '@angular/router';
+import { authInterceptor, WITH_SESSION } from './auth.interceptor';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { FantasyApiService } from './api/fantasy-api.service';
 import { of } from 'rxjs';
@@ -17,8 +19,8 @@ describe('AuthJWTService session validation', () => {
     localStorage.clear();
     jasmine.clock().install();
     TestBed.configureTestingModule({ providers: [
-    provideHttpClient(), provideHttpClientTesting(),
-    { provide: MessageInfoService, useValue: { showInfo: () => {} } }
+    provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(), provideRouter([]),
+    { provide: MessageInfoService, useValue: { showInfo: () => {}, showError: () => {} } }
     ] });
   });
   afterEach(() => { TestBed.inject(HttpTestingController).verify(); TestBed.inject(CacheService).clearCache(); localStorage.clear(); jasmine.clock().uninstall(); });
@@ -39,6 +41,7 @@ describe('AuthJWTService session validation', () => {
       const auth = TestBed.inject(AuthJWTService);
       auth.isUserLogged = true;
       auth[method]();
+      if (method === 'logOut') TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/account/logout')).flush('ok');
       expect(localStorage.getItem('auth')).toBeNull();
       expect(auth.isUserLogged).toBeFalse();
       expect(Array.from(cache.getCache().keys())).toEqual(['allDrivers-1']);
@@ -46,6 +49,42 @@ describe('AuthJWTService session validation', () => {
       expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 2, version: 1, entries: [['allDrivers-1', [1]]] });
     });
   }
+
+  for (const status of [200, 0, 401, 500]) {
+    it(`clears the session before logout and ignores response status ${status}`, () => {
+      const token = sessionToken(Date.now() / 1000 + 60);
+      localStorage.setItem('auth', token);
+      const auth = TestBed.inject(AuthJWTService);
+      auth.isUserLogged = true;
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const messages = TestBed.inject(MessageInfoService);
+      const info = spyOn(messages, 'showInfo');
+      const error = spyOn(messages, 'showError');
+      auth.logOut();
+      expect(localStorage.getItem('auth')).toBeNull();
+      expect(auth.isUserLogged).toBeFalse();
+      const request = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/account/logout'));
+      expect(request.request.method).toBe('POST');
+      expect(request.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
+      expect(request.request.context.get(WITH_SESSION)).toBeFalse();
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else request.flush('', { status, statusText: status === 200 ? 'OK' : 'Error' });
+      expect(localStorage.getItem('auth')).toBeNull();
+      expect(auth.isUserLogged).toBeFalse();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(info).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('does not send logout without a stored token and keeps clearSession local', () => {
+    const auth = TestBed.inject(AuthJWTService);
+    auth.logOut();
+    localStorage.setItem('auth', 'token');
+    auth.clearSession();
+    TestBed.inject(HttpTestingController).expectNone(r => r.url.endsWith('/account/logout'));
+    expect(localStorage.getItem('auth')).toBeNull();
+  });
 
   it('preserves identity and admin claims for valid tokens', () => {
     const auth = TestBed.inject(AuthJWTService);

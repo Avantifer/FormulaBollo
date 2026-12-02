@@ -80,7 +80,7 @@ class FantasyControllerTest {
 
     private FantasyElectionDTO electionOf(String username) {
         FantasyElectionDTO election = new FantasyElectionDTO();
-        election.setAccount(new AccountDTO(1L, username, null, 0, null));
+        election.setAccount(new AccountDTO(1L, username, null, 0, null, 0));
         return election;
     }
 
@@ -88,7 +88,7 @@ class FantasyControllerTest {
     void clasificationSerializesExactContractAndPublicAccountFields() throws Exception {
         DriverDTO driver = new DriverDTO(1L, "Driver", 7, "", null, null);
         TeamDTO team = new TeamDTO(2L, "Team", "", "", null);
-        AccountDTO account = new AccountDTO(3L, "Ana", "test-password", 1, "ana@example.test");
+        AccountDTO account = new AccountDTO(3L, "Ana", "test-password", 1, "ana@example.test", 0);
         when(fantasyClasificationService.getFantasyClasification(4)).thenReturn(new FantasyClasificationDTO(4,
                 List.of(new FantasyClasificationRaceDTO(8L, "Race", 1, true),
                         new FantasyClasificationRaceDTO(9L, "Next", 2, false)),

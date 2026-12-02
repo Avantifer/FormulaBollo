@@ -22,7 +22,6 @@ export const WARNING_ELECTION_NOT_COMPLETED: string = "Tienes que rellenar tu eq
 export const WARNING_FANTASY_SAVE_LATE: string = "Demasiado tarde para guardar el equipo, el plazo son 12 horas antes de la carrera";
 
 // Success
-export const SUCCESS_LOGOUT: string = "Has cerrado sesión correctamente.";
 export const SUCCESS_REGISTER : string = "Te has registrado correctamente";
 
 // CHARTS

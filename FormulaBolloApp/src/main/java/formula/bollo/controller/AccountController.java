@@ -73,6 +73,11 @@ public class AccountController {
 
     public record RecoveryRequest(String email) {}
 
+    @PostMapping(path = "/logout", produces = MediaType.TEXT_PLAIN_VALUE)
+    public ResponseEntity<String> logout(Principal principal, HttpServletRequest request) {
+        return accountService.logout(principal, (String) request.getAttribute(JwtRequestFilter.TOKEN_PURPOSE));
+    }
+
     @PostMapping(path = "/confirmEmail", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> confirmEmail(@RequestBody ConfirmationRequest body) {
         return accountService.confirmEmail(body.token());

@@ -295,12 +295,12 @@ class FantasyOperationsTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void saveFantasyElectionIgnoresClientOwnerAndElectionId(boolean hasPrevious) {
-        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", true, null);
-        AccountDTO owner = new AccountDTO(7L, "ana", "hash", 0, "ana@example.com");
+        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", true, null, 0);
+        AccountDTO owner = new AccountDTO(7L, "ana", "hash", 0, "ana@example.com", 0);
         FantasyElectionDTO input = validElection();
         Race storedRace = prepareElection(input);
         input.setId(999L);
-        input.setAccount(new AccountDTO(35L, "ana", "ajena", 1, "otro@example.com"));
+        input.setAccount(new AccountDTO(35L, "ana", "ajena", 1, "otro@example.com", 0));
         RaceDTO race = new RaceDTO();
         race.setId(3L);
         input.setRace(race);
@@ -392,7 +392,7 @@ class FantasyOperationsTest {
 
     @Test
     void unconfirmedAccountCannotSaveItsElection() {
-        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", false, null);
+        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", false, null, 0);
         FantasyElectionDTO input = validElection();
         prepareElection(input);
         when(accountRepository.findByUsername("ana")).thenReturn(List.of(account));
@@ -409,7 +409,7 @@ class FantasyOperationsTest {
         lenient().when(clock.instant()).thenReturn(Instant.parse("2026-06-02T03:59:59Z"));
         lenient().when(raceRepository.findById(3L)).thenReturn(Optional.of(race));
         lenient().when(accountRepository.findByUsername("ana"))
-                .thenReturn(List.of(new Account(7L, "ana", "hash", 0, "ana@example.com", true, null)));
+                .thenReturn(List.of(new Account(7L, "ana", "hash", 0, "ana@example.com", true, null, 0)));
         lenient().when(fantasyElectionMapper.fantasyElectionDTOToFantasyElection(input))
                 .thenReturn(new FantasyElection());
         List<FantasyPriceDriver> drivers = Stream.of(1L, 2L, 3L).map(id -> {

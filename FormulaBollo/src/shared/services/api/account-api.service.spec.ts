@@ -5,7 +5,7 @@ import { AccountApiService } from './account-api.service';
 import { environment } from '../../../environments/environment';
 
 describe('AccountApiService', () => {
-  for (const operation of ['confirmEmail', 'resendConfirmation', 'me', 'deleteAccount'] as const) {
+  for (const operation of ['confirmEmail', 'resendConfirmation', 'me', 'deleteAccount', 'logout'] as const) {
     it(`respeta el contrato de ${operation}`, () => {
       TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
       const http = TestBed.inject(HttpTestingController);
@@ -14,6 +14,7 @@ describe('AccountApiService', () => {
       if (operation === 'confirmEmail') service.confirmEmail('email-token').subscribe(response);
       if (operation === 'resendConfirmation') service.resendConfirmation('session-token').subscribe(response);
       if (operation === 'me') service.me('session-token').subscribe(response);
+      if (operation === 'logout') service.logout('session-token').subscribe(response);
       if (operation === 'deleteAccount') service.deleteAccount('clave actual', 'session-token').subscribe(response);
       const request = http.expectOne(`${environment.apiUrl}/account/${operation === 'deleteAccount' ? 'me' : operation}`);
       expect(request.request.method).toBe(operation === 'me' ? 'GET' : operation === 'deleteAccount' ? 'DELETE' : 'POST');

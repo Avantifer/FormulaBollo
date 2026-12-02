@@ -201,3 +201,15 @@ Prueba aislada: `bash db/migration/test/run_v005.sh`, con Docker y `mariadb:10.6
 sin puertos publicados. Comprueba cuentas previas confirmadas, nuevas pendientes, repetición y rollback limpio.
 `run_production.sh` también comprueba V005 sobre el esquema de producción y `run_v004.sh` la aplica
 antes de comprobar la limpieza de resultados. Preparar con V005 la base desechable que use `ProductionSchemaTest`.
+
+## V006: versión de token por cuenta
+
+Con todas las escrituras paradas y copia previa (`mariadb-dump --single-transaction <base> > antes_V006.sql`),
+aplicar a mano `V006__account_token_version.sql` con un usuario administrador, sin `--force`. Añade
+`account.token_version INT NOT NULL DEFAULT 0`; cerrar sesión la incrementa y anula las sesiones anteriores.
+Aplicarla antes de arrancar el backend nuevo. Repetirla conserva las versiones.
+
+`V006__rollback.sql` quita columna y marca; los tokens revocados sin caducar vuelven a valer.
+
+Pruebas: `bash FormulaBolloApp/db/migration/test/run_v006.sh` (Docker). `run_production.sh` también aplica y
+revierte V006, y la CI la carga antes de `ProductionSchemaTest`.

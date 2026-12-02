@@ -101,7 +101,7 @@ class AccountDeletionJpaTest {
             }
             em.persist(new Cache("general_cache", 41));
             Account account = persist(new Account(null, "NombrePrivado", encoder.encode("old-password"), 0,
-                    "privado@example.test", true, null));
+                    "privado@example.test", true, null, 0));
             accountId = account.getId();
             Season season = persist(new Season(null, "Season", 3, 2026));
             Team first = persist(new Team(null, "First", "", "", season));
@@ -156,11 +156,11 @@ class AccountDeletionJpaTest {
                 .andExpect(status().isOk());
         assertThat(accounts.findById(accountId).orElseThrow()).isEqualTo(deleted);
         assertThat(cache.getCurrentVersion()).isEqualTo(42);
-        assertThat(service.register(new AccountDTO(null, "NombrePrivado", "new-password", 0, "privado@example.test"), "192.0.2.1")
+        assertThat(service.register(new AccountDTO(null, "NombrePrivado", "new-password", 0, "privado@example.test", 0), "192.0.2.1")
                 .getStatusCode().value()).isEqualTo(200);
         assertThat(accounts.findByUsername("NombrePrivado")).singleElement()
                 .satisfies(account -> assertThat(account.getId()).isNotEqualTo(accountId));
-        assertThat(service.register(new AccountDTO(null, "~" + accountId, "new-password", 0, "other@example.test"), "192.0.2.1")
+        assertThat(service.register(new AccountDTO(null, "~" + accountId, "new-password", 0, "other@example.test", 0), "192.0.2.1")
                 .getStatusCode().value()).isEqualTo(400);
     }
 

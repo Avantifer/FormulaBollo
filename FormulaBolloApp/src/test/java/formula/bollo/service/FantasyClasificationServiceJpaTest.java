@@ -222,7 +222,7 @@ class FantasyClasificationServiceJpaTest {
     }
 
     private Account account(String username) {
-        return persist(new Account(null, username, "test-password", 0, username + "@example.test", true, null));
+        return persist(new Account(null, username, "test-password", 0, username + "@example.test", true, null, 0));
     }
 
     @Test

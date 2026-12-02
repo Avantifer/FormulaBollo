@@ -16,6 +16,7 @@ import formula.bollo.entity.Account;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class AccountStateJpaTest {
     @Autowired EntityManager em;
+    @Autowired AccountRepository accounts;
 
     @Test
     void newAccountsPersistUnconfirmedAndWithoutDeletionDate() {
@@ -30,5 +31,27 @@ class AccountStateJpaTest {
                 .setParameter("id", account.getId()).getSingleResult();
         assertThat(((Number) state[0]).intValue()).isZero();
         assertThat(state[1]).isNull();
+    }
+    @Test
+    void savingAStaleAccountDoesNotResetTheTokenVersion() {
+        Account account = new Account();
+        account.setUsername("ana");
+        account.setEmail("ana@example.test");
+        account.setPassword("hash");
+        accounts.saveAndFlush(account);
+        Number initialVersion = (Number) em.createNativeQuery("SELECT token_version FROM account WHERE id = :id")
+                .setParameter("id", account.getId()).getSingleResult();
+        assertThat(initialVersion.intValue()).isZero();
+        em.detach(account);
+        assertThat(accounts.incrementTokenVersion("ana")).isEqualTo(1);
+        assertThat(accounts.incrementTokenVersion("ana")).isEqualTo(1);
+        assertThat(accounts.incrementTokenVersion("missing")).isZero();
+        account.setEmailConfirmed(true);
+        accounts.saveAndFlush(account);
+        em.clear();
+        Number version = (Number) em.createNativeQuery("SELECT token_version FROM account WHERE id = :id")
+                .setParameter("id", account.getId()).getSingleResult();
+        assertThat(version.intValue()).isEqualTo(2);
+        assertThat(accounts.findById(account.getId()).orElseThrow().isEmailConfirmed()).isTrue();
     }
 }

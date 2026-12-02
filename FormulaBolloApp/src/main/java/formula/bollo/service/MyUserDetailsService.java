@@ -5,13 +5,13 @@ import java.util.List;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import formula.bollo.entity.Account;
+import formula.bollo.model.AccountUserDetails;
 import formula.bollo.repository.AccountRepository;
 import lombok.extern.slf4j.Slf4j;
 
@@ -52,6 +52,6 @@ public class MyUserDetailsService implements UserDetailsService {
             authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
         }
 
-        return new User(account.getUsername(), account.getPassword(), authorities);
+        return new AccountUserDetails(account, authorities);
     }
 }

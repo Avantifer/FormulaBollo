@@ -71,8 +71,8 @@ class AccountRecoveryHttpTest {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var completed = new CountDownLatch(1);
-        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null);
-        AccountDTO dto = new AccountDTO(1L, "ana", "hash", 0, EMAIL);
+        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null, 0);
+        AccountDTO dto = new AccountDTO(1L, "ana", "hash", 0, EMAIL, 0);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
         when(mapper.accountToAccountDTO(account)).thenReturn(dto);
         if (blockToken) {
@@ -113,9 +113,9 @@ class AccountRecoveryHttpTest {
     void fullQueueStillReturnsTheSameResponseWithoutLoggingTheEmail(CapturedOutput output) throws Exception {
         var entered = new CountDownLatch(2);
         var release = new CountDownLatch(1);
-        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null);
+        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null, 0);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
-        when(mapper.accountToAccountDTO(account)).thenReturn(new AccountDTO(1L, "ana", "hash", 0, EMAIL));
+        when(mapper.accountToAccountDTO(account)).thenReturn(new AccountDTO(1L, "ana", "hash", 0, EMAIL, 0));
         try {
             for (int i = 0; i < 2; i++) {
                 recoveryMailExecutor.execute(() -> {

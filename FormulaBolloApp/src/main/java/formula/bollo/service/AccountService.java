@@ -218,6 +218,14 @@ public class AccountService {
 
     public record AccountStatus(String username, boolean emailConfirmed) {}
 
+    public ResponseEntity<String> logout(Principal principal, String purpose) {
+        if (principal == null || !"session".equals(purpose)) return ResponseEntity.status(403).build();
+        if (accountRepository.incrementTokenVersion(principal.getName()) != 1) {
+            return ResponseEntity.status(403).build();
+        }
+        return ResponseEntity.ok("Has cerrado sesión correctamente");
+    }
+
     @Transactional
     public ResponseEntity<String> deleteMe(Principal principal, String currentPassword, String purpose, String remoteAddress) {
         if (principal == null || !"session".equals(purpose)) return ResponseEntity.status(403).build();

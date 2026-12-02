@@ -1,6 +1,7 @@
 package formula.bollo.entity;
 
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,4 +45,9 @@ public class Account {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
+
+    // Solo el incremento atómico del repositorio puede actualizar la versión.
+    @JsonIgnore
+    @Column(name = "token_version", nullable = false, updatable = false)
+    private int tokenVersion;
 }
