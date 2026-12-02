@@ -112,7 +112,7 @@ public class AccountService {
     }
 
     private boolean validDeviceForUsername(String token, String username) {
-        if (username == null) return false;
+        if (username == null || !jwtConfig.isValidDeviceToken(token)) return false;
         List<Account> accounts = accountRepository.findByUsername(username);
         return !accounts.isEmpty() && validDevice(token, accounts.getFirst());
     }

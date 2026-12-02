@@ -57,6 +57,24 @@ class AccountDeviceTokenServiceTest {
         return jwt.generateDeviceToken(mapper.accountToAccountDTO(account));
     }
 
+    private String deviceToken(String invalid) {
+        if (invalid == null || invalid.isEmpty() || "garbage".equals(invalid)) return invalid;
+        return switch (invalid) {
+            case "session" -> jwt.generateToken(mapper.accountToAccountDTO(account));
+            case "recovery" -> jwt.generateRecoveryToken(mapper.accountToAccountDTO(account));
+            case "otherAccount" -> jwt.generateDeviceToken(new AccountDTO(2L, "otra", "hash", 0, null, 0));
+            case "signature", "expired", "noExpiration" -> {
+                var claims = new HashMap<String, Object>(jwt.extractAllClaims(device()));
+                if ("expired".equals(invalid)) claims.put("exp", java.util.Date.from(java.time.Instant.now().minusSeconds(1)));
+                if ("noExpiration".equals(invalid)) claims.remove("exp");
+                yield Jwts.builder().claims(claims).signWith("signature".equals(invalid)
+                        ? io.jsonwebtoken.security.Keys.hmacShaKeyFor("x".repeat(64).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                        : jwt.getKey()).compact();
+            }
+            default -> device();
+        };
+    }
+
     private void delayAccount() {
         for (int i = 0; i < 2; i++) {
             assertEquals(401, service.login(credentials("wrong"), "attacker-" + i, null).getStatusCode().value());
@@ -69,29 +87,29 @@ class AccountDeviceTokenServiceTest {
     @ValueSource(strings = {"garbage", "signature", "expired", "noExpiration", "session", "recovery", "otherAccount",
             "changedPassword", "deleted", "missing"})
     void invalidDeviceDoesNotBypassTheAccountDelay(String invalid) {
-        String token = device();
+        String token = deviceToken(invalid);
         delayAccount();
-        if (invalid == null || invalid.isEmpty() || "garbage".equals(invalid)) token = invalid;
-        else switch (invalid) {
-            case "session" -> token = jwt.generateToken(mapper.accountToAccountDTO(account));
-            case "recovery" -> token = jwt.generateRecoveryToken(mapper.accountToAccountDTO(account));
-            case "otherAccount" -> token = jwt.generateDeviceToken(new AccountDTO(2L, "otra", "hash", 0, null, 0));
+        if (invalid != null && !invalid.isEmpty()) switch (invalid) {
             case "changedPassword" -> account.setPassword("nuevo hash");
             case "deleted" -> account.setDeletedAt(java.time.LocalDateTime.now());
             case "missing" -> when(repository.findByUsername("ana")).thenReturn(List.of());
-            case "signature", "expired", "noExpiration" -> {
-                var claims = new HashMap<String, Object>(jwt.extractAllClaims(token));
-                if ("expired".equals(invalid)) claims.put("exp", java.util.Date.from(java.time.Instant.now().minusSeconds(1)));
-                if ("noExpiration".equals(invalid)) claims.remove("exp");
-                token = Jwts.builder().claims(claims).signWith("signature".equals(invalid)
-                        ? io.jsonwebtoken.security.Keys.hmacShaKeyFor("x".repeat(64).getBytes(java.nio.charset.StandardCharsets.UTF_8))
-                        : jwt.getKey()).compact();
-            }
         }
         var response = service.login(credentials("correct-password"), "new-ip", token);
         assertEquals(429, response.getStatusCode().value());
         assertEquals("1", response.getHeaders().getFirst("Retry-After"));
         verifyNoInteractions(encoder);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"garbage", "signature", "expired", "noExpiration", "session", "recovery"})
+    void invalidDeviceDuringAccountDelayRejectsBeforeAnyRepositoryLookup(String invalid) {
+        String token = deviceToken(invalid);
+        delayAccount();
+
+        var response = service.login(credentials("correct-password"), "new-ip", token);
+
+        assertEquals(429, response.getStatusCode().value());
+        verifyNoInteractions(repository);
     }
 
     @Test

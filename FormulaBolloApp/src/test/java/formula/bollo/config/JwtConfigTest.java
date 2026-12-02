@@ -17,6 +17,23 @@ class JwtConfigTest {
     private final JwtConfig jwt = new JwtConfig();
 
     @Test
+    void deviceTokenCanBeValidatedWithoutAnAccount() {
+        configureSecret();
+        assertTrue(jwt.isValidDeviceToken(jwt.generateDeviceToken(account())));
+        assertFalse(jwt.isValidDeviceToken(null));
+        assertFalse(jwt.isValidDeviceToken(""));
+        assertFalse(jwt.isValidDeviceToken("garbage"));
+        assertFalse(jwt.isValidDeviceToken(jwt.generateToken(account())));
+        assertFalse(jwt.isValidDeviceToken(jwt.generateRecoveryToken(account())));
+        assertFalse(jwt.isValidDeviceToken(io.jsonwebtoken.Jwts.builder()
+                .claim("purpose", "device").signWith(jwt.getKey()).compact()));
+        assertFalse(jwt.isValidDeviceToken(io.jsonwebtoken.Jwts.builder()
+                .claim("purpose", "device")
+                .expiration(java.util.Date.from(java.time.Instant.now().minusSeconds(1)))
+                .signWith(jwt.getKey()).compact()));
+    }
+
+    @Test
     void deviceTokenLastsNinetyDaysSurvivesLogoutAndCannotAuthenticate() {
         configureSecret();
         AccountDTO account = account();

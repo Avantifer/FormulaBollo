@@ -71,14 +71,23 @@ public class JwtConfig implements Serializable {
         return generateToken(accountDTO, DEVICE_TOKEN_VALIDITY, "device");
     }
 
-    public boolean isValidDeviceToken(String token, AccountDTO account) {
-        if (account == null || account.getUsername() == null || account.getPassword() == null) return false;
+    public boolean isValidDeviceToken(String token) {
         try {
             Claims claims = extractAllClaims(token);
             return claims.getExpiration() != null
                     && claims.getExpiration().after(new Date())
-                    && "device".equals(claims.get("purpose", String.class))
-                    && account.getUsername().equals(claims.getSubject())
+                    && "device".equals(claims.get("purpose", String.class));
+        } catch (JwtException | IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    public boolean isValidDeviceToken(String token, AccountDTO account) {
+        if (account == null || account.getUsername() == null || account.getPassword() == null
+                || !isValidDeviceToken(token)) return false;
+        try {
+            Claims claims = extractAllClaims(token);
+            return account.getUsername().equals(claims.getSubject())
                     && credentialFingerprint(account.getPassword())
                             .equals(claims.get("credentialFingerprint", String.class));
         } catch (JwtException | IllegalArgumentException exception) {
