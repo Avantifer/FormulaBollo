@@ -3,6 +3,7 @@ package formula.bollo.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.mapstruct.factory.Mappers;
 import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -30,6 +32,7 @@ import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.cache.interceptor.CacheInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,22 +47,31 @@ import formula.bollo.entity.Race;
 import formula.bollo.entity.Result;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
+import formula.bollo.mapper.AccountMapper;
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.FantasyPointsMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.mapper.ResultMapper;
+import formula.bollo.mapper.TeamMapper;
 import formula.bollo.model.DriverDTO;
-import formula.bollo.model.FantasyClasificationDTO;
 import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.FantasyElectionRepository;
 import formula.bollo.repository.FantasyPointsDriverRepository;
 import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
+import formula.bollo.repository.PenaltyRepository;
+import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.ResultRepository;
+import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.TeamRepository;
 import formula.bollo.service.DriverService;
 import formula.bollo.service.FantasyClasificationService;
 import formula.bollo.service.FantasyPriceService;
 import formula.bollo.service.FantasyElectionService;
 import formula.bollo.service.ResultService;
+import formula.bollo.service.StatisticsService;
+import formula.bollo.service.TeamService;
 import formula.bollo.utils.Constants;
 import jakarta.persistence.EntityManager;
 
@@ -81,20 +93,31 @@ import jakarta.persistence.EntityManager;
 class ControllerTransactionsTest {
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager transactionManager;
-    @Autowired DriverRepository drivers;
+    @Autowired @Qualifier("driverRepository") DriverRepository drivers;
     @Autowired DriverMapper driverMapper;
     @Autowired DriverController driverController;
     @Autowired ResultService resultService;
     @Autowired FantasyController fantasyController;
     @Autowired FantasyClasificationService fantasyClasificationService;
     @Autowired FantasyPriceService fantasyPriceService;
+    @Autowired StatisticsController statisticsController;
+    @Autowired StatisticsService statisticsService;
+    @Autowired @Qualifier("cacheRaces") RaceRepository cacheRaces;
+    @Autowired @Qualifier("cacheDrivers") DriverRepository cacheDrivers;
+    @Autowired @Qualifier("cacheResults") ResultRepository cacheResults;
+    @Autowired @Qualifier("cacheSprints") SprintRepository cacheSprints;
+    @Autowired @Qualifier("cachePenalties") PenaltyRepository cachePenalties;
+    @Autowired @Qualifier("cacheElections") FantasyElectionRepository cacheElections;
+    @Autowired @Qualifier("cacheDriverPoints") FantasyPointsDriverRepository cacheDriverPoints;
+    @Autowired @Qualifier("cacheTeamPoints") FantasyPointsTeamRepository cacheTeamPoints;
     @Autowired CacheManager cacheManager;
 
     Long driverId;
 
     @BeforeEach
     void seed() {
-        reset(fantasyClasificationService, fantasyPriceService);
+        reset(fantasyPriceService, cacheRaces, cacheDrivers, cacheResults, cacheSprints,
+                cachePenalties, cacheElections, cacheDriverPoints, cacheTeamPoints);
         cacheManager.getCache(Constants.CACHE_STATS).clear();
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Season season = new Season(null, "Season 2", 2, 2026);
@@ -138,7 +161,7 @@ class ControllerTransactionsTest {
             assertThat(driver.getTeam().getName()).isEqualTo("Bollo");
             assertThat(driver.getTeam().getSeason().getNumber()).isEqualTo(2);
         });
-        verifyNoInteractions(fantasyClasificationService, fantasyPriceService);
+        verifyNoInteractions(cacheRaces, cacheElections, cacheDriverPoints, cacheTeamPoints, fantasyPriceService);
     }
 
     @Test
@@ -156,7 +179,46 @@ class ControllerTransactionsTest {
 
     @Test
     void fantasyClassificationCacheStillCachesWithTheTransactionAdvisorEnabled() {
-        var advice = Arrays.stream(((Advised) fantasyController).getAdvisors())
+        assertServiceCacheComesBeforeTransaction(fantasyClasificationService, fantasyController);
+        when(cacheRaces.findBySeason(2)).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
+            return List.of();
+        });
+
+        var classification = fantasyController.getFantasyClasification(2);
+        assertThat(classification.getSeason()).isEqualTo(2);
+        assertThat(classification.getRaces()).isEmpty();
+        assertThat(fantasyController.getFantasyClasification(2)).isSameAs(classification);
+
+        verify(cacheRaces, times(1)).findBySeason(2);
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+    }
+
+    @Test
+    void recordsCacheStillCachesWithTheTransactionAdvisorEnabled() {
+        assertServiceCacheComesBeforeTransaction(statisticsService, statisticsController);
+        when(cacheResults.findForStatistics(0)).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
+            return List.of();
+        });
+
+        var records = statisticsController.getRecords();
+        assertThat(records.getTeamRecords()).isEmpty();
+        assertThat(statisticsController.getRecords()).isSameAs(records);
+
+        verify(cacheDrivers, times(1)).findForStatistics(0);
+        verify(cacheRaces, times(1)).findForStatistics(0);
+        verify(cacheResults, times(1)).findForStatistics(0);
+        verify(cacheSprints, times(1)).findForStatistics(0);
+        verify(cachePenalties, times(1)).findForStatistics(0);
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+    }
+
+    private void assertServiceCacheComesBeforeTransaction(Object service, Object controller) {
+        assertThat(mockingDetails(AopTestUtils.getTargetObject(service)).isMock()).isFalse();
+        var advice = Arrays.stream(((Advised) service).getAdvisors())
                 .map(advisor -> advisor.getAdvice()).toList();
         assertThat(advice).anyMatch(CacheInterceptor.class::isInstance)
                 .anyMatch(TransactionInterceptor.class::isInstance);
@@ -166,20 +228,10 @@ class ControllerTransactionsTest {
                 .filter(index -> advice.get(index) instanceof TransactionInterceptor).findFirst().orElseThrow();
         assertThat(cacheIndex).as("CacheInterceptor must come before TransactionInterceptor")
                 .isLessThan(transactionIndex);
-        System.out.println("FantasyController advisor order: "
-                + advice.stream().map(item -> item.getClass().getSimpleName()).toList());
-        FantasyClasificationDTO expected = new FantasyClasificationDTO();
-        when(fantasyClasificationService.getFantasyClasification(2)).thenAnswer(invocation -> {
-            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
-            assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
-            return expected;
-        });
-
-        assertThat(fantasyController.getFantasyClasification(2)).isSameAs(expected);
-        assertThat(fantasyController.getFantasyClasification(2)).isSameAs(expected);
-
-        verify(fantasyClasificationService, times(1)).getFantasyClasification(2);
-        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+        if (controller instanceof Advised advised) {
+            assertThat(Arrays.stream(advised.getAdvisors()).map(advisor -> advisor.getAdvice()))
+                    .noneMatch(CacheInterceptor.class::isInstance);
+        }
     }
 
     @TestConfiguration
@@ -200,8 +252,36 @@ class ControllerTransactionsTest {
         }
 
         @Bean
-        FantasyClasificationService fantasyClasificationService() {
-            return mock(FantasyClasificationService.class);
+        FantasyClasificationService fantasyClasificationService(@Qualifier("cacheRaces") RaceRepository races,
+                @Qualifier("cacheElections") FantasyElectionRepository elections,
+                @Qualifier("cacheDriverPoints") FantasyPointsDriverRepository driverPoints,
+                @Qualifier("cacheTeamPoints") FantasyPointsTeamRepository teamPoints) {
+            return new FantasyClasificationService(races, elections, driverPoints, teamPoints,
+                    mock(AccountMapper.class), mock(DriverMapper.class), mock(TeamMapper.class));
+        }
+
+        @Bean RaceRepository cacheRaces() { return mock(RaceRepository.class); }
+        @Bean DriverRepository cacheDrivers() { return mock(DriverRepository.class); }
+        @Bean TeamRepository cacheTeams() { return mock(TeamRepository.class); }
+        @Bean ResultRepository cacheResults() { return mock(ResultRepository.class); }
+        @Bean SprintRepository cacheSprints() { return mock(SprintRepository.class); }
+        @Bean PenaltyRepository cachePenalties() { return mock(PenaltyRepository.class); }
+        @Bean FantasyElectionRepository cacheElections() { return mock(FantasyElectionRepository.class); }
+        @Bean FantasyPointsDriverRepository cacheDriverPoints() { return mock(FantasyPointsDriverRepository.class); }
+        @Bean FantasyPointsTeamRepository cacheTeamPoints() { return mock(FantasyPointsTeamRepository.class); }
+
+        @Bean
+        StatisticsService statisticsService(@Qualifier("cacheDrivers") DriverRepository drivers,
+                @Qualifier("cacheTeams") TeamRepository teams, @Qualifier("cacheRaces") RaceRepository races,
+                @Qualifier("cacheResults") ResultRepository results, @Qualifier("cacheSprints") SprintRepository sprints,
+                @Qualifier("cachePenalties") PenaltyRepository penalties) {
+            return new StatisticsService(drivers, teams, races, results, sprints, penalties,
+                    mock(DriverService.class), mock(TeamService.class));
+        }
+
+        @Bean
+        StatisticsController statisticsController(StatisticsService service) {
+            return new StatisticsController(service, mock(StatisticsRequestValidator.class));
         }
 
         @Bean
@@ -215,9 +295,9 @@ class ControllerTransactionsTest {
         }
 
         @Bean
-        FantasyController fantasyController(FantasyPointsDriverRepository driverPoints,
+        FantasyController fantasyController(@Qualifier("fantasyPointsDriverRepository") FantasyPointsDriverRepository driverPoints,
                 FantasyPriceDriverRepository driverPrices, FantasyPriceTeamRepository teamPrices,
-                FantasyPointsTeamRepository teamPoints, FantasyClasificationService service,
+                @Qualifier("fantasyPointsTeamRepository") FantasyPointsTeamRepository teamPoints, FantasyClasificationService service,
                 FantasyPriceService prices) {
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints,
                     mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service,

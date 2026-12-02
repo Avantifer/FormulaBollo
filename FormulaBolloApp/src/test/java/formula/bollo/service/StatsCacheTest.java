@@ -11,6 +11,8 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.any;
 
 import java.util.ArrayList;
 import java.time.Clock;
@@ -31,6 +33,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.mockito.ArgumentCaptor;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.mapper.DriverMapper;
@@ -72,7 +79,16 @@ class StatsCacheTest {
 
     @Configuration
     @Import(CacheConfig.class)
+    @EnableTransactionManagement
     static class Config {
+        @Bean
+        PlatformTransactionManager transactionManager() {
+            var transactions = mock(PlatformTransactionManager.class);
+            when(transactions.getTransaction(any(TransactionDefinition.class)))
+                    .thenAnswer(call -> new SimpleTransactionStatus());
+            return transactions;
+        }
+
         @Bean
         CacheManager cacheManager() {
             return new CaffeineCacheManager(Constants.CACHE_STATS);
@@ -99,10 +115,21 @@ class StatsCacheTest {
         }
 
         @Bean
-        StatisticsService statisticsService(ResultRepository results, SprintRepository sprints) {
-            return new StatisticsService(mock(DriverRepository.class),
-                    mock(TeamRepository.class), mock(RaceRepository.class), results, sprints,
-                    mock(PenaltyRepository.class), mock(DriverService.class), mock(TeamService.class));
+        StatisticsService statisticsService(ResultRepository results, SprintRepository sprints,
+                DriverRepository drivers, RaceRepository races, PenaltyRepository penalties) {
+            return new StatisticsService(drivers,
+                    mock(TeamRepository.class), races, results, sprints,
+                    penalties, mock(DriverService.class), mock(TeamService.class));
+        }
+
+        @Bean
+        DriverRepository driverRepository() {
+            return mock(DriverRepository.class);
+        }
+
+        @Bean
+        PenaltyRepository penaltyRepository() {
+            return mock(PenaltyRepository.class);
         }
 
         @Bean
@@ -135,7 +162,31 @@ class StatsCacheTest {
         }
 
         @Bean
-        FantasyController fantasyController(RaceRepository races) {
+        FantasyClasificationService fantasyClasificationService(RaceRepository races,
+                FantasyElectionRepository elections, FantasyPointsDriverRepository driverPoints,
+                FantasyPointsTeamRepository teamPoints) {
+            return new FantasyClasificationService(races,
+                    elections, driverPoints, teamPoints, mock(AccountMapper.class),
+                    mock(DriverMapper.class), mock(TeamMapper.class));
+        }
+
+        @Bean
+        FantasyElectionRepository fantasyElectionRepository() {
+            return mock(FantasyElectionRepository.class);
+        }
+
+        @Bean
+        FantasyPointsDriverRepository fantasyPointsDriverRepository() {
+            return mock(FantasyPointsDriverRepository.class);
+        }
+
+        @Bean
+        FantasyPointsTeamRepository fantasyPointsTeamRepository() {
+            return mock(FantasyPointsTeamRepository.class);
+        }
+
+        @Bean
+        FantasyController fantasyController(RaceRepository races, FantasyClasificationService clasificationService) {
             FantasyPointsDriverRepository driverPoints = mock(FantasyPointsDriverRepository.class);
             FantasyPointsTeamRepository teamPoints = mock(FantasyPointsTeamRepository.class);
             FantasyPriceDriverRepository driverPrices = mock(FantasyPriceDriverRepository.class);
@@ -147,9 +198,6 @@ class StatsCacheTest {
             ResultRepository results = mock(ResultRepository.class);
             FantasyPriceService priceService = new FantasyPriceService(races, results,
                     driverPrices, teamPrices, driverPoints, teamPoints, priceMapper);
-            FantasyClasificationService clasificationService = new FantasyClasificationService(races,
-                    elections, driverPoints, teamPoints, accountMapper,
-                    mock(DriverMapper.class), mock(TeamMapper.class));
             FantasyElectionService electionService = new FantasyElectionService(accounts, races, elections,
                     driverPrices, teamPrices, mock(FantasyElectionMapper.class), accountMapper, Clock.systemUTC(), true);
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints, priceMapper,
@@ -201,6 +249,119 @@ class StatsCacheTest {
 
     @Autowired
     private RaceRepository raceRepository;
+
+    @Autowired
+    private DriverRepository driverRepository;
+
+    @Autowired
+    private PenaltyRepository penaltyRepository;
+
+    @Autowired
+    private SprintRepository sprintRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private FantasyElectionRepository fantasyElectionRepository;
+
+    @Autowired
+    private FantasyPointsDriverRepository fantasyPointsDriverRepository;
+
+    @Autowired
+    private FantasyPointsTeamRepository fantasyPointsTeamRepository;
+
+    @Test
+    void recordsCacheMissStartsOneReadOnlyTransactionAndHitTouchesNoRepository() {
+        cacheNotifier.publish();
+        clearInvocations(transactionManager, resultRepository, raceRepository, driverRepository,
+                penaltyRepository, sprintRepository);
+
+        var records = statisticsController.getRecords();
+        var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        verify(transactionManager).getTransaction(definition.capture());
+        assertTrue(definition.getValue().isReadOnly());
+        verify(resultRepository).findForStatistics(0);
+
+        clearInvocations(transactionManager, resultRepository, raceRepository, driverRepository,
+                penaltyRepository, sprintRepository);
+        assertSame(records, statisticsController.getRecords());
+        verifyNoInteractions(transactionManager, resultRepository, raceRepository, driverRepository,
+                penaltyRepository, sprintRepository);
+    }
+
+    @Test
+    void fantasyCacheMissStartsOneReadOnlyTransactionAndHitTouchesNoRepository() {
+        cacheNotifier.publish();
+        clearInvocations(transactionManager, raceRepository, fantasyElectionRepository,
+                fantasyPointsDriverRepository, fantasyPointsTeamRepository);
+
+        var classification = fantasyController.getFantasyClasification(51);
+        var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        verify(transactionManager).getTransaction(definition.capture());
+        assertTrue(definition.getValue().isReadOnly());
+        verify(raceRepository).findBySeason(51);
+
+        clearInvocations(transactionManager, raceRepository, fantasyElectionRepository,
+                fantasyPointsDriverRepository, fantasyPointsTeamRepository);
+        assertSame(classification, fantasyController.getFantasyClasification(51));
+        verifyNoInteractions(transactionManager, raceRepository, fantasyElectionRepository,
+                fantasyPointsDriverRepository, fantasyPointsTeamRepository);
+    }
+
+    @Test
+    void recordsRepositoryFailureReachesCallerAndIsNotCached() {
+        cacheNotifier.publish();
+        clearInvocations(resultRepository);
+        var failure = new IllegalStateException("Records unavailable");
+        when(resultRepository.findForStatistics(0)).thenThrow(failure).thenReturn(java.util.List.of());
+        try {
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> statisticsController.getRecords()));
+            var records = statisticsController.getRecords();
+            assertEquals(java.util.List.of(), records.getTeamRecords());
+            assertSame(records, statisticsController.getRecords());
+            verify(resultRepository, times(2)).findForStatistics(0);
+        } finally {
+            when(resultRepository.findForStatistics(0)).thenReturn(java.util.List.of());
+        }
+    }
+
+    @Test
+    void fantasyRepositoryFailureReachesCallerAndIsNotCached() {
+        cacheNotifier.publish();
+        clearInvocations(raceRepository);
+        var failure = new IllegalStateException("Classification unavailable");
+        when(raceRepository.findBySeason(52)).thenThrow(failure).thenReturn(java.util.List.of());
+        try {
+            assertSame(failure, assertThrows(IllegalStateException.class,
+                    () -> fantasyController.getFantasyClasification(52)));
+            var classification = fantasyController.getFantasyClasification(52);
+            assertEquals(52, classification.getSeason());
+            assertSame(classification, fantasyController.getFantasyClasification(52));
+            verify(raceRepository, times(2)).findBySeason(52);
+        } finally {
+            when(raceRepository.findBySeason(52)).thenReturn(java.util.List.of());
+        }
+    }
+
+    @Test
+    void recordsAndFantasyHaveSeparateEntriesAndAreEvictedWhenResultsChange() {
+        cacheNotifier.publish();
+        clearInvocations(resultRepository, raceRepository);
+        var records = statisticsController.getRecords();
+        var classification = fantasyController.getFantasyClasification(53);
+        assertSame(records, statisticsController.getRecords());
+        assertSame(classification, fantasyController.getFantasyClasification(53));
+        verify(resultRepository).findForStatistics(0);
+        verify(raceRepository).findBySeason(53);
+
+        resultService.deleteResults(1);
+
+        statisticsController.getRecords();
+        fantasyController.getFantasyClasification(53);
+        verify(resultRepository, times(2)).findForStatistics(0);
+        verify(raceRepository, times(2)).findBySeason(53);
+    }
 
     @Test
     void fantasyClasificationIsCachedPerSeasonAndPublishingEvictsIt() {

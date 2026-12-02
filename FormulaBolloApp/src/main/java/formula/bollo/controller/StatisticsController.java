@@ -1,6 +1,5 @@
 package formula.bollo.controller;
 
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,11 +30,8 @@ public class StatisticsController {
     }
 
     @Operation(summary = Constants.STATISTICS_RECORDS_SUMMARY, tags = Constants.TAG_STATISTICS)
-    @Transactional(readOnly = true)
     @GetMapping(path = "/records", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public StatisticsRecordsDTO getRecords() {
-        log.info("Se coge la informacion de records de estadisticas");
         return statisticsService.getRecords();
     }
 

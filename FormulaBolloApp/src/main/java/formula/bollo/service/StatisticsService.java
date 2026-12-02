@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Driver;
@@ -33,7 +34,9 @@ import formula.bollo.repository.SprintRepository;
 import formula.bollo.repository.TeamRepository;
 import formula.bollo.utils.ResultPoints;
 import formula.bollo.utils.Constants;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 public class StatisticsService {
     private static final Comparator<Race> CHRONOLOGICAL = Comparator.comparing(Race::getDateStart)
@@ -144,7 +147,10 @@ public class StatisticsService {
                 new StatisticsEvolutionDTO<>(axis, driverSeries), new StatisticsEvolutionDTO<>(axis, teamSeries));
     }
 
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
+    @Transactional(readOnly = true)
     public StatisticsRecordsDTO getRecords() {
+        log.info("Se coge la informacion de records de estadisticas");
         var drivers = driverRepository.findForStatistics(0).stream()
                 .filter(driver -> !vacancy(driver.getName())).toList();
         List<Race> races = raceRepository.findForStatistics(0).stream().sorted(CHRONOLOGICAL).toList();

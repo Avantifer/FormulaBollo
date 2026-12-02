@@ -9,7 +9,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import formula.bollo.entity.FantasyElection;
 import formula.bollo.entity.Driver;
@@ -31,7 +33,10 @@ import formula.bollo.repository.FantasyElectionRepository;
 import formula.bollo.repository.FantasyPointsDriverRepository;
 import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.RaceRepository;
+import formula.bollo.utils.Constants;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 public class FantasyClasificationService {
     private RaceRepository raceRepository;
@@ -63,7 +68,10 @@ public class FantasyClasificationService {
     /**
      * Loads the season calendar and published elections in batches, including every pick's points.
      */
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
+    @Transactional(readOnly = true)
     public FantasyClasificationDTO getFantasyClasification(int numberSeason) {
+        log.info("Coger la clasificacion completa del fantasy de la temporada " + numberSeason);
         List<Race> races = this.raceRepository.findBySeason(numberSeason).stream().sorted(CALENDAR_ORDER).toList();
         List<FantasyClasificationRaceDTO> calendar = new ArrayList<>();
         Map<Long, Integer> raceOrder = new HashMap<>();
