@@ -32,7 +32,7 @@ import formula.bollo.repository.AccountRepository;
 
 class AccountAttemptLimiterTest {
     private final AtomicLong time = new AtomicLong();
-    private final AccountAttemptLimiter limiter = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, time::get);
+    private final AccountAttemptLimiter limiter = AccountAttemptLimiter.withDefaults(time::get);
     private final Supplier<ResponseEntity<String>> badCredentials = () -> ResponseEntity.status(401).body("invalid");
 
     @Test
@@ -83,7 +83,7 @@ class AccountAttemptLimiterTest {
 
     @Test
     void progressiveDelayDoublesAfterEachFailureAndCapsAtSixtySecondsWithoutSleeping() {
-        var progressive = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, 10, 2, time::get);
+        var progressive = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, 10, 2, 10, time::get);
         assertEquals(401, progressive.login("ana", "first", badCredentials).getStatusCode().value());
         assertEquals(401, progressive.login("ana", "second", badCredentials).getStatusCode().value());
         int[] seconds = {1, 2, 4, 8, 16, 32, 60, 60};
@@ -102,7 +102,7 @@ class AccountAttemptLimiterTest {
 
     @Test
     void delayRetryAfterRoundsUpFractionalSeconds() {
-        var progressive = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, 10, 2, time::get);
+        var progressive = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, 10, 2, 10, time::get);
         progressive.login("ana", "ip1", badCredentials);
         progressive.login("ana", "ip2", badCredentials);
         time.addAndGet(Duration.ofSeconds(1).toNanos());
@@ -115,7 +115,7 @@ class AccountAttemptLimiterTest {
 
     @Test
     void exactlyOneCrossIpAttemptClaimsTheExpiredDelayBeforeAuthenticationFinishes() throws Exception {
-        var progressive = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, 10, 2, time::get);
+        var progressive = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, 10, 2, 10, time::get);
         progressive.login("ana", "first", badCredentials);
         progressive.login("ana", "second", badCredentials);
         time.addAndGet(Duration.ofSeconds(1).toNanos());
@@ -335,7 +335,7 @@ class AccountAttemptLimiterTest {
 
     @Test
     void configuredLimitsAndWindowAreApplied() {
-        AccountAttemptLimiter configured = new AccountAttemptLimiter(Duration.ofSeconds(30), 1, 2, 1, 2, time::get);
+        AccountAttemptLimiter configured = new AccountAttemptLimiter(Duration.ofSeconds(30), 1, 2, 1, 2, 10, 50, 10, time::get);
         assertEquals(401, configured.login("ana", "ip", badCredentials).getStatusCode().value());
         assertEquals("30", configured.login("ana", "ip", badCredentials).getHeaders().getFirst("Retry-After"));
         assertNull(configured.recovery("ana@example.com", "ip"));
