@@ -26,6 +26,7 @@ import formula.bollo.repository.SeasonRepository;
 import formula.bollo.repository.DriverRepository;
 import formula.bollo.model.*;
 import formula.bollo.repository.ResultRepository;
+import formula.bollo.service.RaceCloseService;
 import formula.bollo.service.ResultService;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,6 +36,7 @@ class ResultControllerTest {
     private final ResultService service = mock(ResultService.class);
     private final DriverRepository drivers = mock(DriverRepository.class);
     private final SeasonRepository seasons = mock(SeasonRepository.class);
+    private final RaceCloseService raceCloseService = mock(RaceCloseService.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
 
@@ -43,7 +45,7 @@ class ResultControllerTest {
         when(seasons.findByNumber(1)).thenReturn(new Season());
         when(drivers.countByIdIn(anyList())).thenAnswer(call -> (long) ((List<?>) call.getArgument(0)).size());
         mvc = MockMvcBuilders.standaloneSetup(new ResultController(repository, mapper, service,
-                new StatisticsRequestValidator(seasons, drivers)))
+                new StatisticsRequestValidator(seasons, drivers), raceCloseService))
                 .setControllerAdvice(new ResponseStatusExceptionHandler()).build();
     }
 
@@ -101,13 +103,13 @@ class ResultControllerTest {
 
     @Test
     void deleteDelegatesTheRequestedRace() throws Exception {
-        when(service.deleteResults(5)).thenReturn(ResponseEntity.ok("Resultados borrados correctamente"));
+        when(raceCloseService.reopenRace(5)).thenReturn(ResponseEntity.ok("Resultados borrados correctamente"));
 
         mvc.perform(delete("/results/delete").param("raceId", "5").contentType("application/json"))
                 .andExpect(status().isOk()).andExpect(content().string("Resultados borrados correctamente"));
 
-        verify(service).deleteResults(5);
-        verifyNoInteractions(repository, mapper);
+        verify(raceCloseService).reopenRace(5);
+        verifyNoInteractions(service, repository, mapper);
     }
 
     @Test

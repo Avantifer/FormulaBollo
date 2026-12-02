@@ -114,7 +114,7 @@ class StatisticsServiceJpaTest {
         em.clear();
         var source = mock(ResultService.class);
         var controller = new ResultController(results, mock(ResultMapper.class),
-                source, new StatisticsRequestValidator(seasons, drivers));
+                source, new StatisticsRequestValidator(seasons, drivers), mock(RaceCloseService.class));
         var mvc = MockMvcBuilders.standaloneSetup(controller).build();
         mvc.perform(post("/results/totalPerSpecificDrivers")
                 .param("season", "0").contentType("application/json").content("[" + bea + "," + ana + "]"))

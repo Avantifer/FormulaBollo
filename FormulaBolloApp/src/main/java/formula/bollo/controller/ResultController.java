@@ -18,6 +18,7 @@ import formula.bollo.model.DriverPointsDTO;
 import formula.bollo.model.ResultDTO;
 import formula.bollo.model.ResultTeamDTO;
 import formula.bollo.repository.ResultRepository;
+import formula.bollo.service.RaceCloseService;
 import formula.bollo.service.ResultService;
 import formula.bollo.utils.Constants;
 
@@ -36,13 +37,15 @@ public class ResultController {
     private ResultMapper resultMapper;
     private ResultService resultService;
     private final StatisticsRequestValidator validator;
+    private RaceCloseService raceCloseService;
 
     public ResultController(ResultRepository resultRepository, ResultMapper resultMapper, ResultService resultService,
-            StatisticsRequestValidator validator) {
+            StatisticsRequestValidator validator, RaceCloseService raceCloseService) {
         this.resultRepository = resultRepository;
         this.resultMapper = resultMapper;
         this.resultService = resultService;
         this.validator = validator;
+        this.raceCloseService = raceCloseService;
     }
 
     @Operation(summary = "Get results total per driver", tags = Constants.TAG_RESULT)
@@ -91,6 +94,6 @@ public class ResultController {
     @DeleteMapping(path = "/delete", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> deleteResults(@RequestParam Integer raceId) {
         log.info("Eliminar los siguientes resultados " + raceId);
-        return this.resultService.deleteResults(raceId);
+        return this.raceCloseService.reopenRace(raceId);
     }
 }

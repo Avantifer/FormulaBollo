@@ -43,6 +43,7 @@ import formula.bollo.config.ResponseStatusExceptionHandler;
 import formula.bollo.entity.*;
 import formula.bollo.model.*;
 import formula.bollo.repository.FantasyPriceTeamRepository;
+import formula.bollo.repository.ResultRepository;
 import formula.bollo.service.*;
 import formula.bollo.utils.Constants;
 import jakarta.persistence.EntityManager;
@@ -71,6 +72,7 @@ class RaceCloseHttpTest {
     @MockitoSpyBean FantasyService fantasy;
     @MockitoSpyBean CacheNotifier notifier;
     @MockitoSpyBean FantasyPriceTeamRepository teamPrices;
+    @MockitoSpyBean ResultRepository resultRows;
 
     private static final List<String> TABLES = List.of("race", "result", "fantasy_points_driver",
             "fantasy_points_team", "fantasy_price_driver", "fantasy_price_team");
@@ -120,7 +122,7 @@ class RaceCloseHttpTest {
     @AfterEach
     void cleanCommittedData() {
         // Do not leave fault injection active during cleanup or the following test.
-        reset(results, races, fantasy, notifier, teamPrices);
+        reset(results, races, fantasy, notifier, teamPrices, resultRows);
         fresh.executeWithoutResult(tx -> {
             for (String table : List.of("fantasy_price_team", "fantasy_price_driver", "fantasy_points_team",
                     "fantasy_points_driver", "penalty", "sprint", "result", "race", "driver", "team",
@@ -162,6 +164,124 @@ class RaceCloseHttpTest {
             for (String table : TABLES) state.put(table, jdbc.queryForList("select * from " + table + " order by id"));
             return state;
         });
+    }
+
+    private MvcResult deleteResults(long raceId) throws Exception {
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+        return mvc.perform(delete("/results/delete").param("raceId", Long.toString(raceId))
+                .contentType(MediaType.APPLICATION_JSON)).andReturn();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void deleteResultsClearsResultsAndFantasyPointsAndReopensRace(boolean closed) throws Exception {
+        if (closed) assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        fresh.executeWithoutResult(tx -> {
+            if (!closed) {
+                jdbc.update("delete from fantasy_points_driver where race_id=?", race.getId());
+                jdbc.update("delete from fantasy_points_team where race_id=?", race.getId());
+            }
+            Team team = em.find(Driver.class, ana.getId()).getTeam();
+            persist(new FantasyPriceTeam(null, team, em.find(Race.class, race.getId()), 24_000_000));
+            persist(new Result(null, next, ana, winner, 0, 0));
+            persist(new FantasyPointsDriver(null, ana, next, 50));
+            persist(new FantasyPointsTeam(null, team, next, 60));
+            SprintPosition position = persist(new SprintPosition(null, 1, 8));
+            persist(new Sprint(null, race, ana, position));
+        });
+        var before = snapshot();
+        var sprints = fresh.execute(tx -> jdbc.queryForList("select * from sprint order by id"));
+        var response = deleteResults(race.getId()).getResponse();
+        var after = snapshot();
+        var afterSprints = fresh.execute(tx -> jdbc.queryForList("select * from sprint order by id"));
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(200),
+                () -> assertThat(response.getContentType()).startsWith("text/plain"),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("Resultados borrados correctamente"),
+                () -> fresh.executeWithoutResult(tx ->
+                        assertThat(em.find(Race.class, race.getId()).getFinished()).isZero()),
+                () -> List.of("result", "fantasy_points_driver", "fantasy_points_team").forEach(table -> {
+                    assertThat(after.get(table).stream().filter(row -> Objects.equals(row.get("RACE_ID"), race.getId())))
+                            .as("deleted target rows in %s", table).isEmpty();
+                    assertThat(after.get(table).stream().filter(row -> !Objects.equals(row.get("RACE_ID"), race.getId())).toList())
+                            .as("other races in %s", table)
+                            .isEqualTo(before.get(table).stream().filter(row -> !Objects.equals(row.get("RACE_ID"), race.getId())).toList());
+                }),
+                () -> List.of("fantasy_price_driver", "fantasy_price_team").forEach(table ->
+                        assertThat(after.get(table).stream().filter(row -> Objects.equals(row.get("RACE_ID"), race.getId())).toList())
+                                .as("target prices in %s", table)
+                                .isEqualTo(before.get(table).stream().filter(row -> Objects.equals(row.get("RACE_ID"), race.getId())).toList())),
+                () -> assertThat(afterSprints).isEqualTo(sprints),
+                () -> assertThat(after.get("race").stream().filter(row -> !Objects.equals(row.get("ID"), race.getId())).toList())
+                        .isEqualTo(before.get("race").stream().filter(row -> !Objects.equals(row.get("ID"), race.getId())).toList()));
+    }
+
+    @Test
+    void deleteResultsTwiceIsANoOp() throws Exception {
+        assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(deleteResults(race.getId()).getResponse().getStatus()).isEqualTo(200);
+        var before = snapshot();
+        var response = deleteResults(race.getId()).getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(200),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("Resultados borrados correctamente"),
+                () -> assertThat(snapshot()).isEqualTo(before));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 1})
+    void deleteResultsRejectsNonCurrentSeasonBeforeWriting(int offset) throws Exception {
+        assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        fresh.executeWithoutResult(tx -> jdbc.update("update season set number=? where id=?",
+                Constants.ACTUAL_SEASON + offset, race.getSeason().getId()));
+        var before = snapshot();
+        var response = deleteResults(race.getId()).getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(409),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).containsIgnoringCase("temporada actual"),
+                () -> verify(resultRows, never()).deleteByRaceId(anyInt()),
+                () -> assertThat(snapshot()).isEqualTo(before));
+    }
+
+    @Test
+    void deleteResultsForUnknownRaceIs404WithoutWrites() throws Exception {
+        var before = snapshot();
+        var response = deleteResults(999999).getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(404),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).contains("No se ha encontrado la carrera"),
+                () -> assertThat(snapshot()).isEqualTo(before));
+    }
+
+    @Test
+    void deleteResultsFailureBeforeCommitRollsBackEverything() throws Exception {
+        assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        var before = snapshot();
+        List<Integer> pendingState = new ArrayList<>();
+        List<Integer> completion = new ArrayList<>();
+        doAnswer(call -> {
+            // Execute a real bulk delete before failing; repository query methods are abstract.
+            jdbc.update("delete from result where race_id=?", call.<Integer>getArgument(0));
+            assertThat(jdbc.queryForObject("select count(*) from result where race_id=?", Integer.class, race.getId())).isZero();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void beforeCommit(boolean readOnly) {
+                    em.flush();
+                    pendingState.add(jdbc.queryForObject("select finished from race where id=?", Integer.class, race.getId()));
+                    for (String table : List.of("fantasy_points_driver", "fantasy_points_team"))
+                        pendingState.add(jdbc.queryForObject("select count(*) from " + table + " where race_id=?", Integer.class, race.getId()));
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Delete temporarily unavailable");
+                }
+                @Override public void afterCompletion(int status) { completion.add(status); }
+            });
+            return null;
+        }).when(resultRows).deleteByRaceId(race.getId().intValue());
+        var response = deleteResults(race.getId()).getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(503),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("Delete temporarily unavailable"),
+                () -> assertThat(pendingState).as("all changes must precede the same commit").containsExactly(0, 0, 0),
+                () -> assertThat(completion).containsExactly(TransactionSynchronization.STATUS_ROLLED_BACK),
+                () -> assertThat(snapshot()).isEqualTo(before));
     }
 
     private Map<String, List<Map<String, Object>>> withoutGeneratedIds(Map<String, List<Map<String, Object>>> state) {

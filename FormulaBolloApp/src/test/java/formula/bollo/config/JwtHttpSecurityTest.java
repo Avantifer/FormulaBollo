@@ -115,7 +115,7 @@ class JwtHttpSecurityTest {
         when(repository.findByEmail("ana@example.com")).thenReturn(List.of(user));
         when(repository.findById(1L)).thenReturn(Optional.of(user));
         when(repository.save(any(Account.class))).thenAnswer(i -> i.getArgument(0));
-        when(results.deleteResults(anyInt())).thenReturn(ResponseEntity.ok("ok"));
+        when(raceClose.reopenRace(anyInt())).thenReturn(ResponseEntity.ok("ok"));
         when(fantasy.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
         when(raceClose.closeRace(any())).thenReturn(ResponseEntity.ok("ok"));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -782,12 +782,12 @@ class JwtHttpSecurityTest {
                         .roles(account.getAdmin() == 1 ? "ADMIN" : "USER").build();
             };
         }
-        @Bean ResultController resultController(ResultService service) {
+        @Bean ResultController resultController(ResultService service, RaceCloseService raceClose) {
             var seasons = mock(formula.bollo.repository.SeasonRepository.class);
             when(seasons.findByNumber(1)).thenReturn(new formula.bollo.entity.Season());
             return new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), service,
                     new formula.bollo.controller.StatisticsRequestValidator(seasons,
-                            mock(formula.bollo.repository.DriverRepository.class)));
+                            mock(formula.bollo.repository.DriverRepository.class)), raceClose);
         }
         @Bean RaceCloseService raceClose() { return mock(RaceCloseService.class); }
         @Bean RaceCloseController raceCloseController(RaceCloseService service) {

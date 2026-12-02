@@ -359,9 +359,9 @@ public class ResultService {
     }
 
     /**
-     * Save results.
+     * Delete results for a race.
      *
-     * @param resultDTOs The list of result to save.
+     * @param raceId The ID of the race whose results are deleted.
      */
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     public ResponseEntity<String> deleteResults(Integer raceId) {
