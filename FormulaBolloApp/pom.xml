@@ -192,8 +192,13 @@
 						<goals>
 							<goal>report</goal>
 						</goals>
+						<configuration>
+							<excludes>
+								<exclude>**/*MapperImpl.class</exclude>
+							</excludes>
+						</configuration>
 					</execution>
-					<!-- Coverage floor measured today (lines 73.7%, branches 72.1%); raise as tests grow. -->
+					<!-- Floor just below coverage without MapStruct output (lines 96.4%, branches 88.8%); raise as tests grow. -->
 					<execution>
 						<id>check</id>
 						<phase>verify</phase>
@@ -201,6 +206,9 @@
 							<goal>check</goal>
 						</goals>
 						<configuration>
+							<excludes>
+								<exclude>**/*MapperImpl.class</exclude>
+							</excludes>
 							<rules>
 								<rule>
 									<element>BUNDLE</element>
@@ -208,12 +216,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.73</minimum>
+											<minimum>0.954</minimum>
 										</limit>
 										<limit>
 											<counter>BRANCH</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.71</minimum>
+											<minimum>0.878</minimum>
 										</limit>
 									</limits>
 								</rule>

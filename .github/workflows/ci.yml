@@ -95,5 +95,6 @@ jobs:
       # Solo lo que llega a producción; las herramientas de desarrollo las vigila Dependabot.
       - run: npm audit --omit=dev --audit-level=high
       # karma.ci.conf.js: ChromeHeadless sin sandbox (los runners de Ubuntu no dejan usar el sandbox de Chrome).
-      - run: npx ng test --watch=false --browsers=ChromeHeadlessCI --karma-config=karma.ci.conf.js
+      # --code-coverage mide la cobertura; los umbrales de karma.ci.conf.js hacen fallar el job si baja.
+      - run: npx ng test --watch=false --code-coverage --browsers=ChromeHeadlessCI --karma-config=karma.ci.conf.js
       - run: npx ng build
