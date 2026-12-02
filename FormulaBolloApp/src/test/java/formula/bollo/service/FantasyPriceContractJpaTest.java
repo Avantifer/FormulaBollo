@@ -550,7 +550,7 @@ class FantasyPriceContractJpaTest {
     @Test
     void successfulPrivateElectionSavePreservesCachedStatistics() throws Exception {
         pricePair(ana, team, race, 6_000_000);
-        Account owner = persist(new Account(null, "LumaOwner", "test-hash", 0, "luma-owner@example.test", true, null));
+        Account owner = persist(new Account(null, "LumaOwner", "test-hash", 0, "luma-owner@example.test", true, null, 0));
         var election = new formula.bollo.model.FantasyElectionDTO();
         election.setDriverOne(driverMapper.driverToDriverDTO(ana));
         election.setDriverTwo(driverMapper.driverToDriverDTO(bea));
@@ -584,7 +584,7 @@ class FantasyPriceContractJpaTest {
     void electionAcceptsPricesSeededByAdmin() throws Exception {
         mvc.perform(adminPut(race, body("{\"id\":" + ana.getId() + ",\"price\":6000000}",
                 "{\"id\":" + team.getId() + ",\"price\":6000000}"))).andExpect(status().isOk());
-        Account owner = persist(new Account(null, "Owner", "hash", 0, "owner@example.test", true, null));
+        Account owner = persist(new Account(null, "Owner", "hash", 0, "owner@example.test", true, null, 0));
         var election = new formula.bollo.model.FantasyElectionDTO();
         election.setDriverOne(driverMapper.driverToDriverDTO(ana));
         election.setDriverTwo(driverMapper.driverToDriverDTO(bea));

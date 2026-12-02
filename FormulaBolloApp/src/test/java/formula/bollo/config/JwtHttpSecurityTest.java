@@ -29,9 +29,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
@@ -108,8 +106,8 @@ class JwtHttpSecurityTest {
                 .when(recoveryMailExecutor).execute(any());
         org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "configureAttemptLimits",
                 "PT15M", 10, 30, 3, 20, 10, 50, 10);
-        user = new Account(1L, "ana", encoder.encode("old"), 0, "ana@example.com", true, null);
-        admin = new Account(2L, "admin", encoder.encode("old"), 1, "admin@example.com", true, null);
+        user = new Account(1L, "ana", encoder.encode("old"), 0, "ana@example.com", true, null, 0);
+        admin = new Account(2L, "admin", encoder.encode("old"), 1, "admin@example.com", true, null, 0);
         // La misma entidad mutable permite leer el hash guardado después del cambio real.
         when(repository.findByUsername("ana")).thenAnswer(i -> List.of(user));
         when(repository.findByUsername("admin")).thenAnswer(i -> List.of(admin));
@@ -117,6 +115,11 @@ class JwtHttpSecurityTest {
         when(repository.findByEmail("ana@example.com")).thenReturn(List.of(user));
         when(repository.findById(1L)).thenReturn(Optional.of(user));
         when(repository.save(any(Account.class))).thenAnswer(i -> i.getArgument(0));
+        when(repository.incrementTokenVersion(anyString())).thenAnswer(i -> {
+            List<Account> accounts = repository.findByUsername(i.getArgument(0));
+            accounts.forEach(account -> account.setTokenVersion(account.getTokenVersion() + 1));
+            return accounts.size();
+        });
         when(raceClose.reopenRace(anyInt())).thenReturn(ResponseEntity.ok("ok"));
         when(fantasyElection.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
         when(raceClose.closeRace(any())).thenReturn(ResponseEntity.ok("ok"));
@@ -251,6 +254,80 @@ class JwtHttpSecurityTest {
                         .json("{\"username\":\"ana\",\"emailConfirmed\":" + confirmed + "}", org.springframework.test.json.JsonCompareMode.STRICT));
         mvc.perform(route("GET", "/account/security-probe").header("Authorization", "Bearer " + session(user)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void logoutRevokesTheSessionToken() throws Exception {
+        String token = session(user);
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        mvc.perform(route("POST", "/account/logout").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutRevokesAllExistingSessionsButAllowsANewLogin() throws Exception {
+        String firstSession = session(user);
+        // Otra caducidad garantiza un token distinto incluso si se emiten en el mismo segundo.
+        String secondSession = jwt.generateToken(mapper.accountToAccountDTO(user), JwtConfig.JWT_TOKEN_VALIDITY - 1);
+        assertNotEquals(firstSession, secondSession);
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + firstSession))
+                .andExpect(status().isOk());
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + secondSession))
+                .andExpect(status().isOk());
+
+        mvc.perform(route("POST", "/account/logout").header("Authorization", "Bearer " + firstSession))
+                .andExpect(status().isOk());
+
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + firstSession))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + secondSession))
+                .andExpect(status().isUnauthorized());
+
+        String newSession = mvc.perform(route("POST", "/account/login")
+                .content("{\"username\":\"ana\",\"password\":\"old\",\"admin\":0}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + newSession))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutPreservesPendingEmailLinks() throws Exception {
+        user.setEmailConfirmed(false);
+        String recoveryToken = recovery(user);
+        String confirmationToken = confirmation(user);
+        mvc.perform(route("POST", "/account/logout").header("Authorization", "Bearer " + session(user)))
+                .andExpect(status().isOk());
+        mvc.perform(route("POST", "/account/confirmEmail").content("{\"token\":\"" + confirmationToken + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(change(recoveryToken)).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutRequiresASessionToken() throws Exception {
+        String sessionToken = session(user);
+        mvc.perform(route("POST", "/account/logout")).andExpect(status().isUnauthorized());
+        mvc.perform(route("POST", "/account/logout").header("Authorization", "Bearer " + recovery(user)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + sessionToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void legacySessionWithoutVersionWorksOnlyUntilLogout() throws Exception {
+        Map<String, Object> claims = new HashMap<>(jwt.extractAllClaims(session(user)));
+        claims.remove("tv");
+        String legacy = Jwts.builder().claims(claims).signWith(jwt.getKey()).compact();
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + legacy))
+                .andExpect(status().isOk());
+        mvc.perform(route("POST", "/account/logout").header("Authorization", "Bearer " + legacy))
+                .andExpect(status().isOk());
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + legacy))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -624,7 +701,6 @@ class JwtHttpSecurityTest {
     @Test
     void publicRoutesRemainAccessibleAndIssuedTokensHaveCorrectClaims() throws Exception {
         String login = mvc.perform(route("POST", "/account/login")
-                // Este contexto no lleva la configuración de Jackson de Spring Boot: sin "admin" el int primitivo falla.
                 .content("{\"username\":\"ana\",\"password\":\"old\",\"admin\":0}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertEquals("session", jwt.extractAllClaims(login).get("purpose"));
@@ -778,13 +854,7 @@ class JwtHttpSecurityTest {
         @Bean FantasyPriceService fantasyPrices() { return mock(FantasyPriceService.class); }
         @Bean FantasyElectionService fantasyElection() { return mock(FantasyElectionService.class); }
         @Bean UserDetailsService users(AccountRepository repository) {
-            return name -> {
-                List<Account> accounts = repository.findByUsername(name);
-                if (accounts.isEmpty()) throw new UsernameNotFoundException("Usuario no encontrado");
-                Account account = accounts.getFirst();
-                return User.withUsername(account.getUsername()).password(account.getPassword())
-                        .roles(account.getAdmin() == 1 ? "ADMIN" : "USER").build();
-            };
+            return new MyUserDetailsService(repository);
         }
         @Bean ResultController resultController(ResultService service, RaceCloseService raceClose) {
             var seasons = mock(formula.bollo.repository.SeasonRepository.class);

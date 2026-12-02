@@ -1,6 +1,7 @@
 import { inject, Injectable } from "@angular/core";
 import { decodeJwtPayload } from '../utils/jwt';
 import { MessageInfoService } from "./toastInfo.service";
+import { AccountApiService } from './api/account-api.service';
 
 @Injectable({
   providedIn: "root"
@@ -8,6 +9,7 @@ import { MessageInfoService } from "./toastInfo.service";
 export class AuthJWTService {
 
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
+  private readonly accountApiService = inject(AccountApiService);
   
   isUserLogged: boolean = false;
 
@@ -91,10 +93,13 @@ export class AuthJWTService {
   }
 
   /**
-   * Removes the "auth" item from local storage, navigates to the login page, and displays a success message.
+   * Cierra la sesión local y revoca las sesiones de la cuenta en el servidor.
    */
   logOut(): void {
+    const token = localStorage.getItem('auth');
     this.clearSession();
+    // Sin sesión local ni withSession(), un 401 no provoca la redirección del interceptor.
+    if (token) this.accountApiService.logout(token).subscribe({ error: () => {} });
     this.messageInfoService.showInfo("Has cerrado sesión correctamente");
   }
 

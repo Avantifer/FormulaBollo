@@ -10,6 +10,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.core.userdetails.User;
 
 import formula.bollo.model.AccountDTO;
+import formula.bollo.model.AccountUserDetails;
+import formula.bollo.entity.Account;
 
 class JwtConfigTest {
     private final JwtConfig jwt = new JwtConfig();
@@ -45,12 +47,13 @@ class JwtConfigTest {
     }
 
     @Test
-    void newSessionTokensExpireAfterSevenDays() {
+    void newSessionTokensExpireAfterFifteenDays() {
         configureSecret();
         var claims = jwt.extractAllClaims(jwt.generateToken(account()));
 
-        assertEquals(604800000L, claims.getExpiration().getTime() - claims.getIssuedAt().getTime());
+        assertEquals(1296000000L, claims.getExpiration().getTime() - claims.getIssuedAt().getTime());
         assertEquals("session", claims.get("purpose", String.class));
+        assertEquals(0, claims.get("tv", Integer.class));
     }
 
     @Test
@@ -67,7 +70,15 @@ class JwtConfigTest {
         configureSecret();
         String token = jwt.generateToken(account(), 43200);
 
-        assertTrue(jwt.validateToken(token, User.withUsername("ana").password("hash").authorities("USER").build()));
+        assertTrue(jwt.validateToken(token, new AccountUserDetails(
+                new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0), java.util.List.of())));
+    }
+
+    @Test
+    void sessionValidationFailsClosedWithoutAccountVersion() {
+        configureSecret();
+        String token = jwt.generateToken(account());
+        assertFalse(jwt.validateToken(token, User.withUsername("ana").password("hash").authorities("USER").build()));
     }
 
     private void configureSecret() {
@@ -75,7 +86,7 @@ class JwtConfigTest {
     }
 
     private AccountDTO account() {
-        return new AccountDTO(1L, "ana", "hash", 0, "ana@example.com");
+        return new AccountDTO(1L, "ana", "hash", 0, "ana@example.com", 0);
     }
 
     @Test

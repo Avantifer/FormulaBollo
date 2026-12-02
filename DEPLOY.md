@@ -251,9 +251,10 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
 
       `script-src` lleva `'unsafe-inline'` porque `index.html` y la compilación de Angular tienen scripts en línea;
       cuando el informe salga limpio, cámbialo por los hashes `sha256-…` de esos scripts. El token de sesión dura
-      7 días (`JwtConfig.JWT_TOKEN_VALIDITY`; antes 30) y no hay cierre de sesión en el servidor. Los tokens de
-      30 días emitidos antes del despliegue siguen valiendo hasta caducar, salvo que cambies `jwt.secret` o el
-      usuario cambie su contraseña.
+      15 días (`JwtConfig.JWT_TOKEN_VALIDITY`). Cerrar sesión (`POST /account/logout`) anula en el servidor todas las
+      sesiones de la cuenta, en todos los dispositivos (requiere V006). Si la llamada falla (sin red), el navegador
+      borra su sesión pero el token sigue valiendo hasta caducar. Los tokens de 30 días emitidos antes de las
+      correcciones siguen valiendo hasta caducar, cerrar sesión o cambiar la contraseña (o cambia `jwt.secret`).
 
 ## 3. Base de datos
 
@@ -283,6 +284,16 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
       2. `mariadb <bd> < FormulaBolloApp/db/migration/V003__unique_keys.sql`.
       **Arranca después solo el backend nuevo:** con estas claves, el anterior falla al volver a guardar puntos o
       precios. Si vuelves al backend anterior, ejecuta antes `V003__rollback.sql`.
+- [ ] **V006: versión de token por cuenta (obligatoria antes de arrancar este backend).** Sin la columna
+      `account.token_version` fallan el login y cualquier petición con sesión. Va después de V005, con un usuario
+      administrador (`fb_app` no puede alterar tablas y no necesita permisos nuevos), la aplicación parada y copia hecha:
+      1. `systemctl stop formulabollo` (evita las horas del cron de reinicio, que la volvería a arrancar).
+      2. `mariadb-dump --single-transaction <bd> > antes_V006.sql`
+      3. `mariadb <bd> < FormulaBolloApp/db/migration/V006__account_token_version.sql`
+      4. `SHOW COLUMNS FROM account LIKE 'token_version';` debe devolver una fila.
+      5. Instala el backend nuevo, arráncalo y publica el frontend. Las sesiones abiertas siguen valiendo.
+      Prueba: inicia sesión, copia el token, cierra sesión y `curl -i -H "Authorization: Bearer <token>" $B/account/me`
+      debe responder 401.
 - [ ] **Contraseñas y login.** Registro y cambio de contraseña exigen 8 caracteres o más; el login sigue aceptando las
       cortas de cuentas existentes. Además de los límites por cuenta+IP y por IP hay un tope por cuenta desde cualquier
       IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido los intentos sobre
@@ -349,6 +360,8 @@ Pendientes de la auditoría global:
 ## 6. Vuelta atrás
 
 - Aplicación: vuelve al `.jar` y a la configuración anteriores.
+- V006: el backend anterior funciona con la columna puesta; no hace falta revertirla. `V006__rollback.sql` la quita
+  y los tokens cerrados que no hayan caducado vuelven a valer.
 - Base de datos: `V003__rollback.sql` y `V002__rollback.sql` quitan las claves (V003 es obligatorio antes de volver al
   backend anterior); `archive/V001__rollback.sql` solo si hubieras aplicado V001 (no es el caso de producción; ver el
   README de migración para sus límites). O restaura la copia previa.

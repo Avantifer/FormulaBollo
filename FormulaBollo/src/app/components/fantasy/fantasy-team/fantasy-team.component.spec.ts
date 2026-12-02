@@ -179,7 +179,11 @@ describe('FantasyTeamComponent', () => {
     expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
     expect(button('Eliminar cuenta').disabled).toBeTrue();
     expect(button('Cancelar').disabled).toBeTrue();
-    request.flush('Cuenta eliminada'); await ready();
+    request.flush('Cuenta eliminada');
+    const logoutRequest = accountHttp().expectOne(`${environment.apiUrl}/account/logout`);
+    expect(logoutRequest.request.headers.get('Authorization')).toBe('Bearer session-token');
+    logoutRequest.flush('', { status: 401, statusText: 'Unauthorized' });
+    await ready();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(logout).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('auth')).toBeNull(); expect(auth.isUserLogged).toBeFalse();

@@ -5,8 +5,6 @@ import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { fromEvent } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { ThemeService } from '../../services/theme.service';
-import { MessageInfoService } from '../../services/toastInfo.service';
-import { SUCCESS_LOGOUT } from '../../../app/constants';
 
 const HIDE_AFTER_PX = 12;
 const SHOW_AFTER_PX = 8;
@@ -33,7 +31,6 @@ export class HeaderComponent implements OnInit {
   readonly router: Router = inject(Router);
   private readonly themeService: ThemeService = inject(ThemeService);
   private readonly authJWTService: AuthJWTService = inject(AuthJWTService);
-  private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isDarkTheme: Signal<boolean> = this.themeService.isDarkTheme;
@@ -136,9 +133,8 @@ export class HeaderComponent implements OnInit {
   }
 
   private logoutAction(): void {
-    localStorage.removeItem("auth");
+    this.authJWTService.logOut();
     this.authJWTService.isLogged();
-    this.messageInfoService.showSuccess(SUCCESS_LOGOUT);
     void this.router.navigate(["fantasy/login"]);
   }
 }

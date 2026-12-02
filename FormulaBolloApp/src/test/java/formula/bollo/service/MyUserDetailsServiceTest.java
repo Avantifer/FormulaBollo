@@ -37,23 +37,27 @@ class MyUserDetailsServiceTest {
 
     @Test
     void loadUserByUsernameAccountNoAdmin() {
-        Account account = new Account(1L, "Avantifer", "123", 0, "email@mail.com", true, null);
+        Account account = new Account(1L, "Avantifer", "123", 0, "email@mail.com", true, null, 0);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
+        account.setTokenVersion(3);
         UserDetails userDetails = myUserDetailsService.loadUserByUsername("Avantifer");
 
         assertEquals("Avantifer", userDetails.getUsername());
+        assertEquals(3, ((formula.bollo.model.AccountUserDetails) userDetails).getTokenVersion());
     }
 
     @Test
     void loadUserByUsernameAccount() {
-        Account account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null);
+        Account account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null, 0);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
+        account.setTokenVersion(3);
         UserDetails userDetails = myUserDetailsService.loadUserByUsername("Avantifer");
 
         assertEquals("Avantifer", userDetails.getUsername());
+        assertEquals(3, ((formula.bollo.model.AccountUserDetails) userDetails).getTokenVersion());
     }
 }

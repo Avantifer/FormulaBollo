@@ -6,7 +6,6 @@ import { Subject } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { Toast } from 'primeng/toast';
 import { appConfig } from '../../../app/app.config';
-import { SUCCESS_LOGOUT } from '../../../app/constants';
 import { provideComponentTesting } from '../../../testing/component-test-providers';
 import { AuthJWTService } from '../../services/authJWT.service';
 import { MessageInfoService } from '../../services/toastInfo.service';
@@ -143,7 +142,9 @@ describe('HeaderComponent navigation and layout', () => {
 
   it('uses a logout button in both navigations and executes the session action', async () => {
     const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+    const info = spyOn(TestBed.inject(MessageInfoService), 'showInfo');
     const success = spyOn(TestBed.inject(MessageInfoService), 'showSuccess');
+    const logout = spyOn(TestBed.inject(AuthJWTService), 'logOut').and.callThrough();
     for (const label of ['Navegación principal', 'Navegación inferior']) {
       render('/fantasy/clasification', false, true);
       localStorage.setItem('auth', 'session');
@@ -154,10 +155,15 @@ describe('HeaderComponent navigation and layout', () => {
       expect(nav(label).querySelector('[href="/fantasy/login"]')).toBeNull();
       const calls = logged.calls.count();
       button.click();
+      const request = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/account/logout'));
+      expect(request.request.headers.get('Authorization')).toBe('Bearer session');
+      request.flush('ok');
       await fixture.whenStable();
       expect(localStorage.getItem('auth')).toBeNull();
       expect(logged.calls.count()).toBeGreaterThan(calls);
-      expect(success).toHaveBeenCalledWith(SUCCESS_LOGOUT);
+      expect(logout.calls.count()).toBe(info.calls.count());
+      expect(info.calls.count()).toBe(navigate.calls.count());
+      expect(success).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['fantasy/login']);
       render('/fantasy/login');
       expect(nav(label).querySelector('[aria-current="page"]')!.textContent!.trim()).toBe('Iniciar sesión');

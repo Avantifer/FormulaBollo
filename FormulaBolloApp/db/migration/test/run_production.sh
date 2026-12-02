@@ -253,6 +253,17 @@ sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
 assert_sql 'V005 no confirma registros nuevos al repetirse' '0' \
     "SELECT email_confirmed FROM account WHERE username = 'v005_new';"
 sql --execute="DELETE FROM account WHERE username = 'v005_new';"
+# V006: la repetición conserva revocaciones y el rollback restaura el esquema previo.
+before_v006=$(schema_snapshot)
+sql < "$migration_dir/V006__account_token_version.sql"
+assert_sql 'V006 inicializa las cuentas en versión 0' '0' 'SELECT MAX(token_version) FROM account;'
+sql --execute='UPDATE account SET token_version = token_version + 1;'
+sql < "$migration_dir/V006__account_token_version.sql"
+assert_sql 'V006 conserva revocaciones al repetirse' '1' 'SELECT MIN(token_version) FROM account;'
+sql < "$migration_dir/V006__rollback.sql"
+sql < "$migration_dir/V006__rollback.sql"
+assert_equal "$(schema_snapshot)" "$before_v006" 'Rollback V006 restaura esquema y conserva V005'
+
 sql < "$migration_dir/V005__rollback.sql"
 sql < "$migration_dir/V005__rollback.sql"
 assert_equal "$(schema_snapshot)" "$before_v005" 'Rollback V005 restaura esquema y conserva V002'
@@ -264,6 +275,6 @@ assert_equal "$after_rollback" "$initial_schema" '(e) rollback restaura las defi
 assert_sql '(e) control vacio tras rollback' '' \
     'SELECT version FROM schema_migration ORDER BY version;'
 assert_sql '(e) rollback conserva las semillas' $'1\t1\t1\t1' "$counts_query"
-printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002, V003 y V005, OK\n'
+printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002, V003, V005 y V006, OK\n'
 [[ "$v001_failed_assertion" == 0 ]] || fail '(a) V001 deja una marca falsa; ver fallo anterior.'
 # trap EXIT elimina exclusivamente production_test antes de anunciar exito.

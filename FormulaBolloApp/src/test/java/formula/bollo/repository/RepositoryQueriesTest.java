@@ -86,7 +86,7 @@ class RepositoryQueriesTest {
         severity = persist(new PenaltySeverity(null, "Low"));
         penalty = persist(new Penalty(null, latest, driver, "Track limits", severity, current));
         persist(new Penalty(null, oldRace, oldDriver, "Contact", severity, previous));
-        account = persist(new Account(null, "ana", "hash", 0, "ana@example.com", true, null));
+        account = persist(new Account(null, "ana", "hash", 0, "ana@example.com", true, null, 0));
         election = persist(new FantasyElection(null, account, driver, driver, driver, team, team, latest));
         persist(new FantasyElection(null, account, oldDriver, oldDriver, oldDriver, oldTeam, oldTeam, oldRace));
     }

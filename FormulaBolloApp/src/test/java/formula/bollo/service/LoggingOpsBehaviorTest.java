@@ -98,8 +98,8 @@ class LoggingOpsBehaviorTest {
                 java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
                 org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
         ReflectionTestUtils.setField(service, "frontendUrl", FRONTEND);
-        Account account = new Account(7341L, USERNAME, PASSWORD, 0, EMAIL, true, null);
-        AccountDTO dto = new AccountDTO(7341L, USERNAME, PASSWORD, 0, EMAIL);
+        Account account = new Account(7341L, USERNAME, PASSWORD, 0, EMAIL, true, null, 0);
+        AccountDTO dto = new AccountDTO(7341L, USERNAME, PASSWORD, 0, EMAIL, 0);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
         when(mapper.accountToAccountDTO(account)).thenReturn(dto);
         when(jwt.generateRecoveryToken(dto)).thenReturn(TOKEN);
@@ -283,7 +283,7 @@ class LoggingOpsBehaviorTest {
     }
 
     private AccountDTO credentials() {
-        return new AccountDTO(null, USERNAME, PASSWORD, 0, EMAIL);
+        return new AccountDTO(null, USERNAME, PASSWORD, 0, EMAIL, 0);
     }
 
     private MockHttpServletRequest request() {

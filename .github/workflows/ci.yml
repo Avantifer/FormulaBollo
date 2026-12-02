@@ -54,7 +54,7 @@ jobs:
         env:
           MARIADB_HOST: 127.0.0.1
           MARIADB_PWD: ci-solo-pruebas
-      # Y la aplicación lee y escribe sobre esa estructura con V002, V003 y V005 (los demás tests usan H2).
+      # Y la aplicación lee y escribe sobre esa estructura con V002, V003, V005 y V006 (los demás tests usan H2).
       - name: Cargar la estructura de producción
         working-directory: FormulaBolloApp/db/migration
         env:
@@ -67,6 +67,7 @@ jobs:
           "${db[@]}" production_jpa < V002__unique_keys.sql
           "${db[@]}" production_jpa < V003__unique_keys.sql
           "${db[@]}" production_jpa < V005__email_confirmation_and_account_deletion.sql
+          "${db[@]}" production_jpa < V006__account_token_version.sql
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

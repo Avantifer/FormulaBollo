@@ -16,6 +16,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
 import formula.bollo.model.AccountDTO;
+import formula.bollo.model.AccountUserDetails;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
@@ -25,7 +26,7 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class JwtConfig implements Serializable {
     private static final long serialVersionUID = -2550185165626007488L;
-    public static final int JWT_TOKEN_VALIDITY = 60 * 24 * 7; // La sesión caduca a los 7 días.
+    public static final int JWT_TOKEN_VALIDITY = 60 * 24 * 15; // La sesión caduca a los 15 días.
     public static final int RECOVERY_TOKEN_VALIDITY = 30; // minutes: el enlace del correo caduca pronto
 
     @Value("${jwt.secret}")
@@ -89,6 +90,7 @@ public class JwtConfig implements Serializable {
                 .claim("userId", accountDTO.getId())
                 .claim("admin", accountDTO.getAdmin())
                 .claim("purpose", purpose)
+                .claim("tv", "session".equals(purpose) ? accountDTO.getTokenVersion() : null)
                 .claim("credentialFingerprint", credentialFingerprint(accountDTO.getPassword()))
                 .issuedAt(Date.from(issuedAt))
                 .expiration(expiration)
@@ -169,10 +171,19 @@ public class JwtConfig implements Serializable {
         String purpose = claims.get("purpose", String.class);
         return userDetails.getUsername().equals(claims.getSubject())
                 && ("session".equals(purpose) || "recovery".equals(purpose))
+                && (!"session".equals(purpose) || matchesTokenVersion(claims, userDetails))
                 && userDetails.getPassword() != null
                 && credentialFingerprint(userDetails.getPassword())
                         .equals(claims.get("credentialFingerprint", String.class))
                 && !isTokenExpired(token);
+    }
+
+    private boolean matchesTokenVersion(Claims claims, UserDetails userDetails) {
+        // Sin una versión de la cuenta cargada no se puede validar una sesión.
+        if (!(userDetails instanceof AccountUserDetails account)) return false;
+        Integer version = claims.get("tv", Integer.class);
+        // Los tokens anteriores al despliegue no llevan tv y pertenecen a la versión 0.
+        return account.getTokenVersion() == (version == null ? 0 : version);
     }
 
     // La huella cambia al guardar un nuevo hash bcrypt, invalidando todos los tokens anteriores.
