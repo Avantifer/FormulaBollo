@@ -8,8 +8,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -45,18 +43,13 @@ import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyPriceService;
 import formula.bollo.service.FantasyElectionService;
-import formula.bollo.repository.AccountRepository;
-import formula.bollo.repository.RaceRepository;
-import formula.bollo.repository.FantasyElectionRepository;
-import formula.bollo.mapper.AccountMapper;
-import formula.bollo.mapper.FantasyElectionMapper;
 
 @ExtendWith(MockitoExtension.class)
 class FantasyControllerTest {
 
     private FantasyController fantasyController;
-    private FantasyElectionService fantasyElectionService;
 
     @Mock
     private FantasyPointsDriverRepository fantasyPointsDriverRepository;
@@ -79,15 +72,18 @@ class FantasyControllerTest {
     @Mock
     private FantasyService fantasyService;
 
+    @Mock
+    private FantasyPriceService fantasyPriceService;
+
+    @Mock
+    private FantasyElectionService fantasyElectionService;
+
     @BeforeEach
     void createController() {
-        fantasyElectionService = spy(new FantasyElectionService(mock(AccountRepository.class),
-                mock(RaceRepository.class), mock(FantasyElectionRepository.class),
-                fantasyPriceDriverRepository, fantasyPriceTeamRepository, mock(FantasyElectionMapper.class),
-                mock(AccountMapper.class), java.time.Clock.systemUTC(), true));
         fantasyController = new FantasyController(fantasyPointsDriverRepository, fantasyPriceDriverRepository,
                 fantasyPriceTeamRepository, fantasyPointsTeamRepository, fantasyPriceMapper,
-                fantasyPointsMapper, fantasyService, fantasyElectionService);
+                fantasyPointsMapper, fantasyService, fantasyPriceService,
+                fantasyElectionService);
     }
 
     private FantasyElectionDTO electionOf(String username) {
@@ -175,7 +171,7 @@ class FantasyControllerTest {
                 () -> fantasyController.getFantasyElection(12, null));
 
         assertEquals(403, error.getStatusCode().value());
-        verifyNoInteractions(fantasyElectionService);
+        verifyNoInteractions(fantasyService, fantasyPriceService, fantasyElectionService);
     }
 
     @Test
@@ -192,7 +188,7 @@ class FantasyControllerTest {
         ResponseEntity<String> response = fantasyController.saveFantasyElection(electionOf("ana"), null);
 
         assertEquals(403, response.getStatusCode().value());
-        verifyNoInteractions(fantasyElectionService);
+        verifyNoInteractions(fantasyService, fantasyPriceService, fantasyElectionService);
     }
 
     @Test

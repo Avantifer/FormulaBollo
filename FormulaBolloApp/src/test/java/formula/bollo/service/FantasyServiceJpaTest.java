@@ -53,7 +53,8 @@ class FantasyServiceJpaTest {
                 driverPoints, teamPoints,
                 Mappers.getMapper(FantasyPriceMapper.class),
                 Mappers.getMapper(AccountMapper.class),
-                Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class));
+                Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class),
+                new FantasyPriceService(races, results, driverPrices, teamPrices, driverPoints));
     }
 
     @Test

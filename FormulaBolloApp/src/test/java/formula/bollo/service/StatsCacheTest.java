@@ -144,13 +144,16 @@ class StatsCacheTest {
             AccountRepository accounts = mock(AccountRepository.class);
             FantasyElectionRepository elections = mock(FantasyElectionRepository.class);
             AccountMapper accountMapper = mock(AccountMapper.class);
-            FantasyService service = new FantasyService(races, mock(ResultRepository.class),
+            ResultRepository results = mock(ResultRepository.class);
+            FantasyPriceService priceService = new FantasyPriceService(races, results,
+                    driverPrices, teamPrices, driverPoints);
+            FantasyService service = new FantasyService(races, results,
                     elections, driverPrices, teamPrices, driverPoints, teamPoints,
-                    priceMapper, accountMapper, mock(DriverMapper.class), mock(TeamMapper.class));
+                    priceMapper, accountMapper, mock(DriverMapper.class), mock(TeamMapper.class), priceService);
             FantasyElectionService electionService = new FantasyElectionService(accounts, races, elections,
                     driverPrices, teamPrices, mock(FantasyElectionMapper.class), accountMapper, Clock.systemUTC(), true);
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints, priceMapper,
-                    mock(FantasyPointsMapper.class), service, electionService);
+                    mock(FantasyPointsMapper.class), service, priceService, electionService);
         }
 
         @Bean

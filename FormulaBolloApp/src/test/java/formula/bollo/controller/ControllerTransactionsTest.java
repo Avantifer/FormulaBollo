@@ -55,6 +55,8 @@ import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.service.DriverService;
 import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyPriceService;
+import formula.bollo.service.FantasyElectionService;
 import formula.bollo.service.ResultService;
 import formula.bollo.utils.Constants;
 import jakarta.persistence.EntityManager;
@@ -207,7 +209,8 @@ class ControllerTransactionsTest {
                 FantasyPriceDriverRepository driverPrices, FantasyPriceTeamRepository teamPrices,
                 FantasyPointsTeamRepository teamPoints, FantasyService service) {
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints,
-                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service, null);
+                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service,
+                    mock(FantasyPriceService.class), mock(FantasyElectionService.class));
         }
     }
 }

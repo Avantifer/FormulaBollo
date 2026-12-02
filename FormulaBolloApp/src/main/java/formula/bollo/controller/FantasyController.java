@@ -34,6 +34,7 @@ import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.service.FantasyElectionService;
 import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyPriceService;
 import formula.bollo.utils.Constants;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,6 +57,7 @@ public class FantasyController {
     private FantasyPointsMapper fantasyPointsMapper;
 
     private FantasyService fantasyService;
+    private FantasyPriceService fantasyPriceService;
     private FantasyElectionService fantasyElectionService;
 
     public FantasyController(
@@ -66,6 +68,7 @@ public class FantasyController {
             FantasyPriceMapper fantasyPriceMapper,
             FantasyPointsMapper fantasyPointsMapper,
             FantasyService fantasyService,
+            FantasyPriceService fantasyPriceService,
             FantasyElectionService fantasyElectionService) {
         this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
         this.fantasyPriceDriverRepository = fantasyPriceDriverRepository;
@@ -74,18 +77,19 @@ public class FantasyController {
         this.fantasyPriceMapper = fantasyPriceMapper;
         this.fantasyPointsMapper = fantasyPointsMapper;
         this.fantasyService = fantasyService;
+        this.fantasyPriceService = fantasyPriceService;
         this.fantasyElectionService = fantasyElectionService;
     }
 
     @GetMapping(path = "/adminPrices", produces = MediaType.APPLICATION_JSON_VALUE)
     public AdminPricesDTO getAdminPrices(@RequestParam Integer raceId) {
-        return fantasyService.getAdminPrices(raceId);
+        return fantasyPriceService.getAdminPrices(raceId);
     }
 
     @PutMapping(path = "/adminPrices", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> saveAdminPrices(@RequestParam Integer raceId,
             @RequestBody AdminPricesDTO.Update prices) {
-        return fantasyService.saveAdminPrices(raceId, prices);
+        return fantasyPriceService.saveAdminPrices(raceId, prices);
     }
 
     @GetMapping(path = "/electionStatus", produces = MediaType.APPLICATION_JSON_VALUE)
