@@ -122,9 +122,9 @@ y la cuarta no.
 
 - `test/run_v002.sh`: V002 y su vuelta atrás sobre el esquema anterior con duplicados.
 - `test/run_production.sh`: sobre `test/production_schema.sql` (estructura de producción sin datos; `account`
-  reconstruida desde las entidades), comprueba que V001 no deja marca y que V002, V003 y V005 se aplican y se revierten,
+  reconstruida desde las entidades), comprueba que V001 no deja marca y que V002, V003, V005 y V006 se aplican y se revierten,
   incluidos los índices de las claves foráneas.
-- `ProductionSchemaTest`: lee y escribe las entidades contra esa estructura con V002, V003 y V005. Se ejecuta en la CI; en local
+- `ProductionSchemaTest`: lee y escribe las entidades contra esa estructura con V002, V003, V005 y V006. Se ejecuta en la CI; en local
   necesita `PRODUCTION_SCHEMA_JDBC_URL`. Diferencias conocidas con las entidades: `cache.version` es `smallint` y
   `season.year` es texto.
 
@@ -200,7 +200,7 @@ Se puede repetir; pierde los estados de confirmación y fechas de eliminación, 
 Prueba aislada: `bash db/migration/test/run_v005.sh`, con Docker y `mariadb:10.6` desechable,
 sin puertos publicados. Comprueba cuentas previas confirmadas, nuevas pendientes, repetición y rollback limpio.
 `run_production.sh` también comprueba V005 sobre el esquema de producción y `run_v004.sh` la aplica
-antes de comprobar la limpieza de resultados. Preparar con V005 la base desechable que use `ProductionSchemaTest`.
+antes de comprobar la limpieza de resultados. Preparar con V005 y V006 la base desechable que use `ProductionSchemaTest`.
 
 ## V006: versión de token por cuenta
 
