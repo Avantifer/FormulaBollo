@@ -366,9 +366,11 @@ class AccountServiceTest {
     @CsvSource(value = {
             "failed HTTPS://other.example/secret | failed [redacted]",
             "failed other@example.com | failed [redacted]",
-            "failed <a@b.com> | failed <[redacted]>",
-            "https://other.example/secret a@b.com <c@d.com> http://another.example/token | [redacted] [redacted] <[redacted]> [redacted]",
-            "failed a@b@c | failed [redacted]@c"
+            "failed <a@b.com> | failed [redacted]",
+            "https://other.example/secret a@b.com <c@d.com> http://another.example/token | [redacted] [redacted] [redacted] [redacted]",
+            "failed a@b@c | failed [redacted]",
+            "failed $1\\path | failed $1\\path",
+            "failed x:HTTPS://h/p | failed [redacted]"
     }, delimiter = '|')
     void recoveryEmailFailureRedactsUrlsAndEmails(String detail, String expected, CapturedOutput output) {
         failRecoveryEmail(detail);
