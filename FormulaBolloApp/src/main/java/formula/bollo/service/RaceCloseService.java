@@ -17,15 +17,15 @@ import jakarta.persistence.EntityManager;
 public class RaceCloseService {
     private final ResultService resultService;
     private final RaceService raceService;
-    private final FantasyService fantasyService;
+    private final FantasyPointsService fantasyPointsService;
     private final FantasyPriceService fantasyPriceService;
     private final EntityManager entityManager;
 
-    public RaceCloseService(ResultService resultService, RaceService raceService, FantasyService fantasyService,
+    public RaceCloseService(ResultService resultService, RaceService raceService, FantasyPointsService fantasyPointsService,
             FantasyPriceService fantasyPriceService, EntityManager entityManager) {
         this.resultService = resultService;
         this.raceService = raceService;
-        this.fantasyService = fantasyService;
+        this.fantasyPointsService = fantasyPointsService;
         this.fantasyPriceService = fantasyPriceService;
         this.entityManager = entityManager;
     }
@@ -44,7 +44,7 @@ public class RaceCloseService {
         completeStep(resultService.saveResults(request.results()));
         race.setFinished(1);
         completeStep(raceService.saveRace(race));
-        completeStep(fantasyService.saveDriverTeamPoints(race.getId().intValue()));
+        completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue()));
         completeStep(fantasyPriceService.saveDriverTeamPrices(race.getId().intValue()));
         return new ResponseEntity<>("Carrera cerrada correctamente", Constants.HEADERS_TEXT_PLAIN, HttpStatus.OK);
     }
@@ -53,7 +53,7 @@ public class RaceCloseService {
     public ResponseEntity<String> reopenRace(int raceId) {
         Race race = fantasyPriceService.requireCurrentSeasonRace(raceId);
         ResponseEntity<String> response = resultService.deleteResults(raceId);
-        fantasyService.deleteDriverTeamPoints(raceId);
+        fantasyPointsService.deleteDriverTeamPoints(raceId);
         race.setFinished(0);
         return response;
     }

@@ -69,7 +69,7 @@ class RaceCloseHttpTest {
     @Autowired CacheManager caches;
     @MockitoSpyBean ResultService results;
     @MockitoSpyBean RaceService races;
-    @MockitoSpyBean FantasyService fantasy;
+    @MockitoSpyBean FantasyPointsService fantasy;
     @MockitoSpyBean FantasyPriceService fantasyPrices;
     @MockitoSpyBean CacheNotifier notifier;
     @MockitoSpyBean FantasyPriceTeamRepository teamPrices;

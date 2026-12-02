@@ -49,12 +49,11 @@ class FantasyServiceJpaTest {
 
     @BeforeEach
     void createService() {
-        service = new FantasyService(races, results, elections, driverPrices, teamPrices,
+        service = new FantasyService(races, elections, driverPrices, teamPrices,
                 driverPoints, teamPoints,
                 Mappers.getMapper(FantasyPriceMapper.class),
                 Mappers.getMapper(AccountMapper.class),
-                Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class),
-                new FantasyPriceService(races, results, driverPrices, teamPrices, driverPoints));
+                Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class));
     }
 
     @Test

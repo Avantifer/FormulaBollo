@@ -16,7 +16,6 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mapstruct.factory.Mappers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -28,7 +27,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.*;
-import formula.bollo.mapper.*;
 import formula.bollo.repository.*;
 import jakarta.persistence.EntityManager;
 
@@ -57,7 +55,7 @@ class FantasySaveRegressionJpaTest {
     @Autowired FantasyPriceTeamRepository teamPrices;
     @Autowired PlatformTransactionManager transactionManager;
 
-    FantasyService service;
+    FantasyPointsService service;
     FantasyPriceService priceService;
     Race race;
     Race nextRace;
@@ -129,7 +127,7 @@ class FantasySaveRegressionJpaTest {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void pointsInsertConstraintViolationReturns409(boolean failDriverInsert) {
-        FantasyService failingService = createService(
+        FantasyPointsService failingService = createService(
                 failDriverInsert ? failingInserts(FantasyPointsDriverRepository.class, driverPoints) : driverPoints,
                 failDriverInsert ? teamPoints : failingInserts(FantasyPointsTeamRepository.class, teamPoints),
                 driverPrices, teamPrices);
@@ -175,7 +173,7 @@ class FantasySaveRegressionJpaTest {
                     ? failingAfterFlush(FantasyPriceTeamRepository.class, teamPrices, concurrency) : teamPrices;
             FantasyPriceService failingPrices = new FantasyPriceService(races, results,
                     driverPrices, pricesTeams, driverPoints);
-            FantasyService failing = createService(driverPoints,
+            FantasyPointsService failing = createService(driverPoints,
                     prices ? teamPoints : failingAfterFlush(FantasyPointsTeamRepository.class, teamPoints, concurrency),
                     driverPrices, pricesTeams);
             ResponseStatusException error = assertThrows(ResponseStatusException.class,
@@ -263,15 +261,10 @@ class FantasySaveRegressionJpaTest {
         assertThat(teamPrices.count()).isEqualTo(1);
     }
 
-    private FantasyService createService(FantasyPointsDriverRepository pointsDrivers,
+    private FantasyPointsService createService(FantasyPointsDriverRepository pointsDrivers,
             FantasyPointsTeamRepository pointsTeams, FantasyPriceDriverRepository pricesDrivers,
             FantasyPriceTeamRepository pricesTeams) {
-        return new FantasyService(races, results, elections, pricesDrivers, pricesTeams,
-                pointsDrivers, pointsTeams,
-                Mappers.getMapper(FantasyPriceMapper.class),
-                Mappers.getMapper(AccountMapper.class),
-                Mappers.getMapper(DriverMapper.class),
-                Mappers.getMapper(TeamMapper.class),
+        return new FantasyPointsService(results, pointsDrivers, pointsTeams,
                 new FantasyPriceService(races, results, pricesDrivers, pricesTeams, pointsDrivers));
     }
 
