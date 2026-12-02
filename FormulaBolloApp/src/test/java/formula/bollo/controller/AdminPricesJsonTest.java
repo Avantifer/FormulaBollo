@@ -9,17 +9,17 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import formula.bollo.model.AdminPricesDTO;
-import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyPriceService;
 import tools.jackson.databind.json.JsonMapper;
 
 class AdminPricesJsonTest {
     @Test
     void httpIncludesStoredAndNullMoneyUnitPrices() throws Exception {
-        FantasyService service = mock(FantasyService.class);
+        FantasyPriceService service = mock(FantasyPriceService.class);
         when(service.getAdminPrices(1)).thenReturn(new AdminPricesDTO(List.of(
                 new AdminPricesDTO.Entry(1L, "Ana", 6_000_000, 6_000_000),
                 new AdminPricesDTO.Entry(2L, "Bea", null, null)), List.of()));
-        var mvc = MockMvcBuilders.standaloneSetup(new FantasyController(null, null, null, null, null, null, service)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new FantasyController(null, null, null, null, null, null, null, service, null)).build();
         String body = mvc.perform(get("/fantasy/adminPrices").param("raceId", "1"))
                 .andReturn().getResponse().getContentAsString();
         var drivers = JsonMapper.builder().build().readTree(body).get("drivers");

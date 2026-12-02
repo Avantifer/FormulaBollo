@@ -69,7 +69,8 @@ class RaceCloseHttpTest {
     @Autowired CacheManager caches;
     @MockitoSpyBean ResultService results;
     @MockitoSpyBean RaceService races;
-    @MockitoSpyBean FantasyService fantasy;
+    @MockitoSpyBean FantasyPointsService fantasy;
+    @MockitoSpyBean FantasyPriceService fantasyPrices;
     @MockitoSpyBean CacheNotifier notifier;
     @MockitoSpyBean FantasyPriceTeamRepository teamPrices;
     @MockitoSpyBean ResultRepository resultRows;
@@ -116,13 +117,13 @@ class RaceCloseHttpTest {
             persist(new Cache("general_cache", 40));
         });
         caches.getCache(Constants.CACHE_STATS).put("close-sentinel", "old statistics");
-        clearInvocations(results, races, fantasy, notifier, teamPrices);
+        clearInvocations(results, races, fantasy, fantasyPrices, notifier, teamPrices);
     }
 
     @AfterEach
     void cleanCommittedData() {
         // Do not leave fault injection active during cleanup or the following test.
-        reset(results, races, fantasy, notifier, teamPrices, resultRows);
+        reset(results, races, fantasy, fantasyPrices, notifier, teamPrices, resultRows);
         fresh.executeWithoutResult(tx -> {
             for (String table : List.of("fantasy_price_team", "fantasy_price_driver", "fantasy_points_team",
                     "fantasy_points_driver", "penalty", "sprint", "result", "race", "driver", "team",
@@ -325,7 +326,7 @@ class RaceCloseHttpTest {
     private ResponseEntity<String> saveFantasy(String operation, int raceId) {
         try {
             return operation.equals("saveDriverTeamPoints")
-                    ? fantasy.saveDriverTeamPoints(raceId) : fantasy.saveDriverTeamPrices(raceId);
+                    ? fantasy.saveDriverTeamPoints(raceId) : fantasyPrices.saveDriverTeamPrices(raceId);
         } catch (ResponseStatusException exception) {
             return new ResponseStatusExceptionHandler().handle(exception);
         }
@@ -453,7 +454,7 @@ class RaceCloseHttpTest {
         finished.setFinished(1);
         assertThat(races.saveRace(finished).getStatusCode().value()).isEqualTo(200);
         assertThat(fantasy.saveDriverTeamPoints(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
-        assertThat(fantasy.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(fantasyPrices.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         var expected = withoutGeneratedIds(snapshot());
         // Prove the individual services actually changed each of the six tables.
         TABLES.forEach(table -> assertThat(expected.get(table)).as(table)
@@ -512,7 +513,7 @@ class RaceCloseHttpTest {
             assertCleared(managedByPreviousStep, transaction[0]);
             steps.add("prices");
             return call.callRealMethod();
-        }).when(fantasy).saveDriverTeamPrices(anyInt());
+        }).when(fantasyPrices).saveDriverTeamPrices(anyInt());
         doAnswer(call -> {
             // A separate transaction can see the new rows only once the close committed.
             Integer committedFinished = fresh.execute(tx -> jdbc.queryForObject("select finished from race where id=?",
@@ -655,14 +656,14 @@ class RaceCloseHttpTest {
             case "results" -> doReturn(failure).when(results).saveResults(anyList());
             case "race" -> doReturn(failure).when(races).saveRace(any());
             case "points" -> doReturn(failure).when(fantasy).saveDriverTeamPoints(anyInt());
-            case "prices" -> doReturn(failure).when(fantasy).saveDriverTeamPrices(anyInt());
+            case "prices" -> doReturn(failure).when(fantasyPrices).saveDriverTeamPrices(anyInt());
             default -> throw new AssertionError(step);
         }
         assertFailure(body(), status, "Rejected by " + step);
         // Later steps must not be attempted even for an error returned rather than thrown.
         if (step.equals("results")) verify(races, never()).saveRace(any());
         if (List.of("results", "race").contains(step)) verify(fantasy, never()).saveDriverTeamPoints(anyInt());
-        if (!step.equals("prices")) verify(fantasy, never()).saveDriverTeamPrices(anyInt());
+        if (!step.equals("prices")) verify(fantasyPrices, never()).saveDriverTeamPrices(anyInt());
     }
 
     @Test
@@ -688,7 +689,7 @@ class RaceCloseHttpTest {
                 @Override public void afterCompletion(int status) { completion.add(status); }
             });
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Prices temporarily unavailable");
-        }).when(fantasy).saveDriverTeamPrices(anyInt());
+        }).when(fantasyPrices).saveDriverTeamPrices(anyInt());
         assertFailure(body(), 503, "Prices temporarily unavailable");
         assertThat(completion).containsExactly(TransactionSynchronization.STATUS_ROLLED_BACK);
     }

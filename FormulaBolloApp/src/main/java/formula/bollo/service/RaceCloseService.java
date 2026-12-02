@@ -17,14 +17,16 @@ import jakarta.persistence.EntityManager;
 public class RaceCloseService {
     private final ResultService resultService;
     private final RaceService raceService;
-    private final FantasyService fantasyService;
+    private final FantasyPointsService fantasyPointsService;
+    private final FantasyPriceService fantasyPriceService;
     private final EntityManager entityManager;
 
-    public RaceCloseService(ResultService resultService, RaceService raceService, FantasyService fantasyService,
-            EntityManager entityManager) {
+    public RaceCloseService(ResultService resultService, RaceService raceService, FantasyPointsService fantasyPointsService,
+            FantasyPriceService fantasyPriceService, EntityManager entityManager) {
         this.resultService = resultService;
         this.raceService = raceService;
-        this.fantasyService = fantasyService;
+        this.fantasyPointsService = fantasyPointsService;
+        this.fantasyPriceService = fantasyPriceService;
         this.entityManager = entityManager;
     }
 
@@ -34,7 +36,7 @@ public class RaceCloseService {
         if (race == null || race.getId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes indicar la carrera");
         }
-        fantasyService.requireCurrentSeasonRace(race.getId().intValue());
+        fantasyPriceService.requireCurrentSeasonRace(race.getId().intValue());
         if (!ResultBatchValidator.isValidResults(request.results())
                 || request.results().stream().anyMatch(result -> !race.getId().equals(result.getRace().getId()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El lote de resultados no es valido");
@@ -42,16 +44,16 @@ public class RaceCloseService {
         completeStep(resultService.saveResults(request.results()));
         race.setFinished(1);
         completeStep(raceService.saveRace(race));
-        completeStep(fantasyService.saveDriverTeamPoints(race.getId().intValue()));
-        completeStep(fantasyService.saveDriverTeamPrices(race.getId().intValue()));
+        completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue()));
+        completeStep(fantasyPriceService.saveDriverTeamPrices(race.getId().intValue()));
         return new ResponseEntity<>("Carrera cerrada correctamente", Constants.HEADERS_TEXT_PLAIN, HttpStatus.OK);
     }
 
     @Transactional
     public ResponseEntity<String> reopenRace(int raceId) {
-        Race race = fantasyService.requireCurrentSeasonRace(raceId);
+        Race race = fantasyPriceService.requireCurrentSeasonRace(raceId);
         ResponseEntity<String> response = resultService.deleteResults(raceId);
-        fantasyService.deleteDriverTeamPoints(raceId);
+        fantasyPointsService.deleteDriverTeamPoints(raceId);
         race.setFinished(0);
         return response;
     }

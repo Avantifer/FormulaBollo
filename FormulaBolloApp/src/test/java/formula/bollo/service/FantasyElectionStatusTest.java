@@ -30,7 +30,7 @@ import formula.bollo.repository.*;
 
 class FantasyElectionStatusTest {
     private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withUserConfiguration(FantasyService.class)
+            .withUserConfiguration(FantasyClasificationService.class, FantasyPriceService.class, FantasyElectionService.class)
             .withBean(AccountRepository.class, () -> mock(AccountRepository.class))
             .withBean(RaceRepository.class, () -> mock(RaceRepository.class))
             .withBean(ResultRepository.class, () -> mock(ResultRepository.class))
@@ -50,7 +50,7 @@ class FantasyElectionStatusTest {
     void disabledRejectsBeforeValidationWithoutRepositoryAccess() {
         context.withPropertyValues("fantasy.election.enabled=false").run(ctx -> {
             var error = assertThrows(ResponseStatusException.class,
-                    () -> ctx.getBean(FantasyService.class).saveFantasyElection(null, "ana"));
+                    () -> ctx.getBean(FantasyElectionService.class).saveFantasyElection(null, "ana"));
             assertEquals(403, error.getStatusCode().value());
             assertEquals("La elección de Fantasy no está habilitada.", error.getReason());
             verifyNoInteractions(ctx.getBean(AccountRepository.class), ctx.getBean(RaceRepository.class),
@@ -64,7 +64,7 @@ class FantasyElectionStatusTest {
     void undefinedPropertyDisablesSaving() {
         context.run(ctx -> {
             var error = assertThrows(ResponseStatusException.class,
-                    () -> ctx.getBean(FantasyService.class).saveFantasyElection(null, "ana"));
+                    () -> ctx.getBean(FantasyElectionService.class).saveFantasyElection(null, "ana"));
             assertEquals(403, error.getStatusCode().value());
         });
     }
@@ -87,7 +87,8 @@ class FantasyElectionStatusTest {
     void publicEndpointReflectsServiceConfiguration(boolean enabled) {
         context.withPropertyValues("fantasy.election.enabled=" + enabled).run(ctx -> {
             FantasyController controller = new FantasyController(null, null, null, null, null, null,
-                    ctx.getBean(FantasyService.class));
+                    ctx.getBean(FantasyClasificationService.class), ctx.getBean(FantasyPriceService.class),
+                    ctx.getBean(FantasyElectionService.class));
             MockMvcBuilders.standaloneSetup(controller).build().perform(get("/fantasy/electionStatus"))
                     .andExpect(status().isOk())
                     .andExpect(content().json("{\"enabled\":" + enabled + "}"));

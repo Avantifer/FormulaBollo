@@ -54,7 +54,7 @@ import jakarta.persistence.EntityManager;
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({AccountService.class, AccountController.class, JwtConfig.class, FantasyService.class, FantasyController.class,
+@Import({AccountService.class, AccountController.class, JwtConfig.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyElectionService.class, FantasyController.class,
         CacheService.class, CacheNotifier.class, CacheConfig.class, AccountDeletionJpaTest.Config.class})
 @Isolated
 class AccountDeletionJpaTest {

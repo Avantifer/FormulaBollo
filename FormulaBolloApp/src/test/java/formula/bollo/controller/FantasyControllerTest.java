@@ -41,7 +41,9 @@ import formula.bollo.repository.FantasyPointsDriverRepository;
 import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
-import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyClasificationService;
+import formula.bollo.service.FantasyPriceService;
+import formula.bollo.service.FantasyElectionService;
 
 @ExtendWith(MockitoExtension.class)
 class FantasyControllerTest {
@@ -68,7 +70,13 @@ class FantasyControllerTest {
     private FantasyPointsMapper fantasyPointsMapper;
 
     @Mock
-    private FantasyService fantasyService;
+    private FantasyClasificationService fantasyClasificationService;
+
+    @Mock
+    private FantasyPriceService fantasyPriceService;
+
+    @Mock
+    private FantasyElectionService fantasyElectionService;
 
     private FantasyElectionDTO electionOf(String username) {
         FantasyElectionDTO election = new FantasyElectionDTO();
@@ -81,7 +89,7 @@ class FantasyControllerTest {
         DriverDTO driver = new DriverDTO(1L, "Driver", 7, "", null, null);
         TeamDTO team = new TeamDTO(2L, "Team", "", "", null);
         AccountDTO account = new AccountDTO(3L, "Ana", "test-password", 1, "ana@example.test");
-        when(fantasyService.getFantasyClasification(4)).thenReturn(new FantasyClasificationDTO(4,
+        when(fantasyClasificationService.getFantasyClasification(4)).thenReturn(new FantasyClasificationDTO(4,
                 List.of(new FantasyClasificationRaceDTO(8L, "Race", 1, true),
                         new FantasyClasificationRaceDTO(9L, "Next", 2, false)),
                 List.of(driver, new DriverDTO(4L, "Second", 8, "", null, null),
@@ -130,12 +138,12 @@ class FantasyControllerTest {
                 .andExpect(jsonPath("$.entries[0].teams[0].length()").value(2))
                 .andExpect(jsonPath("$.entries[0].teams[0].teamId").value(2))
                 .andExpect(jsonPath("$.entries[0].teams[0].points").value(7));
-        verify(fantasyService).getFantasyClasification(4);
+        verify(fantasyClasificationService).getFantasyClasification(4);
     }
 
     @Test
     void clasificationReturnsOkWithEmptyLists() throws Exception {
-        when(fantasyService.getFantasyClasification(99))
+        when(fantasyClasificationService.getFantasyClasification(99))
                 .thenReturn(new FantasyClasificationDTO(99, List.of(), List.of(), List.of(), List.of()));
 
         MockMvcBuilders.standaloneSetup(fantasyController).build()
@@ -155,16 +163,16 @@ class FantasyControllerTest {
                 () -> fantasyController.getFantasyElection(12, null));
 
         assertEquals(403, error.getStatusCode().value());
-        verifyNoInteractions(fantasyService);
+        verifyNoInteractions(fantasyClasificationService, fantasyPriceService, fantasyElectionService);
     }
 
     @Test
     void getFantasyElectionUsesPrincipalUsername() {
         FantasyElectionDTO election = electionOf("ana");
-        when(fantasyService.getFantasyElection(12, "ana")).thenReturn(election);
+        when(fantasyElectionService.getFantasyElection(12, "ana")).thenReturn(election);
 
         assertSame(election, fantasyController.getFantasyElection(12, () -> "ana"));
-        verify(fantasyService).getFantasyElection(12, "ana");
+        verify(fantasyElectionService).getFantasyElection(12, "ana");
     }
 
     @Test
@@ -172,17 +180,17 @@ class FantasyControllerTest {
         ResponseEntity<String> response = fantasyController.saveFantasyElection(electionOf("ana"), null);
 
         assertEquals(403, response.getStatusCode().value());
-        verifyNoInteractions(fantasyService);
+        verifyNoInteractions(fantasyClasificationService, fantasyPriceService, fantasyElectionService);
     }
 
     @Test
     void saveFantasyElectionUsesPrincipalInsteadOfClientOwner() {
         FantasyElectionDTO election = electionOf("ana");
-        when(fantasyService.saveFantasyElection(election, "bob")).thenReturn(ResponseEntity.ok("ok"));
+        when(fantasyElectionService.saveFantasyElection(election, "bob")).thenReturn(ResponseEntity.ok("ok"));
         ResponseEntity<String> response = fantasyController.saveFantasyElection(election, () -> "bob");
 
         assertEquals(200, response.getStatusCode().value());
-        verify(fantasyService).saveFantasyElection(election, "bob");
+        verify(fantasyElectionService).saveFantasyElection(election, "bob");
     }
 
     @Test
@@ -190,19 +198,19 @@ class FantasyControllerTest {
         FantasyElectionDTO election = electionOf("ana");
         election.setId(99L);
         election.getAccount().setId(35L);
-        when(fantasyService.saveFantasyElection(election, "ana")).thenReturn(ResponseEntity.ok("ok"));
+        when(fantasyElectionService.saveFantasyElection(election, "ana")).thenReturn(ResponseEntity.ok("ok"));
 
         ResponseEntity<String> response = fantasyController.saveFantasyElection(election, () -> "ana");
 
         assertEquals(200, response.getStatusCode().value());
-        verify(fantasyService).saveFantasyElection(election, "ana");
+        verify(fantasyElectionService).saveFantasyElection(election, "ana");
     }
 
     @Test
     void savingElectionDoesNotLogEmailUsernames() {
         String email = "fantasy-privacy-regression@private.example";
         FantasyElectionDTO election = electionOf(email);
-        when(fantasyService.saveFantasyElection(election, email))
+        when(fantasyElectionService.saveFantasyElection(election, email))
                 .thenReturn(ResponseEntity.ok("ok"));
         Logger logger = (Logger) LoggerFactory.getLogger(FantasyController.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -219,6 +227,6 @@ class FantasyControllerTest {
         synchronized (appender) {
             assertFalse(appender.list.stream().anyMatch(event -> event.getFormattedMessage().contains(email)));
         }
-        verify(fantasyService).saveFantasyElection(election, email);
+        verify(fantasyElectionService).saveFantasyElection(election, email);
     }
 }

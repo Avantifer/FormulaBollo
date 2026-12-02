@@ -32,7 +32,9 @@ import formula.bollo.repository.FantasyPointsDriverRepository;
 import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
-import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyElectionService;
+import formula.bollo.service.FantasyClasificationService;
+import formula.bollo.service.FantasyPriceService;
 import formula.bollo.utils.Constants;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,7 +56,9 @@ public class FantasyController {
     private FantasyPriceMapper fantasyPriceMapper;
     private FantasyPointsMapper fantasyPointsMapper;
 
-    private FantasyService fantasyService;
+    private FantasyClasificationService fantasyClasificationService;
+    private FantasyPriceService fantasyPriceService;
+    private FantasyElectionService fantasyElectionService;
 
     public FantasyController(
             FantasyPointsDriverRepository fantasyPointsDriverRepository,
@@ -63,30 +67,34 @@ public class FantasyController {
             FantasyPointsTeamRepository fantasyPointsTeamRepository,
             FantasyPriceMapper fantasyPriceMapper,
             FantasyPointsMapper fantasyPointsMapper,
-            FantasyService fantasyService) {
+            FantasyClasificationService fantasyClasificationService,
+            FantasyPriceService fantasyPriceService,
+            FantasyElectionService fantasyElectionService) {
         this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
         this.fantasyPriceDriverRepository = fantasyPriceDriverRepository;
         this.fantasyPriceTeamRepository = fantasyPriceTeamRepository;
         this.fantasyPointsTeamRepository = fantasyPointsTeamRepository;
         this.fantasyPriceMapper = fantasyPriceMapper;
         this.fantasyPointsMapper = fantasyPointsMapper;
-        this.fantasyService = fantasyService;
+        this.fantasyClasificationService = fantasyClasificationService;
+        this.fantasyPriceService = fantasyPriceService;
+        this.fantasyElectionService = fantasyElectionService;
     }
 
     @GetMapping(path = "/adminPrices", produces = MediaType.APPLICATION_JSON_VALUE)
     public AdminPricesDTO getAdminPrices(@RequestParam Integer raceId) {
-        return fantasyService.getAdminPrices(raceId);
+        return fantasyPriceService.getAdminPrices(raceId);
     }
 
     @PutMapping(path = "/adminPrices", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> saveAdminPrices(@RequestParam Integer raceId,
             @RequestBody AdminPricesDTO.Update prices) {
-        return fantasyService.saveAdminPrices(raceId, prices);
+        return fantasyPriceService.saveAdminPrices(raceId, prices);
     }
 
     @GetMapping(path = "/electionStatus", produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Boolean> getElectionStatus() {
-        return Map.of("enabled", fantasyService.isElectionEnabled());
+        return Map.of("enabled", fantasyElectionService.isElectionEnabled());
     }
 
     @Operation(summary = "Save fantasy Election", tags = Constants.TAG_FANTASY)
@@ -98,7 +106,7 @@ public class FantasyController {
             return new ResponseEntity<>("Solo puedes guardar tu propia elección", HttpStatusCode.valueOf(403));
         }
         log.info("Guardo la eleccion del fantasy del usuario autenticado");
-        return this.fantasyService.saveFantasyElection(fantasyElectionDTO, principal.getName());
+        return this.fantasyElectionService.saveFantasyElection(fantasyElectionDTO, principal.getName());
     }
 
     @Operation(summary = "Get all drivers' prices", tags = Constants.TAG_FANTASY)
@@ -106,7 +114,7 @@ public class FantasyController {
     @GetMapping(path = "/allDriverPrices", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceDriverDTO> getAllDriverPrices(@RequestParam Integer raceId) {
         log.info("Coger todos los precios del fantasy de los pilotos de la carrera " + raceId);
-        return this.fantasyService.getAllDriverPrices(raceId);
+        return this.fantasyPriceService.getAllDriverPrices(raceId);
     }
 
     @Operation(summary = "Get teams' prices", tags = Constants.TAG_FANTASY)
@@ -114,7 +122,7 @@ public class FantasyController {
     @GetMapping(path = "/allTeamPrices", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceTeamDTO> getAllTeamPrices(@RequestParam Integer raceId) {
         log.info("Coger todos los precios del fantasy de los equipos de la carrera " + raceId);
-        return this.fantasyService.getAllTeamPrices(raceId);
+        return this.fantasyPriceService.getAllTeamPrices(raceId);
     }
 
     @Operation(summary = "Get fantasy election", tags = Constants.TAG_FANTASY)
@@ -126,7 +134,7 @@ public class FantasyController {
             throw new ResponseStatusException(HttpStatusCode.valueOf(403));
         }
         log.info("Coger la eleccion del fantasy del usuario autenticado y de la carrera " + raceId);
-        return this.fantasyService.getFantasyElection(raceId, principal.getName());
+        return this.fantasyElectionService.getFantasyElection(raceId, principal.getName());
     }
 
     @Operation(summary = Constants.FANTASY_CLASIFICATION_SUMMARY, tags = Constants.TAG_FANTASY)
@@ -135,7 +143,7 @@ public class FantasyController {
     @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     public FantasyClasificationDTO getFantasyClasification(@RequestParam Integer numberSeason) {
         log.info("Coger la clasificacion completa del fantasy de la temporada " + numberSeason);
-        return this.fantasyService.getFantasyClasification(numberSeason);
+        return this.fantasyClasificationService.getFantasyClasification(numberSeason);
     }
 
     @Operation(summary = "Get driver's prices", tags = Constants.TAG_FANTASY)

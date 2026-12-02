@@ -83,7 +83,9 @@ class JwtHttpSecurityTest {
     @Autowired AccountService service;
     @Autowired EmailService email;
     @Autowired ResultService results;
-    @Autowired FantasyService fantasy;
+    @Autowired FantasyClasificationService fantasyClasification;
+    @Autowired FantasyPriceService fantasyPrices;
+    @Autowired FantasyElectionService fantasyElection;
     @Autowired RaceCloseService raceClose;
     MockMvc mvc;
     Account user;
@@ -101,7 +103,7 @@ class JwtHttpSecurityTest {
 
     @BeforeEach
     void setup() {
-        reset(repository, email, results, fantasy, raceClose, recoveryMailExecutor);
+        reset(repository, email, results, fantasyClasification, fantasyPrices, fantasyElection, raceClose, recoveryMailExecutor);
         doAnswer(call -> { call.<Runnable>getArgument(0).run(); return null; })
                 .when(recoveryMailExecutor).execute(any());
         org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "configureAttemptLimits",
@@ -116,7 +118,7 @@ class JwtHttpSecurityTest {
         when(repository.findById(1L)).thenReturn(Optional.of(user));
         when(repository.save(any(Account.class))).thenAnswer(i -> i.getArgument(0));
         when(raceClose.reopenRace(anyInt())).thenReturn(ResponseEntity.ok("ok"));
-        when(fantasy.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
+        when(fantasyElection.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
         when(raceClose.closeRace(any())).thenReturn(ResponseEntity.ok("ok"));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
@@ -372,7 +374,7 @@ class JwtHttpSecurityTest {
         if (identity.equals("user")) request.header("Authorization", "Bearer " + session(user));
         if (identity.equals("recovery")) request.header("Authorization", "Bearer " + recovery(admin));
         mvc.perform(request).andExpect(status().is(identity.equals("user") ? 403 : 401));
-        verifyNoInteractions(results, fantasy, raceClose);
+        verifyNoInteractions(results, fantasyClasification, fantasyPrices, fantasyElection, raceClose);
     }
 
     @ParameterizedTest
@@ -443,7 +445,7 @@ class JwtHttpSecurityTest {
     void fantasyElectionRequiresAuthentication() throws Exception {
         mvc.perform(route("GET", "/fantasy/fantasyElection").param("userId", "999"))
                 .andExpect(status().isUnauthorized());
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @ParameterizedTest
@@ -451,7 +453,7 @@ class JwtHttpSecurityTest {
     void anonymousHeadIsRejectedExactlyLikeGet(String path) throws Exception {
         mvc.perform(route("GET", path)).andExpect(status().isUnauthorized());
         mvc.perform(route("HEAD", path)).andExpect(status().isUnauthorized());
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @ParameterizedTest
@@ -461,14 +463,14 @@ class JwtHttpSecurityTest {
                 .andExpect(status().isForbidden());
         mvc.perform(route("HEAD", path).header("Authorization", "Bearer " + session(user)))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @Test
     void sessionHeadCanReadItsOwnFantasyElection() throws Exception {
         mvc.perform(route("HEAD", "/fantasy/fantasyElection").header("Authorization", "Bearer " + session(user)))
                 .andExpect(status().isOk());
-        verify(fantasy).getFantasyElection(1, "ana");
+        verify(fantasyElection).getFantasyElection(1, "ana");
     }
 
     @Test
@@ -486,8 +488,8 @@ class JwtHttpSecurityTest {
         mvc.perform(route("GET", "/fantasy/fantasyElection")
                 .header("Authorization", "Bearer " + session(user)))
                 .andExpect(status().isOk());
-        verify(fantasy).getFantasyElection(1, "ana");
-        verifyNoMoreInteractions(fantasy);
+        verify(fantasyElection).getFantasyElection(1, "ana");
+        verifyNoMoreInteractions(fantasyElection);
     }
 
     @Test
@@ -495,8 +497,8 @@ class JwtHttpSecurityTest {
         mvc.perform(route("GET", "/fantasy/fantasyElection").param("userId", "999")
                 .header("Authorization", "Bearer " + session(user)))
                 .andExpect(status().isOk());
-        verify(fantasy).getFantasyElection(1, "ana");
-        verifyNoMoreInteractions(fantasy);
+        verify(fantasyElection).getFantasyElection(1, "ana");
+        verifyNoMoreInteractions(fantasyElection);
     }
 
     @Test
@@ -674,7 +676,7 @@ class JwtHttpSecurityTest {
     void anonymousProtectedRequestReturnsUnauthorized() throws Exception {
         mvc.perform(route("GET", "/fantasy/fantasyElection"))
                 .andExpect(status().isUnauthorized());
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @ParameterizedTest
@@ -696,7 +698,7 @@ class JwtHttpSecurityTest {
 
         mvc.perform(route("GET", "/fantasy/fantasyElection").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @Test
@@ -709,7 +711,7 @@ class JwtHttpSecurityTest {
         mvc.perform(route("GET", "/fantasy/fantasyElection")
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @Test
@@ -722,7 +724,7 @@ class JwtHttpSecurityTest {
                 () -> mvc.perform(route("GET", "/fantasy/fantasyElection")
                         .header("Authorization", "Bearer " + token))));
         verify(repository).findByUsername("ana");
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @Test
@@ -735,7 +737,7 @@ class JwtHttpSecurityTest {
                 () -> mvc.perform(route("GET", "/fantasy/fantasyElection")
                         .header("Authorization", "Bearer " + token))));
         verify(repository).findByUsername("ana");
-        verifyNoInteractions(fantasy);
+        verifyNoInteractions(fantasyClasification, fantasyPrices, fantasyElection);
     }
 
     @ParameterizedTest
@@ -772,7 +774,9 @@ class JwtHttpSecurityTest {
         @Bean AccountMapper mapper() { return Mappers.getMapper(AccountMapper.class); }
         @Bean EmailService email() { return mock(EmailService.class); }
         @Bean ResultService results() { return mock(ResultService.class); }
-        @Bean FantasyService fantasy() { return mock(FantasyService.class); }
+        @Bean FantasyClasificationService fantasyClasification() { return mock(FantasyClasificationService.class); }
+        @Bean FantasyPriceService fantasyPrices() { return mock(FantasyPriceService.class); }
+        @Bean FantasyElectionService fantasyElection() { return mock(FantasyElectionService.class); }
         @Bean UserDetailsService users(AccountRepository repository) {
             return name -> {
                 List<Account> accounts = repository.findByUsername(name);
@@ -799,10 +803,11 @@ class JwtHttpSecurityTest {
         @Bean DriverController driverController() {
             return new DriverController(mock(DriverRepository.class), mock(DriverMapper.class), mock(DriverService.class));
         }
-        @Bean FantasyController fantasyController(FantasyService service) {
+        @Bean FantasyController fantasyController(FantasyClasificationService service, FantasyPriceService fantasyPrices,
+                FantasyElectionService fantasyElection) {
             return new FantasyController(mock(FantasyPointsDriverRepository.class), mock(FantasyPriceDriverRepository.class),
                     mock(FantasyPriceTeamRepository.class), mock(FantasyPointsTeamRepository.class),
-                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service);
+                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service, fantasyPrices, fantasyElection);
         }
     }
 }

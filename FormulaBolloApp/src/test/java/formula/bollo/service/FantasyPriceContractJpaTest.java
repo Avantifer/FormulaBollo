@@ -65,7 +65,7 @@ import jakarta.persistence.EntityManager;
         "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({FantasyController.class, FantasyService.class, CacheService.class, CacheNotifier.class,
+@Import({FantasyController.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyPointsService.class, FantasyElectionService.class, CacheService.class, CacheNotifier.class,
         CacheVersionInterceptor.class, CacheVersionWebConfig.class, CacheConfig.class,
         FantasyPriceContractJpaTest.Config.class})
 @Isolated
@@ -85,7 +85,9 @@ class FantasyPriceContractJpaTest {
 
     @Autowired EntityManager em;
     @Autowired FantasyController controller;
-    @Autowired FantasyService service;
+    @Autowired FantasyPointsService service;
+    @Autowired FantasyPriceService priceService;
+    @Autowired FantasyElectionService electionService;
     @Autowired FantasyPriceDriverRepository driverPrices;
     @Autowired FantasyPriceTeamRepository teamPrices;
     @Autowired FantasyPointsDriverRepository driverPoints;
@@ -156,7 +158,7 @@ class FantasyPriceContractJpaTest {
     void pricesUseEffectiveDriverPrice(String history) throws Exception {
         history(history);
         points();
-        assertThat(service.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(priceService.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         em.flush();
         em.clear();
         assertThat(driverPrices.findByRaceId(next.getId().intValue()))
@@ -219,7 +221,7 @@ class FantasyPriceContractJpaTest {
     void missingPriceLogIdentifiesRaceAndEveryMissingDriver(String endpoint) throws Exception {
         removeClassifiedPrices();
         points();
-        Logger logger = (Logger) LoggerFactory.getLogger(FantasyService.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(FantasyPriceService.class);
         ListAppender<ILoggingEvent> events = new ListAppender<>();
         events.start();
         logger.addAppender(events);
@@ -270,7 +272,7 @@ class FantasyPriceContractJpaTest {
         Season foreign = persist(new Season(null, "Foreign", Constants.ACTUAL_SEASON - 2, 2024));
         Team foreignTeam = persist(new Team(null, "Foreign", "", "", foreign));
         persist(new Driver(null, "Foreign", 99, "", foreign, foreignTeam));
-        assertThat(service.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(priceService.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         em.flush();
         em.clear();
         assertAll(
@@ -291,7 +293,7 @@ class FantasyPriceContractJpaTest {
                 .filter(row -> row.getDriver().getId().equals(absent.getId())).toList());
         Race previous = race(season, "Previous", race.getDateStart().minusDays(7));
         persist(new FantasyPriceDriver(null, absent, previous, 9_000_000));
-        assertThat(service.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(priceService.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         assertThat(driverPrices.findByRaceId(next.getId().intValue()))
                 .filteredOn(row -> row.getDriver().getId().equals(absent.getId()))
                 .singleElement().extracting(FantasyPriceDriver::getPrice).isEqualTo(9_000_000);
@@ -302,7 +304,7 @@ class FantasyPriceContractJpaTest {
         history("stored");
         points();
         Driver newcomer = persist(new Driver(null, "Newcomer", 4, "", season, otherTeam));
-        assertThat(service.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(priceService.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         assertThat(driverPrices.findByRaceId(next.getId().intValue()))
                 .extracting(row -> row.getDriver().getId())
                 .containsExactlyInAnyOrder(ana.getId(), bea.getId(), absent.getId())
@@ -320,7 +322,7 @@ class FantasyPriceContractJpaTest {
             resultsRepository.deleteAll(resultsRepository.findByRaceId(race.getId().intValue()).stream()
                     .filter(row -> row.getDriver().getId().equals(bea.getId())).toList());
         }
-        assertThat(service.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(priceService.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         assertThat(teamPrices.findByRaceId(next.getId().intValue()))
                 .filteredOn(row -> row.getTeam().getId().equals(team.getId()))
                 .singleElement().extracting(FantasyPriceTeam::getPrice)
@@ -337,7 +339,7 @@ class FantasyPriceContractJpaTest {
         points();
         Team empty = persist(new Team(null, "Empty", "", "", season));
         if (hasPrice) persist(new FantasyPriceTeam(null, empty, earlierTie, 9_000_000));
-        assertThat(service.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
+        assertThat(priceService.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         assertThat(teamPrices.findByRaceId(next.getId().intValue()))
                 .filteredOn(row -> row.getTeam().getId().equals(otherTeam.getId()))
                 .singleElement().extracting(FantasyPriceTeam::getPrice).isEqualTo(7_000_000);
@@ -358,7 +360,7 @@ class FantasyPriceContractJpaTest {
         try {
             var results = resultsRepository.findByRaceId(race.getId().intValue());
             statistics.clear();
-            assertThat(service.createDriversPrices(results, next)).hasSize(3);
+            assertThat(priceService.createDriversPrices(results, next)).hasSize(3);
             long queries = statistics.getPrepareStatementCount();
             assertThat(queries).isEqualTo(4);
             for (int i = 0; i < 20; i++) {
@@ -369,7 +371,7 @@ class FantasyPriceContractJpaTest {
             em.clear();
             results = resultsRepository.findByRaceId(race.getId().intValue());
             statistics.clear();
-            assertThat(service.createDriversPrices(results, next)).hasSize(3);
+            assertThat(priceService.createDriversPrices(results, next)).hasSize(3);
             assertThat(statistics.getPrepareStatementCount()).isEqualTo(queries);
         } finally {
             statistics.setStatisticsEnabled(false);
@@ -410,6 +412,70 @@ class FantasyPriceContractJpaTest {
                 () -> assertThat(cacheService.getCurrentVersion()).isEqualTo(42),
                 () -> assertThat(cacheManager.getCache(Constants.CACHE_STATS).get("sentinel")).isNull(),
                 () -> verify(socket).checkAndNotify());
+    }
+
+    @Test
+    void successfulSaveDriverTeamPointsEvictsStats() throws Exception {
+        pricePair(ana, team, race, 6_000_000);
+        withCommittedFixtures(() -> {
+            var stats = cacheManager.getCache(Constants.CACHE_STATS);
+            stats.put("sentinel", "old stats");
+            assertThat(stats.get("sentinel", String.class)).isEqualTo("old stats");
+
+            ResponseEntity<String> response = service.saveDriverTeamPoints(race.getId().intValue());
+
+            assertAll(
+                    () -> assertThat(response.getStatusCode().value()).isEqualTo(200),
+                    () -> assertThat(response.getBody()).isEqualTo("Puntos guardados correctamente"),
+                    () -> assertThat(driverPoints.findByRaceId(race.getId().intValue()))
+                            .extracting(FantasyPointsDriver::getPoints).containsExactlyInAnyOrder(22, 11),
+                    () -> assertThat(teamPoints.findByRaceId(race.getId().intValue()))
+                            .singleElement().extracting(FantasyPointsTeam::getPoints).isEqualTo(19),
+                    () -> assertThat(stats.get("sentinel")).isNull());
+        });
+    }
+
+    @Test
+    void successfulSaveDriverTeamPricesEvictsStats() throws Exception {
+        pricePair(ana, team, race, 6_000_000);
+        points();
+        withCommittedFixtures(() -> {
+            var stats = cacheManager.getCache(Constants.CACHE_STATS);
+            stats.put("sentinel", "old stats");
+            assertThat(stats.get("sentinel", String.class)).isEqualTo("old stats");
+
+            ResponseEntity<String> response = priceService.saveDriverTeamPrices(race.getId().intValue());
+
+            assertAll(
+                    () -> assertThat(response.getStatusCode().value()).isEqualTo(200),
+                    () -> assertThat(response.getBody()).isEqualTo("Precios guardados correctamente"),
+                    () -> assertThat(driverPrices.findByRaceId(next.getId().intValue()))
+                            .extracting(FantasyPriceDriver::getPrice)
+                            .containsExactlyInAnyOrder(8_000_000, 27_000_000, 8_000_000),
+                    () -> assertThat(teamPrices.findByRaceId(next.getId().intValue()))
+                            .extracting(FantasyPriceTeam::getPrice).containsExactlyInAnyOrder(21_300_000, 7_000_000),
+                    () -> assertThat(stats.get("sentinel")).isNull());
+        });
+    }
+
+    @Test
+    void successfulDeleteDriverTeamPointsEvictsStats() throws Exception {
+        points();
+        persist(new FantasyPointsTeam(null, team, race, 10));
+        withCommittedFixtures(() -> {
+            assertThat(driverPoints.findByRaceId(race.getId().intValue())).hasSize(2);
+            assertThat(teamPoints.findByRaceId(race.getId().intValue())).hasSize(1);
+            var stats = cacheManager.getCache(Constants.CACHE_STATS);
+            stats.put("sentinel", "old stats");
+            assertThat(stats.get("sentinel", String.class)).isEqualTo("old stats");
+
+            service.deleteDriverTeamPoints(race.getId().intValue());
+
+            assertAll(
+                    () -> assertThat(driverPoints.findByRaceId(race.getId().intValue())).isEmpty(),
+                    () -> assertThat(teamPoints.findByRaceId(race.getId().intValue())).isEmpty(),
+                    () -> assertThat(stats.get("sentinel")).isNull());
+        });
     }
 
     @ParameterizedTest
@@ -496,12 +562,12 @@ class FantasyPriceContractJpaTest {
         election.setRace(raceDto);
 
         withCommittedFixtures(() -> {
-            assertThat(org.springframework.aop.support.AopUtils.isAopProxy(service)).isTrue();
+            assertThat(org.springframework.aop.support.AopUtils.isAopProxy(electionService)).isTrue();
             var stats = cacheManager.getCache(Constants.CACHE_STATS);
             stats.put("election-stats", "published statistics");
             assertThat(stats.get("election-stats", String.class)).isEqualTo("published statistics");
 
-            var response = service.saveFantasyElection(election, owner.getUsername());
+            var response = electionService.saveFantasyElection(election, owner.getUsername());
 
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             Long saved = new TransactionTemplate(transactionManager).execute(status ->
@@ -528,7 +594,7 @@ class FantasyPriceContractJpaTest {
         var raceDto = new formula.bollo.model.RaceDTO();
         raceDto.setId(race.getId());
         election.setRace(raceDto);
-        assertThat(service.saveFantasyElection(election, owner.getUsername()).getStatusCode().value()).isEqualTo(200);
+        assertThat(electionService.saveFantasyElection(election, owner.getUsername()).getStatusCode().value()).isEqualTo(200);
         em.flush();
         em.clear();
         assertThat(em.createQuery("select e from FantasyElection e", FantasyElection.class).getResultList())
@@ -547,7 +613,7 @@ class FantasyPriceContractJpaTest {
         statistics.setStatisticsEnabled(true);
         try {
             statistics.clear();
-            assertThat(service.getAdminPrices(race.getId().intValue()).drivers()).hasSize(3);
+            assertThat(priceService.getAdminPrices(race.getId().intValue()).drivers()).hasSize(3);
             long queries = statistics.getPrepareStatementCount();
             assertThat(queries).isLessThanOrEqualTo(7);
             for (int i = 0; i < 20; i++) {
@@ -557,7 +623,7 @@ class FantasyPriceContractJpaTest {
             em.flush();
             em.clear();
             statistics.clear();
-            assertThat(service.getAdminPrices(race.getId().intValue()).drivers()).hasSize(23);
+            assertThat(priceService.getAdminPrices(race.getId().intValue()).drivers()).hasSize(23);
             assertThat(statistics.getPrepareStatementCount()).isEqualTo(queries);
         } finally {
             statistics.setStatisticsEnabled(false);
@@ -595,7 +661,7 @@ class FantasyPriceContractJpaTest {
         try {
             return operation.equals("saveDriverTeamPoints")
                     ? service.saveDriverTeamPoints(race.getId().intValue())
-                    : service.saveDriverTeamPrices(race.getId().intValue());
+                    : priceService.saveDriverTeamPrices(race.getId().intValue());
         } catch (ResponseStatusException exception) {
             return new ResponseStatusExceptionHandler().handle(exception);
         }
