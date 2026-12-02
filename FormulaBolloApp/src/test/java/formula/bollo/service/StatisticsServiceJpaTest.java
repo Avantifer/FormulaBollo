@@ -1,6 +1,9 @@
 package formula.bollo.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
@@ -19,7 +22,11 @@ import org.mapstruct.factory.Mappers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import formula.bollo.controller.ResultController;
+import formula.bollo.controller.StatisticsController;
+import formula.bollo.controller.StatisticsRequestValidator;
 import formula.bollo.entity.*;
 import formula.bollo.mapper.*;
 import formula.bollo.model.*;
@@ -43,6 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 class StatisticsServiceJpaTest {
     @Autowired EntityManager em;
     @Autowired DriverRepository drivers;
+    @Autowired SeasonRepository seasons;
     @Autowired TeamRepository teams;
     @Autowired RaceRepository races;
     @Autowired ResultRepository results;
@@ -69,6 +77,53 @@ class StatisticsServiceJpaTest {
                 driverMapper, resultMapper, driverService);
         service = new StatisticsService(drivers, teams, races, results, sprints, penalties,
                 driverService, teamService);
+    }
+
+    @Test
+    void publicComparisonsResolveCanonicalNamesInTheRequestedSeason() throws Exception {
+        var first = team("First", season(1));
+        var second = team("Second", season(2));
+        driver("Ana", first);
+        driver("Bea", first);
+        driver("Cid", second);
+        em.flush();
+        em.clear();
+        var source = mock(StatisticsService.class);
+        var controller = new StatisticsController(source, new StatisticsRequestValidator(seasons, drivers));
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mvc.perform(get("/statistics/headToHead")
+                .param("season", "1").param("a", " ANA ").param("b", "bea"))
+                .andExpect(status().isOk());
+        verify(source).getHeadToHead(1, "Ana", "Bea");
+        mvc.perform(get("/statistics/headToHead")
+                .param("season", "1").param("a", "Ana").param("b", "Cid"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/statistics/headToHead")
+                .param("season", "0").param("a", " ana ").param("b", "CID"))
+                .andExpect(status().isOk());
+        verify(source).getHeadToHead(0, "Ana", "Cid");
+        verifyNoMoreInteractions(source);
+    }
+
+    @Test
+    void publicDriverTotalsCheckExistingIdsAndSortThemBeforeLoadingResults() throws Exception {
+        var team = team("Team", season(1));
+        long ana = driver("Ana", team).getId();
+        long bea = driver("Bea", team).getId();
+        em.flush();
+        em.clear();
+        var source = mock(ResultService.class);
+        var controller = new ResultController(results, mock(ResultMapper.class),
+                source, new StatisticsRequestValidator(seasons, drivers));
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mvc.perform(post("/results/totalPerSpecificDrivers")
+                .param("season", "0").contentType("application/json").content("[" + bea + "," + ana + "]"))
+                .andExpect(status().isOk());
+        verify(source).getTotalResultsSpecificPerDriver(0, List.of(ana, bea).stream().sorted().toList());
+        mvc.perform(post("/results/totalPerSpecificDrivers")
+                .param("season", "1").contentType("application/json").content("[" + ana + ",999999]"))
+                .andExpect(status().isNotFound());
+        verifyNoMoreInteractions(source);
     }
 
     @ParameterizedTest(name = "DNF fast lap: {0}")

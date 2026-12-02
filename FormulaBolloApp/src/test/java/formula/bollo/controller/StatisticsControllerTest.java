@@ -8,14 +8,28 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.model.*;
+import formula.bollo.entity.Season;
+import formula.bollo.repository.SeasonRepository;
+import formula.bollo.repository.DriverRepository;
 import formula.bollo.service.StatisticsService;
 
 class StatisticsControllerTest {
     final StatisticsService service = mock(StatisticsService.class);
-    final StatisticsController controller = new StatisticsController(service);
+    final SeasonRepository seasons = mock(SeasonRepository.class);
+    final DriverRepository drivers = mock(DriverRepository.class);
+    final StatisticsRequestValidator validator = new StatisticsRequestValidator(seasons, drivers);
+    final StatisticsController controller = new StatisticsController(service, validator);
+
+    @BeforeEach
+    void validDrivers() {
+        when(seasons.findByNumber(3)).thenReturn(new Season());
+        when(drivers.findCanonicalNames(3, "Ana")).thenReturn(List.of("Ana"));
+        when(drivers.findCanonicalNames(3, "Bea")).thenReturn(List.of("Bea"));
+    }
 
     @Test
     void overviewSerializesContractFieldNamesAndPublicDtos() throws Exception {
@@ -125,7 +139,7 @@ class StatisticsControllerTest {
     @Test
     void headToHeadRejectsEqualAndBlankNamesThroughRealServiceValidation() throws Exception {
         var mvc = MockMvcBuilders.standaloneSetup(new StatisticsController(
-                mock(StatisticsService.class, CALLS_REAL_METHODS))).build();
+                mock(StatisticsService.class, CALLS_REAL_METHODS), validator)).build();
         for (String[] names : List.of(new String[]{"Ana", "Ana"}, new String[]{" Ana ", "aNA"},
                 new String[]{" ", "Bea"}, new String[]{"Ana", "\t"})) {
             mvc.perform(get("/statistics/headToHead").param("season", "3")
@@ -205,7 +219,7 @@ class StatisticsControllerTest {
                 mock(formula.bollo.repository.ResultRepository.class), mock(formula.bollo.repository.SprintRepository.class),
                 mock(formula.bollo.repository.PenaltyRepository.class), mock(formula.bollo.service.DriverService.class),
                 mock(formula.bollo.service.TeamService.class));
-        var mvc = MockMvcBuilders.standaloneSetup(new StatisticsController(realService)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new StatisticsController(realService, validator)).build();
         var response = mvc.perform(get("/statistics/records")).andExpect(status().isOk());
         for (String field : List.of("seasons", "driverRecords", "teamRecords", "holderCounts"))
             response.andExpect(jsonPath("$." + field).isEmpty());

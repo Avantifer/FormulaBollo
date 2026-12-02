@@ -1,9 +1,7 @@
 package formula.bollo.controller;
 
 import java.util.List;
-import java.util.Objects;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverPointsDTO;
@@ -38,11 +35,14 @@ public class ResultController {
     private ResultRepository resultRepository;
     private ResultMapper resultMapper;
     private ResultService resultService;
+    private final StatisticsRequestValidator validator;
 
-    public ResultController(ResultRepository resultRepository, ResultMapper resultMapper, ResultService resultService) {
+    public ResultController(ResultRepository resultRepository, ResultMapper resultMapper, ResultService resultService,
+            StatisticsRequestValidator validator) {
         this.resultRepository = resultRepository;
         this.resultMapper = resultMapper;
         this.resultService = resultService;
+        this.validator = validator;
     }
 
     @Operation(summary = "Get results total per driver", tags = Constants.TAG_RESULT)
@@ -59,14 +59,13 @@ public class ResultController {
     @PostMapping(path = "/totalPerSpecificDrivers", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<DriverPointsDTO> getTotalResultsSpecificPerDriver(@RequestParam("season") Integer seasonNumber,
             @RequestBody(required = false) List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
+        validator.validateSeason(seasonNumber);
+        List<Long> canonicalIds = validator.canonicalIds(ids);
+        if (canonicalIds.isEmpty()) {
             return List.of();
         }
-        if (ids.size() > Constants.MAX_SPECIFIC_DRIVER_IDS || ids.stream().anyMatch(Objects::isNull)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Demasiados pilotos en la consulta");
-        }
         log.info("Coger resultados de la temporada {} para {} pilotos", seasonNumber, ids.size());
-        return this.resultService.getTotalResultsSpecificPerDriver(seasonNumber, ids);
+        return this.resultService.getTotalResultsSpecificPerDriver(seasonNumber, canonicalIds);
     }
 
     @Operation(summary = "Get results per race by pilots", tags = Constants.TAG_RESULT)

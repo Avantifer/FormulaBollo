@@ -11,6 +11,12 @@ import formula.bollo.entity.Driver;
 @Repository
 public interface DriverRepository extends JpaRepository<Driver, Long> {
 
+    @Query("SELECT d.name FROM Driver d WHERE (:season = 0 OR d.season.number = :season) "
+            + "AND LOWER(TRIM(d.name)) = LOWER(:name) ORDER BY d.id")
+    List<String> findCanonicalNames(int season, String name);
+
+    long countByIdIn(List<Long> ids);
+
     @Query("""
             SELECT d FROM Driver d JOIN FETCH d.season JOIN FETCH d.team t LEFT JOIN FETCH t.season
             WHERE (:season = 0 OR d.season.number = :season) ORDER BY d.id
