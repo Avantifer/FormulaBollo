@@ -99,13 +99,17 @@ class FantasyServiceTest {
     }
 
     private FantasyService fantasyService;
+    private FantasyElectionService fantasyElectionService;
 
     @BeforeEach
     void createService() {
-        fantasyService = new FantasyService(accountRepository, raceRepository, resultRepository,
+        fantasyService = new FantasyService(raceRepository, resultRepository,
                 fantasyElectionRepository, fantasyPriceDriverRepository, fantasyPriceTeamRepository,
-                fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyElectionMapper,
-                fantasyPriceMapper, accountMapper, driverMapper, teamMapper, clock, true);
+                fantasyPointsDriverRepository, fantasyPointsTeamRepository,
+                fantasyPriceMapper, accountMapper, driverMapper, teamMapper);
+        fantasyElectionService = new FantasyElectionService(accountRepository, raceRepository,
+                fantasyElectionRepository, fantasyPriceDriverRepository, fantasyPriceTeamRepository,
+                fantasyElectionMapper, accountMapper, clock, true);
     }
 
     @Mock
@@ -312,7 +316,7 @@ class FantasyServiceTest {
         when(fantasyElectionRepository.findByUserIdAndRaceId(7, 3))
                 .thenReturn(hasPrevious ? Optional.of(previous) : Optional.empty());
 
-        ResponseEntity<String> response = fantasyService.saveFantasyElection(input, "ana");
+        ResponseEntity<String> response = fantasyElectionService.saveFantasyElection(input, "ana");
 
         assertEquals(200, response.getStatusCode().value());
         assertSame(account, mapped.getAccount());
@@ -324,7 +328,7 @@ class FantasyServiceTest {
 
     @Test
     void saveFantasyElectionRejectsUnknownPrincipal() {
-        ResponseEntity<String> response = fantasyService.saveFantasyElection(validElection(), "desconocido");
+        ResponseEntity<String> response = fantasyElectionService.saveFantasyElection(validElection(), "desconocido");
 
         assertEquals(403, response.getStatusCode().value());
         verifyNoInteractions(fantasyElectionRepository, fantasyElectionMapper);
@@ -341,7 +345,7 @@ class FantasyServiceTest {
         when(fantasyElectionRepository.saveAndFlush(any())).thenThrow(failure);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> fantasyService.saveFantasyElection(input, "ana"));
+                () -> fantasyElectionService.saveFantasyElection(input, "ana"));
 
         assertEquals(409, error.getStatusCode().value());
         assertEquals("Tu equipo ya se estaba guardando. Vuelve a intentarlo", error.getReason());
@@ -356,7 +360,7 @@ class FantasyServiceTest {
         when(fantasyElectionRepository.saveAndFlush(any())).thenThrow(failure);
 
         assertSame(failure, assertThrows(RuntimeException.class,
-                () -> fantasyService.saveFantasyElection(input, "ana")));
+                () -> fantasyElectionService.saveFantasyElection(input, "ana")));
     }
 
     private FantasyElectionDTO validElection() {
@@ -391,7 +395,7 @@ class FantasyServiceTest {
         prepareElection(input);
         when(accountRepository.findByUsername("ana")).thenReturn(List.of(account));
 
-        ResponseEntity<String> response = fantasyService.saveFantasyElection(input, "ana");
+        ResponseEntity<String> response = fantasyElectionService.saveFantasyElection(input, "ana");
 
         assertEquals(403, response.getStatusCode().value());
         assertEquals("Confirma tu correo para jugar", response.getBody());
@@ -423,7 +427,7 @@ class FantasyServiceTest {
 
     private void assertElectionRejected(FantasyElectionDTO input, int status, String message) {
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> fantasyService.saveFantasyElection(input, "ana"));
+                () -> fantasyElectionService.saveFantasyElection(input, "ana"));
         assertEquals(status, error.getStatusCode().value());
         assertEquals(message, error.getReason());
         verify(fantasyElectionRepository, never()).saveAndFlush(any());
@@ -486,7 +490,7 @@ class FantasyServiceTest {
         Instant cutoff = Instant.parse(deadline);
         when(clock.instant()).thenReturn(cutoff.minusNanos(1));
 
-        assertEquals(200, fantasyService.saveFantasyElection(input, "ana").getStatusCode().value());
+        assertEquals(200, fantasyElectionService.saveFantasyElection(input, "ana").getStatusCode().value());
         verify(fantasyElectionRepository).saveAndFlush(any());
 
         org.junit.jupiter.api.Assertions.assertAll(
@@ -499,7 +503,7 @@ class FantasyServiceTest {
     private void assertMadridDeadlineRejected(FantasyElectionDTO input, Instant now) {
         when(clock.instant()).thenReturn(now);
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> fantasyService.saveFantasyElection(input, "ana"));
+                () -> fantasyElectionService.saveFantasyElection(input, "ana"));
         assertEquals(403, error.getStatusCode().value());
     }
 
@@ -547,7 +551,7 @@ class FantasyServiceTest {
 
     @Test
     void saveFantasyElectionIsTransactional() throws Exception {
-        assertNotNull(FantasyService.class.getMethod("saveFantasyElection", FantasyElectionDTO.class, String.class)
+        assertNotNull(FantasyElectionService.class.getMethod("saveFantasyElection", FantasyElectionDTO.class, String.class)
                 .getAnnotation(Transactional.class));
     }
 
@@ -740,7 +744,7 @@ class FantasyServiceTest {
         account.setId(7L);
         when(accountRepository.findByUsername("ana")).thenReturn(List.of(account));
 
-        FantasyElectionDTO fantasyElectionDTO = fantasyService.getFantasyElection(12, "ana");
+        FantasyElectionDTO fantasyElectionDTO = fantasyElectionService.getFantasyElection(12, "ana");
 
         assertNull(fantasyElectionDTO);
         verify(fantasyElectionRepository).findByUserIdAndRaceId(7, 12);
@@ -759,7 +763,7 @@ class FantasyServiceTest {
         when(fantasyElectionRepository.findByUserIdAndRaceId(7, 12)).thenReturn(Optional.of(election));
         when(fantasyElectionMapper.fantasyElectionToFantasyElectionDTO(election)).thenReturn(expected);
 
-        assertSame(expected, fantasyService.getFantasyElection(12, "ana"));
+        assertSame(expected, fantasyElectionService.getFantasyElection(12, "ana"));
         verify(accountRepository).findByUsername("ana");
         verify(fantasyElectionRepository).findByUserIdAndRaceId(7, 12);
         verifyNoMoreInteractions(accountRepository, fantasyElectionRepository);
@@ -768,7 +772,7 @@ class FantasyServiceTest {
     @Test
     void getFantasyElectionRejectsUnknownPrincipal() {
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> fantasyService.getFantasyElection(12, "desconocido"));
+                () -> fantasyElectionService.getFantasyElection(12, "desconocido"));
 
         assertEquals(403, error.getStatusCode().value());
         verifyNoInteractions(fantasyElectionRepository, fantasyElectionMapper);

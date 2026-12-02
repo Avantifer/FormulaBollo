@@ -65,7 +65,7 @@ import jakarta.persistence.EntityManager;
         "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({FantasyController.class, FantasyService.class, CacheService.class, CacheNotifier.class,
+@Import({FantasyController.class, FantasyService.class, FantasyElectionService.class, CacheService.class, CacheNotifier.class,
         CacheVersionInterceptor.class, CacheVersionWebConfig.class, CacheConfig.class,
         FantasyPriceContractJpaTest.Config.class})
 @Isolated
@@ -86,6 +86,7 @@ class FantasyPriceContractJpaTest {
     @Autowired EntityManager em;
     @Autowired FantasyController controller;
     @Autowired FantasyService service;
+    @Autowired FantasyElectionService electionService;
     @Autowired FantasyPriceDriverRepository driverPrices;
     @Autowired FantasyPriceTeamRepository teamPrices;
     @Autowired FantasyPointsDriverRepository driverPoints;
@@ -560,12 +561,12 @@ class FantasyPriceContractJpaTest {
         election.setRace(raceDto);
 
         withCommittedFixtures(() -> {
-            assertThat(org.springframework.aop.support.AopUtils.isAopProxy(service)).isTrue();
+            assertThat(org.springframework.aop.support.AopUtils.isAopProxy(electionService)).isTrue();
             var stats = cacheManager.getCache(Constants.CACHE_STATS);
             stats.put("election-stats", "published statistics");
             assertThat(stats.get("election-stats", String.class)).isEqualTo("published statistics");
 
-            var response = service.saveFantasyElection(election, owner.getUsername());
+            var response = electionService.saveFantasyElection(election, owner.getUsername());
 
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             Long saved = new TransactionTemplate(transactionManager).execute(status ->
@@ -592,7 +593,7 @@ class FantasyPriceContractJpaTest {
         var raceDto = new formula.bollo.model.RaceDTO();
         raceDto.setId(race.getId());
         election.setRace(raceDto);
-        assertThat(service.saveFantasyElection(election, owner.getUsername()).getStatusCode().value()).isEqualTo(200);
+        assertThat(electionService.saveFantasyElection(election, owner.getUsername()).getStatusCode().value()).isEqualTo(200);
         em.flush();
         em.clear();
         assertThat(em.createQuery("select e from FantasyElection e", FantasyElection.class).getResultList())

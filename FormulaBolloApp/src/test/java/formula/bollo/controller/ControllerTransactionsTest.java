@@ -207,7 +207,7 @@ class ControllerTransactionsTest {
                 FantasyPriceDriverRepository driverPrices, FantasyPriceTeamRepository teamPrices,
                 FantasyPointsTeamRepository teamPoints, FantasyService service) {
             return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints,
-                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service);
+                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service, null);
         }
     }
 }

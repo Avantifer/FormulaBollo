@@ -2,7 +2,6 @@ package formula.bollo.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 
 import org.hibernate.SessionFactory;
@@ -50,12 +49,11 @@ class FantasyServiceJpaTest {
 
     @BeforeEach
     void createService() {
-        service = new FantasyService(accounts, races, results, elections, driverPrices, teamPrices,
-                driverPoints, teamPoints, Mappers.getMapper(FantasyElectionMapper.class),
+        service = new FantasyService(races, results, elections, driverPrices, teamPrices,
+                driverPoints, teamPoints,
                 Mappers.getMapper(FantasyPriceMapper.class),
                 Mappers.getMapper(AccountMapper.class),
-                Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class),
-                Clock.systemUTC(), true);
+                Mappers.getMapper(DriverMapper.class), Mappers.getMapper(TeamMapper.class));
     }
 
     @Test

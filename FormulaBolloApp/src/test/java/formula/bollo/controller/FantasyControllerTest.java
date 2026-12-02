@@ -7,14 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
@@ -42,12 +45,18 @@ import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.service.FantasyService;
+import formula.bollo.service.FantasyElectionService;
+import formula.bollo.repository.AccountRepository;
+import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.FantasyElectionRepository;
+import formula.bollo.mapper.AccountMapper;
+import formula.bollo.mapper.FantasyElectionMapper;
 
 @ExtendWith(MockitoExtension.class)
 class FantasyControllerTest {
 
-    @InjectMocks
     private FantasyController fantasyController;
+    private FantasyElectionService fantasyElectionService;
 
     @Mock
     private FantasyPointsDriverRepository fantasyPointsDriverRepository;
@@ -69,6 +78,17 @@ class FantasyControllerTest {
 
     @Mock
     private FantasyService fantasyService;
+
+    @BeforeEach
+    void createController() {
+        fantasyElectionService = spy(new FantasyElectionService(mock(AccountRepository.class),
+                mock(RaceRepository.class), mock(FantasyElectionRepository.class),
+                fantasyPriceDriverRepository, fantasyPriceTeamRepository, mock(FantasyElectionMapper.class),
+                mock(AccountMapper.class), java.time.Clock.systemUTC(), true));
+        fantasyController = new FantasyController(fantasyPointsDriverRepository, fantasyPriceDriverRepository,
+                fantasyPriceTeamRepository, fantasyPointsTeamRepository, fantasyPriceMapper,
+                fantasyPointsMapper, fantasyService, fantasyElectionService);
+    }
 
     private FantasyElectionDTO electionOf(String username) {
         FantasyElectionDTO election = new FantasyElectionDTO();
@@ -155,16 +175,16 @@ class FantasyControllerTest {
                 () -> fantasyController.getFantasyElection(12, null));
 
         assertEquals(403, error.getStatusCode().value());
-        verifyNoInteractions(fantasyService);
+        verifyNoInteractions(fantasyElectionService);
     }
 
     @Test
     void getFantasyElectionUsesPrincipalUsername() {
         FantasyElectionDTO election = electionOf("ana");
-        when(fantasyService.getFantasyElection(12, "ana")).thenReturn(election);
+        doReturn(election).when(fantasyElectionService).getFantasyElection(12, "ana");
 
         assertSame(election, fantasyController.getFantasyElection(12, () -> "ana"));
-        verify(fantasyService).getFantasyElection(12, "ana");
+        verify(fantasyElectionService).getFantasyElection(12, "ana");
     }
 
     @Test
@@ -172,17 +192,17 @@ class FantasyControllerTest {
         ResponseEntity<String> response = fantasyController.saveFantasyElection(electionOf("ana"), null);
 
         assertEquals(403, response.getStatusCode().value());
-        verifyNoInteractions(fantasyService);
+        verifyNoInteractions(fantasyElectionService);
     }
 
     @Test
     void saveFantasyElectionUsesPrincipalInsteadOfClientOwner() {
         FantasyElectionDTO election = electionOf("ana");
-        when(fantasyService.saveFantasyElection(election, "bob")).thenReturn(ResponseEntity.ok("ok"));
+        doReturn(ResponseEntity.ok("ok")).when(fantasyElectionService).saveFantasyElection(election, "bob");
         ResponseEntity<String> response = fantasyController.saveFantasyElection(election, () -> "bob");
 
         assertEquals(200, response.getStatusCode().value());
-        verify(fantasyService).saveFantasyElection(election, "bob");
+        verify(fantasyElectionService).saveFantasyElection(election, "bob");
     }
 
     @Test
@@ -190,20 +210,19 @@ class FantasyControllerTest {
         FantasyElectionDTO election = electionOf("ana");
         election.setId(99L);
         election.getAccount().setId(35L);
-        when(fantasyService.saveFantasyElection(election, "ana")).thenReturn(ResponseEntity.ok("ok"));
+        doReturn(ResponseEntity.ok("ok")).when(fantasyElectionService).saveFantasyElection(election, "ana");
 
         ResponseEntity<String> response = fantasyController.saveFantasyElection(election, () -> "ana");
 
         assertEquals(200, response.getStatusCode().value());
-        verify(fantasyService).saveFantasyElection(election, "ana");
+        verify(fantasyElectionService).saveFantasyElection(election, "ana");
     }
 
     @Test
     void savingElectionDoesNotLogEmailUsernames() {
         String email = "fantasy-privacy-regression@private.example";
         FantasyElectionDTO election = electionOf(email);
-        when(fantasyService.saveFantasyElection(election, email))
-                .thenReturn(ResponseEntity.ok("ok"));
+        doReturn(ResponseEntity.ok("ok")).when(fantasyElectionService).saveFantasyElection(election, email);
         Logger logger = (Logger) LoggerFactory.getLogger(FantasyController.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
@@ -219,6 +238,6 @@ class FantasyControllerTest {
         synchronized (appender) {
             assertFalse(appender.list.stream().anyMatch(event -> event.getFormattedMessage().contains(email)));
         }
-        verify(fantasyService).saveFantasyElection(election, email);
+        verify(fantasyElectionService).saveFantasyElection(election, email);
     }
 }

@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.Mockito.mock;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -261,12 +260,12 @@ class FantasySaveRegressionJpaTest {
     private FantasyService createService(FantasyPointsDriverRepository pointsDrivers,
             FantasyPointsTeamRepository pointsTeams, FantasyPriceDriverRepository pricesDrivers,
             FantasyPriceTeamRepository pricesTeams) {
-        return new FantasyService(accounts, races, results, elections, pricesDrivers, pricesTeams,
-                pointsDrivers, pointsTeams, Mappers.getMapper(FantasyElectionMapper.class),
+        return new FantasyService(races, results, elections, pricesDrivers, pricesTeams,
+                pointsDrivers, pointsTeams,
                 Mappers.getMapper(FantasyPriceMapper.class),
                 Mappers.getMapper(AccountMapper.class),
                 Mappers.getMapper(DriverMapper.class),
-                Mappers.getMapper(TeamMapper.class), Clock.systemUTC(), true);
+                Mappers.getMapper(TeamMapper.class));
     }
 
     private <T> T failingInserts(Class<T> type, T realRepository) {

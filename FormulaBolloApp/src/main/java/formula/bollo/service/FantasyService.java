@@ -3,12 +3,9 @@ package formula.bollo.service;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.beans.factory.annotation.Value;
 
-import java.time.Clock;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -30,7 +27,6 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
 import formula.bollo.entity.FantasyElection;
-import formula.bollo.entity.Account;
 import formula.bollo.entity.Driver;
 import formula.bollo.entity.Team;
 import formula.bollo.entity.FantasyPointsDriver;
@@ -42,10 +38,8 @@ import formula.bollo.entity.Result;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.TeamMapper;
-import formula.bollo.mapper.FantasyElectionMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.DriverDTO;
-import formula.bollo.model.FantasyElectionDTO;
 import formula.bollo.model.FantasyClasificationDTO;
 import formula.bollo.model.FantasyClasificationRaceDTO;
 import formula.bollo.model.FantasyClasificationEntryDTO;
@@ -56,7 +50,6 @@ import formula.bollo.model.FantasyPriceDriverDTO;
 import formula.bollo.model.FantasyPriceTeamDTO;
 import formula.bollo.model.TeamDTO;
 import formula.bollo.repository.FantasyElectionRepository;
-import formula.bollo.repository.AccountRepository;
 import formula.bollo.repository.FantasyPointsDriverRepository;
 import formula.bollo.repository.FantasyPointsTeamRepository;
 import formula.bollo.repository.FantasyPriceDriverRepository;
@@ -64,7 +57,6 @@ import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.utils.Constants;
-import formula.bollo.utils.RaceTime;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -73,9 +65,6 @@ public class FantasyService {
     private static final Comparator<Race> CALENDAR_ORDER = Comparator.comparing(Race::getDateStart)
             .thenComparing(Race::getId);
 
-    private final Clock clock;
-    private final boolean electionEnabled;
-    private AccountRepository accountRepository;
     private RaceRepository raceRepository;
     private ResultRepository resultRepository;
     private FantasyElectionRepository fantasyElectionRepository;
@@ -84,14 +73,12 @@ public class FantasyService {
     private FantasyPointsDriverRepository fantasyPointsDriverRepository;
     private FantasyPointsTeamRepository fantasyPointsTeamRepository;
 
-    private FantasyElectionMapper fantasyElectionMapper;
     private FantasyPriceMapper fantasyPriceMapper;
     private AccountMapper accountMapper;
     private final DriverMapper driverMapper;
     private final TeamMapper teamMapper;
 
     public FantasyService(
-            AccountRepository accountRepository,
             RaceRepository raceRepository,
             ResultRepository resultRepository,
             FantasyElectionRepository fantasyElectionRepository,
@@ -99,14 +86,10 @@ public class FantasyService {
             FantasyPriceTeamRepository fantasyPriceTeamRepository,
             FantasyPointsDriverRepository fantasyPointsDriverRepository,
             FantasyPointsTeamRepository fantasyPointsTeamRepository,
-            FantasyElectionMapper fantasyElectionMapper,
             FantasyPriceMapper fantasyPriceMapper,
             AccountMapper accountMapper,
             DriverMapper driverMapper,
-            TeamMapper teamMapper,
-            Clock clock,
-            @Value("${fantasy.election.enabled:false}") boolean electionEnabled) {
-        this.accountRepository = accountRepository;
+            TeamMapper teamMapper) {
         this.raceRepository = raceRepository;
         this.resultRepository = resultRepository;
         this.fantasyElectionRepository = fantasyElectionRepository;
@@ -114,17 +97,10 @@ public class FantasyService {
         this.fantasyPriceTeamRepository = fantasyPriceTeamRepository;
         this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
         this.fantasyPointsTeamRepository = fantasyPointsTeamRepository;
-        this.fantasyElectionMapper = fantasyElectionMapper;
         this.fantasyPriceMapper = fantasyPriceMapper;
         this.accountMapper = accountMapper;
         this.driverMapper = driverMapper;
         this.teamMapper = teamMapper;
-        this.clock = clock;
-        this.electionEnabled = electionEnabled;
-    }
-
-    public boolean isElectionEnabled() {
-        return electionEnabled;
     }
 
     private void validateResults(List<Result> results) {
@@ -414,93 +390,6 @@ public class FantasyService {
 
         return new ResponseEntity<>("Precios guardados correctamente", Constants.HEADERS_TEXT_PLAIN,
                 HttpStatusCode.valueOf(200));
-    }
-
-    /**
-     * Saves the user's fantasy election for a specific race and season.
-     *
-     * @param fantasyElectionDTO the DTO containing the details of the user's
-     *                           fantasy election
-     * @return a ResponseEntity containing a success message if the election is
-     *         saved correctly
-     */
-    @Transactional
-    public ResponseEntity<String> saveFantasyElection(FantasyElectionDTO fantasyElectionDTO, String username) {
-        if (!electionEnabled) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La elección de Fantasy no está habilitada.");
-        }
-        if (fantasyElectionDTO == null || fantasyElectionDTO.getRace() == null
-                || fantasyElectionDTO.getRace().getId() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes indicar la carrera de tu equipo");
-        }
-        List<Account> accounts = this.accountRepository.findByUsername(username);
-        if (accounts.isEmpty()) {
-            return new ResponseEntity<>("No se ha podido encontrar el usuario", HttpStatusCode.valueOf(403));
-        }
-        Account account = accounts.get(0);
-        if (!account.isEmailConfirmed()) {
-            return ResponseEntity.status(403).body("Confirma tu correo para jugar");
-        }
-        Race race = this.raceRepository.findById(fantasyElectionDTO.getRace().getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No se ha encontrado la carrera"));
-        if (race.getFinished() == 1 || !clock.instant().isBefore(
-                RaceTime.toInstant(race.getDateStart()).minusSeconds(12 * 3600))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "El plazo para guardar tu equipo ha terminado");
-        }
-        validateElectionBudget(fantasyElectionDTO, race);
-        // El propietario y el id de la elección se resuelven en el servidor.
-        fantasyElectionDTO.setAccount(this.accountMapper.accountToAccountDTO(account));
-        fantasyElectionDTO.setId(null);
-        FantasyElection fantasyElection = this.fantasyElectionMapper
-                .fantasyElectionDTOToFantasyElection(fantasyElectionDTO);
-        fantasyElection.setAccount(account);
-        fantasyElection.setRace(race);
-        try {
-            Optional<FantasyElection> fantasyElectionPrevious = this.fantasyElectionRepository.findByUserIdAndRaceId(
-                    account.getId().intValue(),
-                    fantasyElectionDTO.getRace().getId().intValue());
-
-            fantasyElection.setId(fantasyElectionPrevious.map(FantasyElection::getId).orElse(null));
-            this.fantasyElectionRepository.saveAndFlush(fantasyElection);
-        } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Tu equipo ya se estaba guardando. Vuelve a intentarlo");
-        }
-
-        return new ResponseEntity<>("Tu equipo ha sido guardado correctamente", Constants.HEADERS_TEXT_PLAIN,
-                HttpStatusCode.valueOf(200));
-    }
-
-    private void validateElectionBudget(FantasyElectionDTO election, Race race) {
-        List<DriverDTO> drivers = Arrays.asList(election.getDriverOne(), election.getDriverTwo(), election.getDriverThree());
-        List<TeamDTO> teams = Arrays.asList(election.getTeamOne(), election.getTeamTwo());
-        if (drivers.stream().anyMatch(driver -> driver == null || driver.getId() == null)
-                || teams.stream().anyMatch(team -> team == null || team.getId() == null)
-                || drivers.stream().map(DriverDTO::getId).distinct().count() != 3
-                || teams.stream().map(TeamDTO::getId).distinct().count() != 2) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Debes elegir 3 pilotos y 2 escuderías distintos y completos");
-        }
-
-        List<FantasyPriceDriver> driverPrices = fantasyPriceDriverRepository.findByRaceId(race.getId().intValue());
-        List<FantasyPriceTeam> teamPrices = fantasyPriceTeamRepository.findByRaceId(race.getId().intValue());
-        String missingPrice = "Todos los pilotos y escuderías deben tener precio para esta carrera";
-        long total = 0;
-        for (DriverDTO driver : drivers) {
-            total += driverPrices.stream().filter(price -> Objects.equals(price.getDriver().getId(), driver.getId()))
-                    .mapToLong(FantasyPriceDriver::getPrice).findFirst()
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, missingPrice));
-        }
-        for (TeamDTO team : teams) {
-            total += teamPrices.stream().filter(price -> Objects.equals(price.getTeam().getId(), team.getId()))
-                    .mapToLong(FantasyPriceTeam::getPrice).findFirst()
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, missingPrice));
-        }
-        if (total > Constants.FANTASY_BUDGET) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Te pasas del presupuesto");
-        }
     }
 
     /**
@@ -923,23 +812,4 @@ public class FantasyService {
 
     private record FantasyPickKey(Long raceId, Long pickId) { }
 
-    /**
-     * Get the Fantasy Election of a user and race.
-     * 
-     * @param raceId Race id.
-     * @param username Authenticated username.
-     * @return Fantasy Election.
-     */
-    public FantasyElectionDTO getFantasyElection(int raceId, String username) {
-        List<Account> accounts = this.accountRepository.findByUsername(username);
-        if (accounts.isEmpty()) {
-            throw new ResponseStatusException(HttpStatusCode.valueOf(403));
-        }
-        Account account = accounts.getFirst();
-        Optional<FantasyElection> fantasyElection = this.fantasyElectionRepository.findByUserIdAndRaceId(
-                account.getId().intValue(), raceId);
-        return fantasyElection.isPresent()
-                ? this.fantasyElectionMapper.fantasyElectionToFantasyElectionDTO(fantasyElection.get())
-                : null;
-    }
 }
