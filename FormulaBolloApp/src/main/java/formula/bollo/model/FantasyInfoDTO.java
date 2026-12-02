@@ -9,6 +9,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class FantasyInfoDTO {
     private int totalPoints = 0;
-    private int averagePoints = 0;
+    private double averagePoints = 0;
     private double differencePrice = 0;
 }
