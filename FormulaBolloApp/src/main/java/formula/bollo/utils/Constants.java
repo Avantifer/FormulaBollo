@@ -86,6 +86,17 @@ public class Constants {
     public static final int ACTUAL_SEASON = Integer.parseInt(System.getenv().getOrDefault("SEASON_ACTUAL", "3"));
 
     public static final int FANTASY_BUDGET = 80_000_000;
+    public static final int FANTASY_MIN_PRICE = 1_000_000;
+    public static final int FANTASY_MAX_PRICE = 30_000_000;
+    public static final int FANTASY_PRICE_RISE_PER_FIVE_POINTS = 1_000_000;
+    public static final int FANTASY_BONUS_LOW_PRICE_LIMIT = 10_000_000;
+    public static final int FANTASY_BONUS_MEDIUM_PRICE_LIMIT = 20_000_000;
+    public static final int FANTASY_DROP_TIER_1_PRICE = 20_000_000;
+    public static final int FANTASY_DROP_TIER_2_PRICE = 10_000_000;
+    public static final int FANTASY_DROP_TIER_3_PRICE = 6_000_000;
+    public static final int FANTASY_DROP_TIER_4_PRICE = 4_000_000;
+    public static final int FANTASY_DROP_MULTIPLIER_GROUP_1_PRICE = 20_000_000;
+    public static final int FANTASY_DROP_MULTIPLIER_GROUP_2_PRICE = 10_000_000;
 
     public static final HttpHeaders HEADERS_TEXT_PLAIN = createHeaders();
 

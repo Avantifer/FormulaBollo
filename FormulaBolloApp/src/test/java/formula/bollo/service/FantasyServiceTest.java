@@ -683,7 +683,16 @@ class FantasyServiceTest {
                 Arguments.of(2, 8000000, 6960000),
                 Arguments.of(1, 5000000, 4350000),
                 Arguments.of(0, 1000000, 1000000),
-                Arguments.of(10, 1000000, 3000000));
+                Arguments.of(10, 1000000, 3000000),
+                Arguments.of(4, 10000000, 9000000),
+                Arguments.of(4, 9999999, 10799999),
+                Arguments.of(3, 6000000, 5220000),
+                Arguments.of(3, 5999999, 6599999),
+                Arguments.of(1, 4000000, 3480000),
+                Arguments.of(1, 3999999, 4199999),
+                Arguments.of(6, 19999999, 21199999),
+                Arguments.of(4, 19999999, 17999999),
+                Arguments.of(3, 9999999, 8699999));
     }
 
     @Test
