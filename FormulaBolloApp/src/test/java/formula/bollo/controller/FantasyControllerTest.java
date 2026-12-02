@@ -5,18 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +48,7 @@ import formula.bollo.service.FantasyElectionService;
 @ExtendWith(MockitoExtension.class)
 class FantasyControllerTest {
 
+    @InjectMocks
     private FantasyController fantasyController;
 
     @Mock
@@ -78,15 +77,6 @@ class FantasyControllerTest {
 
     @Mock
     private FantasyElectionService fantasyElectionService;
-
-    @BeforeEach
-    void createController() {
-        reset(fantasyClasificationService, fantasyPriceService, fantasyElectionService);
-        fantasyController = new FantasyController(fantasyPointsDriverRepository, fantasyPriceDriverRepository,
-                fantasyPriceTeamRepository, fantasyPointsTeamRepository, fantasyPriceMapper,
-                fantasyPointsMapper, fantasyClasificationService, fantasyPriceService,
-                fantasyElectionService);
-    }
 
     private FantasyElectionDTO electionOf(String username) {
         FantasyElectionDTO election = new FantasyElectionDTO();
@@ -179,7 +169,7 @@ class FantasyControllerTest {
     @Test
     void getFantasyElectionUsesPrincipalUsername() {
         FantasyElectionDTO election = electionOf("ana");
-        doReturn(election).when(fantasyElectionService).getFantasyElection(12, "ana");
+        when(fantasyElectionService.getFantasyElection(12, "ana")).thenReturn(election);
 
         assertSame(election, fantasyController.getFantasyElection(12, () -> "ana"));
         verify(fantasyElectionService).getFantasyElection(12, "ana");
@@ -196,7 +186,7 @@ class FantasyControllerTest {
     @Test
     void saveFantasyElectionUsesPrincipalInsteadOfClientOwner() {
         FantasyElectionDTO election = electionOf("ana");
-        doReturn(ResponseEntity.ok("ok")).when(fantasyElectionService).saveFantasyElection(election, "bob");
+        when(fantasyElectionService.saveFantasyElection(election, "bob")).thenReturn(ResponseEntity.ok("ok"));
         ResponseEntity<String> response = fantasyController.saveFantasyElection(election, () -> "bob");
 
         assertEquals(200, response.getStatusCode().value());
@@ -208,7 +198,7 @@ class FantasyControllerTest {
         FantasyElectionDTO election = electionOf("ana");
         election.setId(99L);
         election.getAccount().setId(35L);
-        doReturn(ResponseEntity.ok("ok")).when(fantasyElectionService).saveFantasyElection(election, "ana");
+        when(fantasyElectionService.saveFantasyElection(election, "ana")).thenReturn(ResponseEntity.ok("ok"));
 
         ResponseEntity<String> response = fantasyController.saveFantasyElection(election, () -> "ana");
 
@@ -220,7 +210,8 @@ class FantasyControllerTest {
     void savingElectionDoesNotLogEmailUsernames() {
         String email = "fantasy-privacy-regression@private.example";
         FantasyElectionDTO election = electionOf(email);
-        doReturn(ResponseEntity.ok("ok")).when(fantasyElectionService).saveFantasyElection(election, email);
+        when(fantasyElectionService.saveFantasyElection(election, email))
+                .thenReturn(ResponseEntity.ok("ok"));
         Logger logger = (Logger) LoggerFactory.getLogger(FantasyController.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();

@@ -118,8 +118,7 @@ class JwtHttpSecurityTest {
         when(repository.findById(1L)).thenReturn(Optional.of(user));
         when(repository.save(any(Account.class))).thenAnswer(i -> i.getArgument(0));
         when(raceClose.reopenRace(anyInt())).thenReturn(ResponseEntity.ok("ok"));
-        doReturn(ResponseEntity.ok("ok")).when(fantasyElection).saveFantasyElection(any(), anyString());
-        doReturn(null).when(fantasyElection).getFantasyElection(anyInt(), anyString());
+        when(fantasyElection.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
         when(raceClose.closeRace(any())).thenReturn(ResponseEntity.ok("ok"));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
