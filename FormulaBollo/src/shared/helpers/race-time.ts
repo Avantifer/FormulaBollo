@@ -21,7 +21,7 @@ export function serializeRaceDate(value: RaceDate): string {
 /** UTC is only a carrier for display fields, never the real race instant. Format with UTC. */
 export function parseRaceWallClock(value: RaceDate): Date {
   const text = value instanceof Date ? serializeRaceDate(value) : value;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/.test(text)) return new Date(NaN);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/.test(text)) return new Date(Number.NaN);
   return new Date(text + 'Z');
 }
 
@@ -34,7 +34,7 @@ function madridOffset(instant: number): number {
 /** Like Java atZone: gaps shift forward by the gap; overlaps choose the first instant. */
 export function raceStartInstant(value: RaceDate): number {
   const wall = parseRaceWallClock(value).getTime();
-  if (!Number.isFinite(wall)) return NaN;
+  if (!Number.isFinite(wall)) return Number.NaN;
   const offsets = [...new Set([madridOffset(wall - 86_400_000), madridOffset(wall + 86_400_000)])];
   const candidates = offsets.map(offset => wall - offset);
   const valid = candidates.filter((instant, index) => madridOffset(instant) === offsets[index]);

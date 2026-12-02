@@ -1,6 +1,6 @@
 import { CacheApiService } from './../shared/services/api/cache-api.service';
 import { CacheService } from './../shared/services/cache.service';
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { HeaderComponent } from "../shared/components/header/header.component";
 import { ToastModule } from 'primeng/toast';
@@ -18,7 +18,7 @@ import { FooterComponent } from "../shared/components/footer/footer.component";
     FooterComponent
   ]
 })
-export class AppComponent {
+export class AppComponent implements OnInit, OnDestroy {
   private readonly webSocketService: WebSocketService = inject(WebSocketService);
   private readonly cacheService: CacheService = inject(CacheService);
   private readonly cacheApiService: CacheApiService = inject(CacheApiService);

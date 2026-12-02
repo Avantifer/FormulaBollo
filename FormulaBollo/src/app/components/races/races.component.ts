@@ -1,7 +1,7 @@
 import { CacheService } from '../../../shared/services/cache.service';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
-import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { SelectSeasonsComponent } from '../../../shared/components/select-seasons/select-seasons.component';
 import { Season } from '../../../shared/models/season';
 import { Race } from '../../../shared/models/race';
@@ -33,7 +33,7 @@ import { SkeletonItemsPipe } from '../../../shared/pipes/skeletonItems.pipe';
   templateUrl: './races.component.html',
   styleUrl: './races.component.scss'
 })
-export class RacesComponent {
+export class RacesComponent implements OnInit, OnDestroy {
   private readonly cache = inject(CacheService);
   private readonly raceApiService: RaceApiService = inject(RaceApiService);
   private readonly utilsService: UtilsService = inject(UtilsService);

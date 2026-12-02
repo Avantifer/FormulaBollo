@@ -1,6 +1,6 @@
 import { CacheService } from '../../../../shared/services/cache.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
-import { Component, computed, inject, signal, WritableSignal } from '@angular/core';
+import { Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { SelectSeasonsComponent } from "../../../../shared/components/select-seasons/select-seasons.component";
 import { Season } from '../../../../shared/models/season';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -31,7 +31,7 @@ import { driverPosition, isVacantDriver } from '../drivers-ranking/drivers-ranki
   templateUrl: './drivers-info.component.html',
   styleUrl: './drivers-info.component.scss'
 })
-export class DriversInfoComponent {
+export class DriversInfoComponent implements OnInit, OnDestroy {
   private readonly cache = inject(CacheService);
   private readonly title = inject(Title);
   protected readonly activatedRoute: ActivatedRoute = inject(ActivatedRoute);
@@ -89,7 +89,7 @@ export class DriversInfoComponent {
       this.resetSeasonDetails();
       this.driverName = name;
       const season = this.activatedRoute.snapshot.queryParamMap?.get('season');
-      const number = season && /^\d+$/.test(season) ? Number(season) : NaN;
+      const number = season && /^\d+$/.test(season) ? Number(season) : Number.NaN;
       this.initialSeasonNumber = Number.isSafeInteger(number) ? number : undefined;
       this.selectedSeasonNumber.set(this.initialSeasonNumber ?? 0);
       this.driverInfo.set(undefined);

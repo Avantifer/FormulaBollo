@@ -66,7 +66,7 @@ export class FantasyRegisterComponent {
         this.registered.set(true);
         localStorage.setItem('auth', token);
         this.messageInfoService.showSuccess('Te has registrado correctamente. ' + this.confirmationMessage);
-        this.router.navigate(['/fantasy']);
+        void this.router.navigate(['/fantasy']);
       },
       error: error => {
         this.pending.set(false);

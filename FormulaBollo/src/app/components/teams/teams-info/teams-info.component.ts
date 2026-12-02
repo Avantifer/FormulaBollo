@@ -1,5 +1,5 @@
 import { CacheService } from '../../../../shared/services/cache.service';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
 import { Title } from '@angular/platform-browser';
@@ -28,7 +28,7 @@ import { isVacantDriver } from '../../drivers/drivers-ranking/drivers-ranking.co
   templateUrl: './teams-info.component.html',
   styleUrl: './teams-info.component.scss'
 })
-export class TeamsInfoComponent {
+export class TeamsInfoComponent implements OnInit, OnDestroy {
   private readonly cache = inject(CacheService);
   protected readonly activatedRoute = inject(ActivatedRoute);
   protected readonly imageService = inject(ImageService);
@@ -86,7 +86,7 @@ export class TeamsInfoComponent {
       this.standingsSubscription?.unsubscribe();
       this.teamName = name;
       const season = this.activatedRoute.snapshot.queryParamMap?.get('season');
-      const number = season && /^\d+$/.test(season) ? Number(season) : NaN;
+      const number = season && /^\d+$/.test(season) ? Number(season) : Number.NaN;
       this.initialSeasonNumber = Number.isSafeInteger(number) ? number : undefined;
       this.selectedSeasonNumber.set(this.initialSeasonNumber ?? 0);
       this.teamInfo.set(undefined);

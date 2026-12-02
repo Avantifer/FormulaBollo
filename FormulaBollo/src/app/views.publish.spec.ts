@@ -381,7 +381,7 @@ for (const view of views) {
       destroyed = true;
       cache.updateVersion(30);
       cache.updateVersion(31);
-      http.expectNone(() => true, 'destroyed views must unsubscribe from publication');
+      expect(http.match(() => true)).withContext('destroyed views must unsubscribe from publication').toEqual([]);
     });
 
     if (view.component === SelectSeasonsComponent || view.component === TeamsFiltersComponent || view.component === EvolutionStatsComponent) {

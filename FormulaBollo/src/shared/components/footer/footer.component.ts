@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, Signal, WritableSignal } from '@angular/core';
+import { Component, computed, inject, signal, Signal, WritableSignal, OnInit } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AuthJWTService } from '../../services/authJWT.service';
@@ -9,7 +9,7 @@ import { AuthJWTService } from '../../services/authJWT.service';
   templateUrl: './footer.component.html',
   styleUrls: ['./footer.component.scss']
 })
-export class FooterComponent {
+export class FooterComponent implements OnInit {
   readonly router: Router = inject(Router);
   private readonly authJWTService: AuthJWTService = inject(AuthJWTService);
 

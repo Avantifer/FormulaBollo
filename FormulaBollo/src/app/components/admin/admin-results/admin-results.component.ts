@@ -1,5 +1,5 @@
 import { Position } from './../../../../shared/models/position';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { Season } from '../../../../shared/models/season';
 import { environment } from '../../../../environments/environment';
@@ -39,7 +39,7 @@ import { DialogModule } from 'primeng/dialog';
   styleUrl: './admin-results.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdminResultsComponent {
+export class AdminResultsComponent implements OnInit, OnDestroy {
 
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly resultApiService: ResultApiService = inject(ResultApiService);

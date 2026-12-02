@@ -7,6 +7,6 @@ export const loginGuard: CanActivateFn = () => {
     return true;
   }
 
-  inject(Router).navigate(['/']);
+  void inject(Router).navigate(['/']);
   return false;
 };
