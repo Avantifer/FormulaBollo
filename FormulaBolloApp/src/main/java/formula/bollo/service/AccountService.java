@@ -1,6 +1,7 @@
 package formula.bollo.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.security.Principal;
 import java.text.Normalizer;
 import java.time.Duration;
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +40,8 @@ public class AccountService {
     private static final String REGISTRATION_CONFLICT = "El usuario o el correo no están disponibles";
     private static final Pattern USERNAME = Pattern.compile("^[\\p{L}\\p{N}_ .-]{3,25}$");
     private static final Pattern INVISIBLE_LETTERS = Pattern.compile("[\u115F\u1160\u3164\uFFA0]");
-    private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*$");
+    private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*+$");
+    private static final Pattern LOG_WORD = Pattern.compile("\\S++");
     private AccountAttemptLimiter attemptLimiter = AccountAttemptLimiter.withDefaults(System::nanoTime);
 
     @Autowired
@@ -416,8 +419,13 @@ public class AccountService {
                     detail = detail.replace(secret, "[redacted]");
                 }
             }
-            // Los errores SMTP pueden incluir otros correos o URLs. Nunca registrar la excepción sin redactar.
-            detail = detail.replaceAll("(?i)https?://\\S+|[^\\s<>@]+@[^\\s<>@]+", "[redacted]");
+            // Los errores SMTP pueden incluir otros correos o URLs. Redactar la palabra completa con un recorrido lineal.
+            detail = LOG_WORD.matcher(detail).replaceAll(match -> {
+                String word = match.group();
+                String lower = word.toLowerCase(Locale.ROOT);
+                return Matcher.quoteReplacement(word.contains("@") || lower.contains("http://") || lower.contains("https://")
+                        ? "[redacted]" : word);
+            });
             log.error("Error al enviar {}: cuenta={}, causa={}: {}", confirmation ? "confirmacion" : "recuperacion", accountDTO.getId(),
                     root.getClass().getSimpleName(), singleLine(detail));
         }

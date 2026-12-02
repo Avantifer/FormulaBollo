@@ -1,3 +1,4 @@
+@use "sass:meta";
 @use "primeicons/primeicons.css";
 @use "assets/scss/customSCSS.scss";
 // Keep latin last: the subset CSS has no unicode-range, so extended glyphs
@@ -24,7 +25,7 @@
 @layer tailwind, primeng;
 
 @layer tailwind {
-  @import "tailwindcss";
+  @include meta.load-css("tailwindcss");
 }
 
 @theme {

@@ -14,7 +14,7 @@ module.exports = function (config) {
     coverageReporter: {
       dir: require('node:path').join(__dirname, 'coverage', 'formulabollo'),
       subdir: '.',
-      reporters: [{ type: 'html' }, { type: 'text-summary' }],
+      reporters: [{ type: 'html' }, { type: 'text-summary' }, { type: 'lcovonly' }],
     },
     reporters: ['progress', 'kjhtml'],
     // Layout/focus specs are flaky in a visible window that loses focus; use --browsers=Chrome to watch.

@@ -6,6 +6,7 @@ import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
@@ -18,7 +19,7 @@ public class CorsConfig {
 
     static List<String> parseAllowedOrigins(String origins) {
         return Arrays.stream(origins.split(","))
-                .map(String::trim).map(origin -> origin.replaceAll("/+$", ""))
+                .map(String::trim).map(origin -> StringUtils.trimTrailingCharacter(origin, '/'))
                 .filter(origin -> !origin.isEmpty()).toList();
     }
 
