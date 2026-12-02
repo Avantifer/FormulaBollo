@@ -18,7 +18,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Component
 public class JwtRequestFilter extends OncePerRequestFilter {
     public static final String TOKEN_PURPOSE = JwtRequestFilter.class.getName() + ".purpose";
@@ -89,7 +91,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
-                logger.warn("Cannot set user authentication (" + e.getClass().getSimpleName() + ")");
+                log.warn("Cannot set user authentication ({})", e.getClass().getSimpleName());
             }
         }
         chain.doFilter(request, response);

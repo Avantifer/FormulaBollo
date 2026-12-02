@@ -111,7 +111,7 @@ public class FantasyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/allDriverPrices", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceDriverDTO> getAllDriverPrices(@RequestParam Integer raceId) {
-        log.info("Coger todos los precios del fantasy de los pilotos de la carrera " + raceId);
+        log.info("Coger todos los precios del fantasy de los pilotos de la carrera {}", raceId);
         return this.fantasyPriceService.getAllDriverPrices(raceId);
     }
 
@@ -119,7 +119,7 @@ public class FantasyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/allTeamPrices", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceTeamDTO> getAllTeamPrices(@RequestParam Integer raceId) {
-        log.info("Coger todos los precios del fantasy de los equipos de la carrera " + raceId);
+        log.info("Coger todos los precios del fantasy de los equipos de la carrera {}", raceId);
         return this.fantasyPriceService.getAllTeamPrices(raceId);
     }
 
@@ -131,7 +131,7 @@ public class FantasyController {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatusCode.valueOf(403));
         }
-        log.info("Coger la eleccion del fantasy del usuario autenticado y de la carrera " + raceId);
+        log.info("Coger la eleccion del fantasy del usuario autenticado y de la carrera {}", raceId);
         return this.fantasyElectionService.getFantasyElection(raceId, principal.getName());
     }
 
@@ -145,7 +145,7 @@ public class FantasyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/driverPrice", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceDriverDTO> getDriverPrices(@RequestParam Integer driverId) {
-        log.info("Coger los precios del fantasy del piloto" + driverId);
+        log.info("Coger los precios del fantasy del piloto{}", driverId);
         return this.fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(
                 this.fantasyPriceDriverRepository.findByDriverId(driverId));
     }
@@ -154,7 +154,7 @@ public class FantasyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/driverPoints", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPointsDriverDTO> getDriverPoints(@RequestParam Integer driverId) {
-        log.info("Coger los puntos del fantasy del piloto " + driverId);
+        log.info("Coger los puntos del fantasy del piloto {}", driverId);
         return this.fantasyPointsMapper.convertFantasyPointsDriverToFantasyPointsDriverDTO(
                 this.fantasyPointsDriverRepository.findByDriverId(driverId));
     }
@@ -163,7 +163,7 @@ public class FantasyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/teamPrice", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceTeamDTO> getTeamPrice(@RequestParam Integer teamId) {
-        log.info("Coger los precios del fantasy del equipo " + teamId);
+        log.info("Coger los precios del fantasy del equipo {}", teamId);
         return this.fantasyPriceMapper
                 .convertFantasyPriceTeamToFantasyPriceTeamDTO(this.fantasyPriceTeamRepository.findByTeamId(teamId));
     }
@@ -172,7 +172,7 @@ public class FantasyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/teamPoints", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPointsTeamDTO> getTeamPoints(@RequestParam Integer teamId) {
-        log.info("Coger los puntos del fantasy del equipo " + teamId);
+        log.info("Coger los puntos del fantasy del equipo {}", teamId);
         return this.fantasyPointsMapper
                 .convertFantasyPointsTeamToFantasyPointsTeamDTO(this.fantasyPointsTeamRepository.findByTeamId(teamId));
     }

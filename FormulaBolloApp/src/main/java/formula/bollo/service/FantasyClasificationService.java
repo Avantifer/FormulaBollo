@@ -71,7 +71,7 @@ public class FantasyClasificationService {
     @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
     @Transactional(readOnly = true)
     public FantasyClasificationDTO getFantasyClasification(int numberSeason) {
-        log.info("Coger la clasificacion completa del fantasy de la temporada " + numberSeason);
+        log.info("Coger la clasificacion completa del fantasy de la temporada {}", numberSeason);
         List<Race> races = this.raceRepository.findBySeason(numberSeason).stream().sorted(CALENDAR_ORDER).toList();
         List<FantasyClasificationRaceDTO> calendar = new ArrayList<>();
         Map<Long, Integer> raceOrder = new HashMap<>();

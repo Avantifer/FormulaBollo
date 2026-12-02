@@ -39,8 +39,8 @@ public class CacheVersionInterceptor implements HandlerInterceptor {
         try {
             cacheNotifier.publish();
         } catch (RuntimeException e) {
-            log.error("No se pudo publicar la nueva versión de la caché tras " + request.getMethod() + " "
-                    + request.getRequestURI(), e);
+            log.error("No se pudo publicar la nueva versión de la caché tras {} {}", request.getMethod(),
+                    request.getRequestURI(), e);
         }
     }
 }
