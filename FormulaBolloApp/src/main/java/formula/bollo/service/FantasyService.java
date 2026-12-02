@@ -70,8 +70,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class FantasyService {
-    private static final int LOW_PRICE_DRIVER_LIMIT = 10_000_000;
-    private static final int MEDIUM_PRICE_DRIVER_LIMIT = 20_000_000;
     private static final Comparator<Race> CALENDAR_ORDER = Comparator.comparing(Race::getDateStart)
             .thenComparing(Race::getId);
 
@@ -258,8 +256,8 @@ public class FantasyService {
         Set<Long> seen = new HashSet<>();
         for (AdminPricesDTO.Price price : prices) {
             if (price == null || price.id() == null || !allowed.contains(price.id()) || !seen.add(price.id())
-                    || price.price() == null || price.price().compareTo(BigDecimal.valueOf(1_000_000)) < 0
-                    || price.price().compareTo(BigDecimal.valueOf(30_000_000)) > 0
+                    || price.price() == null || price.price().compareTo(BigDecimal.valueOf(Constants.FANTASY_MIN_PRICE)) < 0
+                    || price.price().compareTo(BigDecimal.valueOf(Constants.FANTASY_MAX_PRICE)) > 0
                     || price.price().stripTrailingZeros().scale() > 0)
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Precios inválidos: usa ids de esta temporada sin repetir y precios enteros entre 1.000.000 y 30.000.000");
         }
@@ -569,10 +567,10 @@ public class FantasyService {
         int priceDriver = fantasyPrice.getPrice();
 
         // Los precios se guardan en unidades monetarias, no en millones.
-        if (priceDriver < LOW_PRICE_DRIVER_LIMIT && goodPosition)
+        if (priceDriver < Constants.FANTASY_BONUS_LOW_PRICE_LIMIT && goodPosition)
             points += 8;
 
-        if (priceDriver <= MEDIUM_PRICE_DRIVER_LIMIT && priceDriver >= LOW_PRICE_DRIVER_LIMIT && goodPosition)
+        if (priceDriver <= Constants.FANTASY_BONUS_MEDIUM_PRICE_LIMIT && priceDriver >= Constants.FANTASY_BONUS_LOW_PRICE_LIMIT && goodPosition)
             points += 3;
 
         // Depends on the number of drivers finished the race gives points
@@ -681,33 +679,30 @@ public class FantasyService {
 
         FantasyPointsDriver fantasyPoint = pointsByDriver.get(result.getDriver().getId());
 
-        int maxPrice = 30000000;
-        int minPrice = 1000000;
-
         // Calcular el nuevo precio
         double points = fantasyPoint.getPoints();
 
-        if (price >= 20000000 && points < 7) {
+        if (price >= Constants.FANTASY_DROP_TIER_1_PRICE && points < 7) {
             price = adjustPriceForReduction(price);
-        } else if (price >= 10000000 && points < 5) {
+        } else if (price >= Constants.FANTASY_DROP_TIER_2_PRICE && points < 5) {
             price = adjustPriceForReduction(price);
-        } else if (price >= 6000000 && points <= 3) {
+        } else if (price >= Constants.FANTASY_DROP_TIER_3_PRICE && points <= 3) {
             price = adjustPriceForReduction(price);
-        } else if (price >= 4000000 && points <= 1) {
+        } else if (price >= Constants.FANTASY_DROP_TIER_4_PRICE && points <= 1) {
             price = adjustPriceForReduction(price);
-        } else if (price >= minPrice && points < 1) {
+        } else if (price >= Constants.FANTASY_MIN_PRICE && points < 1) {
             price = adjustPriceForReduction(price);
         } else {
-            price += (int) ((points / 5.0) * minPrice);
+            price += (int) ((points / 5.0) * Constants.FANTASY_PRICE_RISE_PER_FIVE_POINTS);
         }
 
         // Si el nuevo precio es menor que 1, el precio es 1; si es mayor que 30, el
         // precio es 30
-        if (price <= minPrice) {
-            price = minPrice;
+        if (price <= Constants.FANTASY_MIN_PRICE) {
+            price = Constants.FANTASY_MIN_PRICE;
         }
-        if (price >= maxPrice) {
-            price = maxPrice;
+        if (price >= Constants.FANTASY_MAX_PRICE) {
+            price = Constants.FANTASY_MAX_PRICE;
         }
 
         return price;
@@ -722,18 +717,15 @@ public class FantasyService {
      * @return The adjusted price as an integer.
      */
     private int adjustPriceForReduction(int newPrice) {
-        final int PRICE_GROUP_1 = 20000000;
-        final int PRICE_GROUP_2 = 10000000;
-
         final double PRICE_MULTIPLIER_1 = 0.95;
         final double PRICE_MULTIPLIER_2 = 0.90;
         final double PRICE_MULTIPLIER_3 = 0.87;
 
-        if (newPrice >= PRICE_GROUP_1) {
+        if (newPrice >= Constants.FANTASY_DROP_MULTIPLIER_GROUP_1_PRICE) {
             return applyMultiplier(newPrice, PRICE_MULTIPLIER_1);
         }
 
-        if (newPrice >= PRICE_GROUP_2) {
+        if (newPrice >= Constants.FANTASY_DROP_MULTIPLIER_GROUP_2_PRICE) {
             return applyMultiplier(newPrice, PRICE_MULTIPLIER_2);
         }
 
