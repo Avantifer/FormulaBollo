@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Test;
 
 class AccountRecoveryLimitsTest {
     private final AtomicLong time = new AtomicLong();
-    private final AccountAttemptLimiter limiter = new AccountAttemptLimiter(
-            Duration.ofMinutes(15), 10, 30, 3, 20, time::get);
+    private final AccountAttemptLimiter limiter = AccountAttemptLimiter.withDefaults(time::get);
 
     @Test
     void anotherIpCanRecoverAfterTheFirstIpReachesItsThreeRequestLimit() {

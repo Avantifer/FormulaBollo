@@ -39,17 +39,17 @@ public class AccountService {
     private static final Pattern USERNAME = Pattern.compile("^[\\p{L}\\p{N}_ .-]{3,25}$");
     private static final Pattern INVISIBLE_LETTERS = Pattern.compile("[\u115F\u1160\u3164\uFFA0]");
     private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*$");
-    private AccountAttemptLimiter attemptLimiter = new AccountAttemptLimiter(Duration.ofMinutes(15), 10, 30, 3, 20, System::nanoTime);
+    private AccountAttemptLimiter attemptLimiter = AccountAttemptLimiter.withDefaults(System::nanoTime);
 
     @Autowired
-    void configureAttemptLimits(@Value("${account.rate-limit.window:PT15M}") String window,
-            @Value("${account.rate-limit.login-account:10}") int loginAccount,
-            @Value("${account.rate-limit.login-ip:30}") int loginIp,
-            @Value("${account.rate-limit.recovery-email:3}") int recoveryEmail,
-            @Value("${account.rate-limit.recovery-ip:20}") int recoveryIp,
-            @Value("${account.rate-limit.recovery-email-total:10}") int recoveryEmailTotal,
-            @Value("${account.rate-limit.login-account-total:50}") int loginAccountTotal,
-            @Value("${account.rate-limit.register-ip:10}") int registerIp) {
+    void configureAttemptLimits(@Value("${account.rate-limit.window:" + AccountAttemptLimiter.DEFAULT_WINDOW + "}") String window,
+            @Value("${account.rate-limit.login-account:" + AccountAttemptLimiter.DEFAULT_LOGIN_ACCOUNT + "}") int loginAccount,
+            @Value("${account.rate-limit.login-ip:" + AccountAttemptLimiter.DEFAULT_LOGIN_IP + "}") int loginIp,
+            @Value("${account.rate-limit.recovery-email:" + AccountAttemptLimiter.DEFAULT_RECOVERY_EMAIL + "}") int recoveryEmail,
+            @Value("${account.rate-limit.recovery-ip:" + AccountAttemptLimiter.DEFAULT_RECOVERY_IP + "}") int recoveryIp,
+            @Value("${account.rate-limit.recovery-email-total:" + AccountAttemptLimiter.DEFAULT_RECOVERY_EMAIL_TOTAL + "}") int recoveryEmailTotal,
+            @Value("${account.rate-limit.login-account-total:" + AccountAttemptLimiter.DEFAULT_LOGIN_ACCOUNT_TOTAL + "}") int loginAccountTotal,
+            @Value("${account.rate-limit.register-ip:" + AccountAttemptLimiter.DEFAULT_REGISTER_IP + "}") int registerIp) {
         attemptLimiter = new AccountAttemptLimiter(Duration.parse(window), loginAccount, loginIp, recoveryEmail, recoveryIp,
                 recoveryEmailTotal, loginAccountTotal, registerIp, System::nanoTime);
     }

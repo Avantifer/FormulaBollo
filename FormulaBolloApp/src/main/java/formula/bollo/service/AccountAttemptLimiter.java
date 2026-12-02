@@ -16,8 +16,14 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 
 class AccountAttemptLimiter {
-    private static final int DEFAULT_RECOVERY_EMAIL_TOTAL = 10;
-    private static final int DEFAULT_LOGIN_ACCOUNT_TOTAL = 50;
+    static final String DEFAULT_WINDOW = "PT15M";
+    static final int DEFAULT_LOGIN_ACCOUNT = 10;
+    static final int DEFAULT_LOGIN_IP = 30;
+    static final int DEFAULT_RECOVERY_EMAIL = 3;
+    static final int DEFAULT_RECOVERY_IP = 20;
+    static final int DEFAULT_RECOVERY_EMAIL_TOTAL = 10;
+    static final int DEFAULT_LOGIN_ACCOUNT_TOTAL = 50;
+    static final int DEFAULT_REGISTER_IP = 10;
 
     private final Cache<String, Attempts> loginAccounts;
     private final Cache<String, AtomicReference<LoginDelay>> loginAccountTotals;
@@ -39,27 +45,8 @@ class AccountAttemptLimiter {
     private final ReentrantLock[] loginLocks = new ReentrantLock[64];
     private final ReentrantLock recoveryLock = new ReentrantLock();
 
-    AccountAttemptLimiter(Duration window, int loginAccountLimit, int loginIpLimit,
-            int recoveryEmailLimit, int recoveryIpLimit, LongSupplier ticker) {
-        this(window, loginAccountLimit, loginIpLimit, recoveryEmailLimit, recoveryIpLimit,
-                DEFAULT_RECOVERY_EMAIL_TOTAL, ticker);
-    }
-
     // recoveryEmailLimit cuenta por correo+IP (una persona no se bloquea por lo que haga otra);
     // recoveryEmailTotalLimit es el tope del buzon desde todas las IPs, contra el bombardeo de correos.
-    AccountAttemptLimiter(Duration window, int loginAccountLimit, int loginIpLimit,
-            int recoveryEmailLimit, int recoveryIpLimit, int recoveryEmailTotalLimit, LongSupplier ticker) {
-        this(window, loginAccountLimit, loginIpLimit, recoveryEmailLimit, recoveryIpLimit,
-                recoveryEmailTotalLimit, DEFAULT_LOGIN_ACCOUNT_TOTAL, ticker);
-    }
-
-    AccountAttemptLimiter(Duration window, int loginAccountLimit, int loginIpLimit,
-            int recoveryEmailLimit, int recoveryIpLimit, int recoveryEmailTotalLimit,
-            int loginAccountTotalLimit, LongSupplier ticker) {
-        this(window, loginAccountLimit, loginIpLimit, recoveryEmailLimit, recoveryIpLimit,
-                recoveryEmailTotalLimit, loginAccountTotalLimit, 10, ticker);
-    }
-
     AccountAttemptLimiter(Duration window, int loginAccountLimit, int loginIpLimit,
             int recoveryEmailLimit, int recoveryIpLimit, int recoveryEmailTotalLimit,
             int loginAccountTotalLimit, int registerIpLimit, LongSupplier ticker) {
@@ -88,6 +75,12 @@ class AccountAttemptLimiter {
         recoveryEmailIps = cache(window);
         recoveryEmails = cache(window);
         recoveryIps = cache(window);
+    }
+
+    static AccountAttemptLimiter withDefaults(LongSupplier ticker) {
+        return new AccountAttemptLimiter(Duration.parse(DEFAULT_WINDOW), DEFAULT_LOGIN_ACCOUNT, DEFAULT_LOGIN_IP,
+                DEFAULT_RECOVERY_EMAIL, DEFAULT_RECOVERY_IP, DEFAULT_RECOVERY_EMAIL_TOTAL,
+                DEFAULT_LOGIN_ACCOUNT_TOTAL, DEFAULT_REGISTER_IP, ticker);
     }
 
     private <T> Cache<String, T> cache(Duration window) {
