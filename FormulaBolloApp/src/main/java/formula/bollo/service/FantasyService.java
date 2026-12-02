@@ -296,7 +296,7 @@ public class FantasyService {
     private static FantasyInfoDTO fantasyInfo(int totalPoints, int finishedRaces, Integer previousPrice, int price) {
         FantasyInfoDTO info = new FantasyInfoDTO();
         info.setTotalPoints(totalPoints);
-        info.setAveragePoints(finishedRaces != 0 ? totalPoints / finishedRaces : 0);
+        info.setAveragePoints(finishedRaces != 0 ? Math.round(totalPoints * 10.0 / finishedRaces) / 10.0 : 0);
         if (previousPrice != null && previousPrice != 0)
             info.setDifferencePrice((price - previousPrice) / (double) previousPrice * 100);
         return info;
