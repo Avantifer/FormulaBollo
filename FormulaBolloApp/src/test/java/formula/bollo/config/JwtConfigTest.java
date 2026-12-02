@@ -17,6 +17,53 @@ class JwtConfigTest {
     private final JwtConfig jwt = new JwtConfig();
 
     @Test
+    void deviceTokenLastsNinetyDaysSurvivesLogoutAndCannotAuthenticate() {
+        configureSecret();
+        AccountDTO account = account();
+        String token = jwt.generateDeviceToken(account);
+        var claims = jwt.extractAllClaims(token);
+        assertEquals("device", claims.get("purpose", String.class));
+        assertEquals(90 * 24 * 60, JwtConfig.DEVICE_TOKEN_VALIDITY);
+        assertEquals(7776000000L, claims.getExpiration().getTime() - claims.getIssuedAt().getTime());
+        assertNull(claims.get("tv"));
+        account.setTokenVersion(1);
+        assertTrue(jwt.isValidDeviceToken(token, account));
+        assertFalse(jwt.validateToken(token, new AccountUserDetails(
+                new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 1), java.util.List.of())));
+        account.setPassword("nuevo hash");
+        assertFalse(jwt.isValidDeviceToken(token, account));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"garbage", "signature", "expired", "session", "recovery", "username",
+            "expiration", "fingerprint", "nullAccount", "nullPassword", "nullUsername", "wrongType"})
+    void invalidDeviceTokensReturnFalseWithoutThrowing(String invalid) {
+        configureSecret();
+        AccountDTO account = account();
+        var claims = new java.util.HashMap<String, Object>(jwt.extractAllClaims(jwt.generateDeviceToken(account)));
+        if (invalid == null || invalid.isEmpty() || "garbage".equals(invalid)) {
+            assertFalse(jwt.isValidDeviceToken(invalid, account));
+            return;
+        }
+        switch (invalid) {
+            case "expired" -> claims.put("exp", java.util.Date.from(java.time.Instant.now().minusSeconds(1)));
+            case "session", "recovery" -> claims.put("purpose", invalid);
+            case "username" -> claims.put("sub", "otra");
+            case "expiration" -> claims.remove("exp");
+            case "fingerprint" -> claims.put("credentialFingerprint", "otro hash");
+            case "nullAccount" -> account = null;
+            case "nullPassword" -> account.setPassword(null);
+            case "nullUsername" -> account.setUsername(null);
+            case "wrongType" -> claims.put("purpose", java.util.List.of("device"));
+        }
+        String token = io.jsonwebtoken.Jwts.builder().claims(claims).signWith("signature".equals(invalid)
+                ? io.jsonwebtoken.security.Keys.hmacShaKeyFor("x".repeat(64).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                : jwt.getKey()).compact();
+        assertFalse(jwt.isValidDeviceToken(token, account));
+    }
+
+    @Test
     void confirmationTokenLastsFortyEightHoursAndCannotAuthenticate() {
         configureSecret();
         String token = jwt.generateConfirmationToken(account());

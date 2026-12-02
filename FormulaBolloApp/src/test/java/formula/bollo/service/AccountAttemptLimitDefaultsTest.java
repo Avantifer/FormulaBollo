@@ -65,8 +65,8 @@ class AccountAttemptLimitDefaultsTest {
     void loginAccountDefaultIsTenAndWindowIsFifteenMinutes(Builder builder) {
         try (var fixture = build(builder)) {
             var limiter = fixture.limiter();
-            for (int i = 0; i < 10; i++) assertEquals(401, limiter.login("account", "ip", AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
-            var blocked = limiter.login("account", "ip", AccountAttemptLimitDefaultsTest::failure);
+            for (int i = 0; i < 10; i++) assertEquals(401, limiter.login("account", "ip", null, () -> false, AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
+            var blocked = limiter.login("account", "ip", null, () -> false, AccountAttemptLimitDefaultsTest::failure);
             assertEquals(429, blocked.getStatusCode().value());
             assertEquals("900", blocked.getHeaders().getFirst("Retry-After"));
         }
@@ -77,8 +77,8 @@ class AccountAttemptLimitDefaultsTest {
     void loginIpDefaultIsThirty(Builder builder) {
         try (var fixture = build(builder)) {
             var limiter = fixture.limiter();
-            for (int i = 0; i < 30; i++) assertEquals(401, limiter.login("user" + i, "ip", AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
-            assertEquals(429, limiter.login("another-user", "ip", AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
+            for (int i = 0; i < 30; i++) assertEquals(401, limiter.login("user" + i, "ip", null, () -> false, AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
+            assertEquals(429, limiter.login("another-user", "ip", null, () -> false, AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
         }
     }
 
@@ -117,9 +117,9 @@ class AccountAttemptLimitDefaultsTest {
     void loginAccountTotalDefaultAllowsFiftyFailuresThenDelays(Builder builder) {
         try (var fixture = build(builder)) {
             var limiter = fixture.limiter();
-            for (int i = 0; i < 49; i++) assertEquals(401, limiter.login("account", "ip" + i, AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
-            assertEquals(401, limiter.login("account", "ip49", AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
-            var blocked = limiter.login("account", "new-ip", AccountAttemptLimitDefaultsTest::failure);
+            for (int i = 0; i < 49; i++) assertEquals(401, limiter.login("account", "ip" + i, null, () -> false, AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
+            assertEquals(401, limiter.login("account", "ip49", null, () -> false, AccountAttemptLimitDefaultsTest::failure).getStatusCode().value());
+            var blocked = limiter.login("account", "new-ip", null, () -> false, AccountAttemptLimitDefaultsTest::failure);
             assertEquals(429, blocked.getStatusCode().value());
             assertEquals("1", blocked.getHeaders().getFirst("Retry-After"));
         }

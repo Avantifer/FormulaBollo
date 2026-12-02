@@ -29,6 +29,7 @@ describe('AuthJWTService session validation', () => {
     it(`${method} leaves no private Fantasy data persisted and preserves public data`, () => {
       const cache = TestBed.inject(CacheService);
       localStorage.setItem('auth', sessionToken(Date.now() / 1000 + 60));
+      localStorage.setItem('device', 'remembered-device');
       cache.updateVersion(1);
       cache.getOrLoad('allDrivers-1', () => of([1])).subscribe();
       const election = jasmine.createSpy('election');
@@ -43,6 +44,7 @@ describe('AuthJWTService session validation', () => {
       auth[method]();
       if (method === 'logOut') TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/account/logout')).flush('ok');
       expect(localStorage.getItem('auth')).toBeNull();
+      expect(localStorage.getItem('device')).toBe('remembered-device');
       expect(auth.isUserLogged).toBeFalse();
       expect(Array.from(cache.getCache().keys())).toEqual(['allDrivers-1']);
       jasmine.clock().tick(300);

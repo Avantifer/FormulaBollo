@@ -132,6 +132,56 @@ class JwtHttpSecurityTest {
     String confirmation(Account account) { return jwt.generateConfirmationToken(mapper.accountToAccountDTO(account)); }
 
     @Test
+    void deviceTokenCannotBeUsedAsASessionOrRecoveryBearer() throws Exception {
+        String token = jwt.generateDeviceToken(mapper.accountToAccountDTO(user));
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(change(token)).andExpect(status().isUnauthorized());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void loginExposesDeviceTokenToTheAllowedFrontendOrigin() throws Exception {
+        mvc.perform(route("POST", "/account/login").header("Origin", "https://formulabollo.es")
+                .content("{\"username\":\"ana\",\"password\":\"old\",\"admin\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(header().exists(JwtConfig.DEVICE_TOKEN_HEADER))
+                .andExpect(header().string("Access-Control-Expose-Headers", JwtConfig.DEVICE_TOKEN_HEADER));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"changePassword", "deleteMe"})
+    void sensitiveActionsFromANewIpWorkWithADeviceDuringAccountDelay(String action) throws Exception {
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "configureAttemptLimits",
+                "PT15M", 10, 30, 3, 20, 10, 2, 10);
+        Object limiter = org.springframework.test.util.ReflectionTestUtils.getField(service, "attemptLimiter");
+        org.springframework.test.util.ReflectionTestUtils.setField(limiter, "ticker", (java.util.function.LongSupplier) () -> 0L);
+        String device = jwt.generateDeviceToken(mapper.accountToAccountDTO(user));
+        String session = session(user);
+        for (int i = 0; i < 2; i++) {
+            String ip = "attack-" + i;
+            mvc.perform(route("POST", "/account/login").with(request -> { request.setRemoteAddr(ip); return request; })
+                    .content("{\"username\":\"ana\",\"password\":\"wrong\",\"admin\":0}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        var request = "changePassword".equals(action)
+                ? route("POST", "/account/changePassword").content("{\"password\":\"new-password\",\"currentPassword\":\"old\"}")
+                : route("DELETE", "/account/me").content("{\"currentPassword\":\"old\"}");
+        request.header("Authorization", "Bearer " + session)
+                .with(http -> { http.setRemoteAddr("new-ip"); return http; });
+        mvc.perform(request).andExpect(status().isTooManyRequests());
+        var response = mvc.perform(request.header(JwtConfig.DEVICE_TOKEN_HEADER, device))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        if ("changePassword".equals(action)) {
+            assertTrue(jwt.isValidDeviceToken(response.getHeader(JwtConfig.DEVICE_TOKEN_HEADER), mapper.accountToAccountDTO(user)));
+            assertFalse(jwt.isValidDeviceToken(device, mapper.accountToAccountDTO(user)));
+        } else {
+            assertNull(response.getHeader(JwtConfig.DEVICE_TOKEN_HEADER));
+            assertNotNull(user.getDeletedAt());
+        }
+    }
+
+    @Test
     void registrationCreatesUnconfirmedAccountAndSendsConfirmationLink() throws Exception {
         String token = mvc.perform(route("POST", "/account/register")
                 .content("{\"username\":\"new\",\"password\":\"secret123\",\"email\":\"new@example.com\",\"admin\":0}"))

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import formula.bollo.model.AccountDTO;
 import formula.bollo.config.JwtRequestFilter;
+import formula.bollo.config.JwtConfig;
 import formula.bollo.service.AccountService;
 import formula.bollo.utils.Constants;
 
@@ -38,7 +39,7 @@ public class AccountController {
     @PostMapping(path = "/login", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> login(@RequestBody AccountDTO accountDTO, HttpServletRequest request) {
         log.info("Solicitud de login");
-        return this.accountService.login(accountDTO, request.getRemoteAddr());
+        return this.accountService.login(accountDTO, request.getRemoteAddr(), request.getHeader(JwtConfig.DEVICE_TOKEN_HEADER));
     }
 
     @Operation(summary = "Register account", tags = Constants.TAG_ACCOUNT)
@@ -54,7 +55,8 @@ public class AccountController {
             Principal principal, HttpServletRequest httpRequest) {
         log.info("Solicitud de cambio de contraseña");
         return this.accountService.changePassword(principal, request.password(), request.currentPassword(),
-                (String) httpRequest.getAttribute(JwtRequestFilter.TOKEN_PURPOSE), httpRequest.getRemoteAddr());
+                (String) httpRequest.getAttribute(JwtRequestFilter.TOKEN_PURPOSE), httpRequest.getRemoteAddr(),
+                httpRequest.getHeader(JwtConfig.DEVICE_TOKEN_HEADER));
     }
 
     public record PasswordChangeRequest(String password, String currentPassword) {
@@ -101,7 +103,8 @@ public class AccountController {
     @DeleteMapping(path = "/me", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> deleteMe(@RequestBody DeletionRequest body, Principal principal, HttpServletRequest request) {
         return accountService.deleteMe(principal, body.currentPassword(),
-                (String) request.getAttribute(JwtRequestFilter.TOKEN_PURPOSE), request.getRemoteAddr());
+                (String) request.getAttribute(JwtRequestFilter.TOKEN_PURPOSE), request.getRemoteAddr(),
+                request.getHeader(JwtConfig.DEVICE_TOKEN_HEADER));
     }
 
     public record DeletionRequest(String currentPassword) {
