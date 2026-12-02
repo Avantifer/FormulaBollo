@@ -13,6 +13,7 @@ import formula.bollo.mapper.ResultMapper;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.DriverRepository;
 import formula.bollo.repository.SeasonRepository;
+import formula.bollo.service.RaceCloseService;
 import formula.bollo.service.ResultService;
 import formula.bollo.service.StatisticsService;
 
@@ -23,7 +24,7 @@ class PublicStatisticsValidationTest {
     final StatisticsRequestValidator validator = new StatisticsRequestValidator(
             mock(SeasonRepository.class), drivers);
     final StatisticsController statistics = new StatisticsController(stats, validator);
-    final ResultController result = new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), results, validator);
+    final ResultController result = new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), results, validator, mock(RaceCloseService.class));
 
     @Test
     void invalidNamesNeverReachStatistics() throws Exception {

@@ -344,6 +344,17 @@ public class FantasyService {
                 HttpStatusCode.valueOf(200));
     }
 
+    @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
+    @Transactional
+    public void deleteDriverTeamPoints(int raceId) {
+        List<FantasyPointsDriver> driverPoints = fantasyPointsDriverRepository.findByRaceId(raceId);
+        List<FantasyPointsTeam> teamPoints = fantasyPointsTeamRepository.findByRaceId(raceId);
+        fantasyPointsDriverRepository.deleteAll(driverPoints);
+        fantasyPointsTeamRepository.deleteAll(teamPoints);
+        fantasyPointsDriverRepository.flush();
+        fantasyPointsTeamRepository.flush();
+    }
+
     /**
      * Saves the fantasy prices for both drivers and teams for the next race based
      * on the current race results.

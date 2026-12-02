@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import formula.bollo.entity.Race;
 import formula.bollo.model.RaceCloseDTO;
 import formula.bollo.model.RaceDTO;
 import formula.bollo.utils.Constants;
@@ -44,6 +45,15 @@ public class RaceCloseService {
         completeStep(fantasyService.saveDriverTeamPoints(race.getId().intValue()));
         completeStep(fantasyService.saveDriverTeamPrices(race.getId().intValue()));
         return new ResponseEntity<>("Carrera cerrada correctamente", Constants.HEADERS_TEXT_PLAIN, HttpStatus.OK);
+    }
+
+    @Transactional
+    public ResponseEntity<String> reopenRace(int raceId) {
+        Race race = fantasyService.requireCurrentSeasonRace(raceId);
+        ResponseEntity<String> response = resultService.deleteResults(raceId);
+        fantasyService.deleteDriverTeamPoints(raceId);
+        race.setFinished(0);
+        return response;
     }
 
     private void completeStep(ResponseEntity<String> response) {
