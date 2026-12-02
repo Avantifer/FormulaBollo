@@ -93,6 +93,7 @@ describe('Fantasy home helpers', () => {
 
   it('formats numbers with thousands separators and race dates in Spanish', () => {
     expect(formatNumber(6647)).toBe('6.647');
+    expect(formatNumber(-6647)).toBe('-6.647');
     expect(formatNumber(999)).toBe('999');
     expect(formatNumber(1234567)).toBe('1.234.567');
     const date = new Date('2024-11-10T18:00:00Z');

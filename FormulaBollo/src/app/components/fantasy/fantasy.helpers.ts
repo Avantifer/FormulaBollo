@@ -93,7 +93,7 @@ export function upcomingRaces(season: FantasySeason, races: Race[], limit = 4): 
 }
 
 export function formatNumber(value: number): string {
-  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return value.toLocaleString('de-DE');
 }
 
 export function formatRaceDay(date: Date): string {

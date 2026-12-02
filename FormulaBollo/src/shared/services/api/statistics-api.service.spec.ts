@@ -64,15 +64,27 @@ describe('StatisticsApiService', () => {
   });
 
   it('shares pending and completed requests per season and retries failures', () => {
-    service.getOverview(0).subscribe();
-    service.getOverview(0).subscribe();
-    http.expectOne(request => request.params.get('season') === '0').flush(statisticsFixture());
-    service.getOverview(0).subscribe();
+    const first = jasmine.createSpy('first pending subscriber');
+    const second = jasmine.createSpy('second pending subscriber');
+    const cached = jasmine.createSpy('cached subscriber');
+    const error = jasmine.createSpy('error');
+    const retried = jasmine.createSpy('retry subscriber');
+    const totalResponse = statisticsFixture(0);
+    const seasonResponse = statisticsFixture(2);
+    service.getOverview(0).subscribe(first);
+    service.getOverview(0).subscribe(second);
+    http.expectOne(request => request.params.get('season') === '0').flush(totalResponse);
+    expect(first).toHaveBeenCalledOnceWith(totalResponse);
+    expect(second).toHaveBeenCalledOnceWith(totalResponse);
+    service.getOverview(0).subscribe(cached);
     http.expectNone(request => request.params.get('season') === '0');
-    service.getOverview(2).subscribe({ error: () => undefined });
+    expect(cached).toHaveBeenCalledOnceWith(totalResponse);
+    service.getOverview(2).subscribe({ error });
     http.expectOne(request => request.params.get('season') === '2').flush({}, { status: 500, statusText: 'Error' });
-    service.getOverview(2).subscribe();
-    http.expectOne(request => request.params.get('season') === '2').flush(statisticsFixture(2));
+    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ status: 500 }));
+    service.getOverview(2).subscribe(retried);
+    http.expectOne(request => request.params.get('season') === '2').flush(seasonResponse);
+    expect(retried).toHaveBeenCalledOnceWith(seasonResponse);
   });
 
   it('cancels HTTP when its last subscriber unsubscribes', () => {

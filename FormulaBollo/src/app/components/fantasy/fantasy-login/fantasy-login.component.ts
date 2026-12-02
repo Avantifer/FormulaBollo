@@ -121,7 +121,7 @@ export class FantasyLoginComponent {
         this.pending.set(false);
         localStorage.setItem('auth', token);
         this.messageInfoService.showSuccess('Has iniciado sesión correctamente.');
-        this.router.navigate(['/fantasy']);
+        void this.router.navigate(['/fantasy']);
       },
       error: error => {
         this.pending.set(false);

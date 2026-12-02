@@ -41,7 +41,7 @@ export class StatuteComponent implements OnDestroy {
       const sections = Array.from(this.element.nativeElement.querySelectorAll<HTMLElement>('section'));
       const header = document.querySelector('app-header header');
       const offset = header ? Math.ceil(header.getBoundingClientRect().height) + 16
-        : parseFloat(getComputedStyle(this.element.nativeElement).getPropertyValue('--statute-offset'));
+        : Number.parseFloat(getComputedStyle(this.element.nativeElement).getPropertyValue('--statute-offset'));
 
       if (typeof IntersectionObserver !== 'undefined') {
         this.observer = new IntersectionObserver(() => {

@@ -165,14 +165,26 @@ describe('Public API cache', () => {
   });
 
   it('separates full lists, pages and sizes', () => {
-    drivers.getAllDrivers(1, 0, 10).subscribe();
-    http.expectOne(r => r.params.get('size') === '10').flush([{ id: 1 }]);
-    drivers.getAllDrivers(1).subscribe();
-    http.expectOne(r => !r.params.has('size')).flush([]);
-    drivers.getAllDrivers(1, 1, 10).subscribe();
-    http.expectOne(r => r.params.get('page') === '1').flush([]);
-    drivers.getAllDrivers(1, 0, 20).subscribe();
-    http.expectOne(r => r.params.get('size') === '20').flush([]);
+    const firstPage = jasmine.createSpy('first page');
+    const fullList = jasmine.createSpy('full list');
+    const secondPage = jasmine.createSpy('second page');
+    const largerPage = jasmine.createSpy('larger page');
+    const firstPayload = [{ id: 1 }];
+    const fullPayload = [{ id: 2 }];
+    const secondPayload = [{ id: 3 }];
+    const largerPayload = [{ id: 4 }];
+    drivers.getAllDrivers(1, 0, 10).subscribe(firstPage);
+    http.expectOne(r => r.params.get('size') === '10').flush(firstPayload);
+    drivers.getAllDrivers(1).subscribe(fullList);
+    http.expectOne(r => !r.params.has('size')).flush(fullPayload);
+    drivers.getAllDrivers(1, 1, 10).subscribe(secondPage);
+    http.expectOne(r => r.params.get('page') === '1').flush(secondPayload);
+    drivers.getAllDrivers(1, 0, 20).subscribe(largerPage);
+    http.expectOne(r => r.params.get('size') === '20').flush(largerPayload);
+    expect(firstPage).toHaveBeenCalledOnceWith(firstPayload);
+    expect(fullList).toHaveBeenCalledOnceWith(fullPayload);
+    expect(secondPage).toHaveBeenCalledOnceWith(secondPayload);
+    expect(largerPage).toHaveBeenCalledOnceWith(largerPayload);
   });
 
   it('shares twenty concurrent selector requests', () => {
@@ -184,19 +196,33 @@ describe('Public API cache', () => {
 
   it('separates configuration requests by season', () => {
     const api = TestBed.inject(ConfigurationApiService);
-    api.getAllConfigurations(1).subscribe();
-    http.expectOne(r => r.params.get('season') === '1').flush([{ id: 1 }]);
-    api.getAllConfigurations(2).subscribe();
-    http.expectOne(r => r.params.get('season') === '2').flush([]);
-    api.getAllConfigurations().subscribe();
-    http.expectOne(r => !r.params.has('season')).flush([]);
+    const firstSeason = jasmine.createSpy('first season');
+    const secondSeason = jasmine.createSpy('second season');
+    const allSeasons = jasmine.createSpy('all seasons');
+    const firstPayload = [{ id: 1 }];
+    const secondPayload = [{ id: 2 }];
+    const allPayload = [{ id: 3 }];
+    api.getAllConfigurations(1).subscribe(firstSeason);
+    http.expectOne(r => r.params.get('season') === '1').flush(firstPayload);
+    api.getAllConfigurations(2).subscribe(secondSeason);
+    http.expectOne(r => r.params.get('season') === '2').flush(secondPayload);
+    api.getAllConfigurations().subscribe(allSeasons);
+    http.expectOne(r => !r.params.has('season')).flush(allPayload);
+    expect(firstSeason).toHaveBeenCalledOnceWith(firstPayload);
+    expect(secondSeason).toHaveBeenCalledOnceWith(secondPayload);
+    expect(allSeasons).toHaveBeenCalledOnceWith(allPayload);
   });
 
   it('allows retry after a shared request fails', () => {
-    drivers.getAllDrivers(1).subscribe({ error: () => {} });
+    const error = jasmine.createSpy('error');
+    const received = jasmine.createSpy('received');
+    const payload = [{ id: 1 }];
+    drivers.getAllDrivers(1).subscribe({ error });
     http.expectOne(r => r.url.endsWith('/drivers/all')).flush('', { status: 500, statusText: 'Error' });
-    drivers.getAllDrivers(1).subscribe();
-    http.expectOne(r => r.url.endsWith('/drivers/all')).flush([]);
+    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ status: 500 }));
+    drivers.getAllDrivers(1).subscribe(received);
+    http.expectOne(r => r.url.endsWith('/drivers/all')).flush(payload);
+    expect(received).toHaveBeenCalledOnceWith(payload);
   });
 
   it('invalidates every entry in memory and storage without removing the session', () => {

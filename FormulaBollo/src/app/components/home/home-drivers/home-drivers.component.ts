@@ -1,5 +1,5 @@
 import { CacheService } from '../../../../shared/services/cache.service';
-import { Component, inject, signal, WritableSignal } from '@angular/core';
+import { Component, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
 import { Subscription, switchMap, of, map } from 'rxjs';
 import { Driver } from '../../../../shared/models/driver';
@@ -24,7 +24,7 @@ import { Top10DriversComponent } from "./top10-drivers/top10-drivers.component";
 ],
   templateUrl: './home-drivers.component.html'
 })
-export class HomeDriversComponent {
+export class HomeDriversComponent implements OnInit, OnDestroy {
   private readonly cache = inject(CacheService);
   private readonly driverApiService: DriverApiService = inject(DriverApiService);
   private readonly resultApiService: ResultApiService = inject(ResultApiService);

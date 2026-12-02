@@ -108,7 +108,7 @@ export type ComparisonPalette = EvolutionPalette & { flat: string };
 export const MUTED_TEAM_WEIGHT = 0.35;
 
 export function mixHex(team: string, flat: string, weight = MUTED_TEAM_WEIGHT): string {
-  const channel = (hex: string, offset: number) => parseInt(hex.slice(offset, offset + 2), 16);
+  const channel = (hex: string, offset: number) => Number.parseInt(hex.slice(offset, offset + 2), 16);
   return '#' + [1, 3, 5].map(offset => Math.round(channel(team, offset) * weight + channel(flat, offset) * (1 - weight)).toString(16).padStart(2, '0')).join('');
 }
 

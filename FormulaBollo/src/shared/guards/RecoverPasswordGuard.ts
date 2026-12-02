@@ -10,6 +10,6 @@ export const recoverPasswordGuard: CanActivateFn = (route, _state) => {
     return true;
   }
 
-  inject(Router).navigate(['/fantasy']);
+  void inject(Router).navigate(['/fantasy']);
   return false;
 };

@@ -1,5 +1,5 @@
 import { AuthJWTService } from './../../services/authJWT.service';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, Signal, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, Signal, signal, WritableSignal, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { fromEvent } from 'rxjs';
@@ -29,7 +29,7 @@ interface HeaderItem {
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })
-export class HeaderComponent {
+export class HeaderComponent implements OnInit {
   readonly router: Router = inject(Router);
   private readonly themeService: ThemeService = inject(ThemeService);
   private readonly authJWTService: AuthJWTService = inject(AuthJWTService);
@@ -139,6 +139,6 @@ export class HeaderComponent {
     localStorage.removeItem("auth");
     this.authJWTService.isLogged();
     this.messageInfoService.showSuccess(SUCCESS_LOGOUT);
-    this.router.navigate(["fantasy/login"]);
+    void this.router.navigate(["fantasy/login"]);
   }
 }

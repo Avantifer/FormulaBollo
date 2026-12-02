@@ -11,7 +11,7 @@ export const adminGuard: CanActivateFn = () => {
   const token = localStorage.getItem('auth');
 
   if (!authJWTService.isLogged() || !token) {
-    router.navigate(['/fantasy/login']);
+    void router.navigate(['/fantasy/login']);
     return false;
   }
 
@@ -19,7 +19,7 @@ export const adminGuard: CanActivateFn = () => {
     return true;
   }
 
-  router.navigate(['/']);
+  void router.navigate(['/']);
   messageInfoService.showError(WARNING_NO_ADMIN, null);
   return false;
 };

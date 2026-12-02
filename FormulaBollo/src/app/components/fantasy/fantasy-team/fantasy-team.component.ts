@@ -563,7 +563,7 @@ export class FantasyTeamComponent implements OnDestroy {
         ...current,
         loading: false,
         points: points.length ? build(points, entry => entry.points!) : null,
-        prices: prices.length ? build(prices, entry => parseFloat(entry.price!.toFixed(2))) : null,
+        prices: prices.length ? build(prices, entry => Number.parseFloat(entry.price!.toFixed(2))) : null,
         best: points.length ? Math.max(...points.map(entry => entry.points!)) : 0,
         average: points.length ? points.reduce((total, entry) => total + entry.points!, 0) / points.length : 0,
         start: prices.length ? prices[0].price! : 0,

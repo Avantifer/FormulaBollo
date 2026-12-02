@@ -1,5 +1,5 @@
 import { CacheService } from '../../../shared/services/cache.service';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, signal, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, signal, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RaceDatePipe } from '../../../shared/pipes/raceDate.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -30,7 +30,7 @@ type ResultsTab = 'Pilotos' | 'Equipos' | 'Penalizaciones';
   templateUrl: './results.component.html',
   styleUrl: './results.component.scss'
 })
-export class ResultsComponent {
+export class ResultsComponent implements AfterViewInit, OnDestroy {
   private readonly cache = inject(CacheService);
   @ViewChild(SelectRacesComponent) selectRacesComponent!: SelectRacesComponent;
   @ViewChild(SelectSeasonsComponent) selectSeasonComponent!: SelectSeasonsComponent;

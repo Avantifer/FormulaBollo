@@ -1,6 +1,6 @@
 import { CacheService } from '../../../../shared/services/cache.service';
 import { UtilsService } from './../../../../shared/services/utils.service';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { Team } from '../../../../shared/models/team';
 import { Subscription } from 'rxjs';
 import { RouterModule } from '@angular/router';
@@ -22,7 +22,7 @@ import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';
 ],
   templateUrl: './home-teams.component.html'
 })
-export class HomeTeamsComponent {
+export class HomeTeamsComponent implements OnInit, OnDestroy {
   private readonly cache = inject(CacheService);
   private readonly teamApiService: TeamApiService = inject(TeamApiService);
   private readonly utilsService: UtilsService = inject(UtilsService);

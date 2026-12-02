@@ -10,6 +10,6 @@ export const fantasyTeamGuard: CanActivateFn = () => {
   }
 
   inject(MessageInfoService).showWarn(WARNING_NO_LOGIN);
-  inject(Router).navigate(['/fantasy/login']);
+  void inject(Router).navigate(['/fantasy/login']);
   return false;
 };

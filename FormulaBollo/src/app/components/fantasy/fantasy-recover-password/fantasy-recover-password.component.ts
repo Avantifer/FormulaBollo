@@ -58,7 +58,7 @@ export class FantasyRecoverPasswordComponent {
       next: response => {
         this.pending.set(false);
         this.messageInfoService.showSuccess(response);
-        this.router.navigate(['/fantasy/login']);
+        void this.router.navigate(['/fantasy/login']);
       },
       error: error => {
         this.pending.set(false);
