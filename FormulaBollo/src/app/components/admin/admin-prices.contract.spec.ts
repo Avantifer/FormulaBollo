@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -10,6 +10,7 @@ import { environment } from '../../../environments/environment';
 import { SelectRacesComponent } from '../../../shared/components/select-races/select-races.component';
 import { Race } from '../../../shared/models/race';
 import { AuthJWTService } from '../../../shared/services/authJWT.service';
+import { authInterceptor } from '../../../shared/services/auth.interceptor';
 import { CacheService } from '../../../shared/services/cache.service';
 import { ImageService } from '../../../shared/services/image.service';
 import { routes } from '../../app.routes';
@@ -40,7 +41,7 @@ describe('Precios Fantasy through the real admin routes and HTTP backend', () =>
     harness = undefined;
     await TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(),
+        provideZonelessChangeDetection(), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
         provideRouter(routes), MessageService,
         { provide: AuthJWTService, useValue: { isLogged: () => true, checkAdmin: () => true } },
         { provide: ImageService, useValue: { getImageUrl: () => 'assets/test.png' } },
