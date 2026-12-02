@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import org.springframework.http.HttpHeaders;
@@ -28,6 +29,7 @@ class AccountAttemptLimiter {
     private final Cache<String, Attempts> loginAccounts;
     private final Cache<String, AtomicReference<LoginDelay>> loginAccountTotals;
     private final Cache<String, Boolean> trustedLoginIps;
+    private final Cache<String, Attempts> deviceAttempts;
     private final Cache<String, Attempts> registerIps;
     private final Cache<String, Attempts> loginIps;
     private final Cache<String, Attempts> recoveryEmailIps;
@@ -70,6 +72,7 @@ class AccountAttemptLimiter {
         loginAccounts = cache(window);
         loginAccountTotals = cache(window);
         trustedLoginIps = cache(Duration.ofDays(30));
+        deviceAttempts = cache(window);
         registerIps = cache(window);
         loginIps = cache(window);
         recoveryEmailIps = cache(window);
@@ -91,7 +94,8 @@ class AccountAttemptLimiter {
     // La comprobacion y el registro del fallo se serializan para cada IP.
     // ReentrantLock y no synchronized: aqui dentro se consulta la BD y se hace BCrypt, y en Java 21
     // un synchronized fija el hilo virtual al hilo del sistema mientras espera.
-    ResponseEntity<String> login(String username, String ip, Supplier<ResponseEntity<String>> authenticate) {
+    ResponseEntity<String> login(String username, String ip, String deviceToken, BooleanSupplier verifyDevice,
+            Supplier<ResponseEntity<String>> authenticate) {
         ReentrantLock lock = loginLocks[(ip.hashCode() & Integer.MAX_VALUE) % loginLocks.length];
         lock.lock();
         try {
@@ -102,7 +106,7 @@ class AccountAttemptLimiter {
             if (retry > 0) {
                 return limited(retry);
             }
-            if (trustedLoginIps.getIfPresent(accountKey) == null) {
+            if (trustedLoginIps.getIfPresent(accountKey) == null && !claimDeviceAttempt(normalizedUsername, deviceToken, verifyDevice)) {
                 retry = claimLoginAttempt(normalizedUsername);
                 if (retry > 0) return limited(retry);
             }
@@ -110,6 +114,7 @@ class AccountAttemptLimiter {
             if (response.getStatusCode().is2xxSuccessful()) {
                 loginAccounts.invalidate(accountKey);
                 trustedLoginIps.put(accountKey, true);
+                if (deviceToken != null) deviceAttempts.invalidate(normalizedUsername + '\0' + deviceToken);
             } else if (response.getStatusCode().value() == 401) {
                 increment(loginAccounts, accountKey);
                 recordAccountFailure(normalizedUsername);
@@ -119,6 +124,15 @@ class AccountAttemptLimiter {
         } finally {
             lock.unlock();
         }
+    }
+
+    private boolean claimDeviceAttempt(String username, String token, BooleanSupplier verifyDevice) {
+        AtomicReference<LoginDelay> total = loginAccountTotals.getIfPresent(username);
+        if (total == null || total.get().failures() < loginAccountTotalLimit || token == null) return false;
+        if (!verifyDevice.getAsBoolean()) return false;
+        // Se reclama antes de autenticar: otras IPs comparten el presupuesto de la misma cuenta y token.
+        return deviceAttempts.get(username + '\0' + token, ignored -> new Attempts(ticker.getAsLong()))
+                .count.incrementAndGet() <= loginAccountLimit;
     }
 
     // Se llama tras validar los datos; la consulta y el guardado quedan fuera del lock.

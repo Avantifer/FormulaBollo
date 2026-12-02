@@ -66,13 +66,13 @@ class AccountControllerTest {
     void changePasswordWithOwnTokenIsAllowed() {
         Principal principal = () -> "ana";
         var request = new MockHttpServletRequest();
-        when(accountService.changePassword(principal, "nueva123", "actual123", null, request.getRemoteAddr()))
+        when(accountService.changePassword(principal, "nueva123", "actual123", null, request.getRemoteAddr(), null))
                 .thenReturn(ResponseEntity.ok("ok"));
 
         ResponseEntity<String> response = accountController.changePassword(
                 new AccountController.PasswordChangeRequest("nueva123", "actual123"), principal, request);
 
         assertEquals(200, response.getStatusCode().value());
-        verify(accountService).changePassword(principal, "nueva123", "actual123", null, request.getRemoteAddr());
+        verify(accountService).changePassword(principal, "nueva123", "actual123", null, request.getRemoteAddr(), null);
     }
 }

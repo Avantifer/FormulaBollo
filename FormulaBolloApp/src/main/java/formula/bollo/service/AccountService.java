@@ -94,9 +94,10 @@ public class AccountService {
      * @return ResponseEntity containing the JWT token if authentication is
      *         successful.
      */
-    public ResponseEntity<String> login(AccountDTO accountDTO, String remoteAddress) {
+    public ResponseEntity<String> login(AccountDTO accountDTO, String remoteAddress, String deviceToken) {
         String username = accountDTO == null ? null : accountDTO.getUsername();
-        ResponseEntity<String> response = attemptLimiter.login(username, remoteAddress,
+        ResponseEntity<String> response = attemptLimiter.login(username, remoteAddress, deviceToken,
+                () -> validDeviceForUsername(deviceToken, username),
                 () -> authenticate(accountDTO));
         if (response.getStatusCode().value() == 401 || response.getStatusCode().value() == 429) {
             String maskedUsername = username == null ? "***" : username.substring(0, Math.min(2, username.length())) + "***";
@@ -108,6 +109,24 @@ public class AccountService {
 
     private static String singleLine(String value) {
         return value == null ? "" : value.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ");
+    }
+
+    private boolean validDeviceForUsername(String token, String username) {
+        if (username == null || !jwtConfig.isValidDeviceToken(token)) return false;
+        List<Account> accounts = accountRepository.findByUsername(username);
+        return !accounts.isEmpty() && validDevice(token, accounts.getFirst());
+    }
+
+    private boolean validDevice(String token, Account account) {
+        return account.getDeletedAt() == null
+                && jwtConfig.isValidDeviceToken(token, accountMapper.accountToAccountDTO(account));
+    }
+
+    private ResponseEntity<String> withDeviceToken(String body, AccountDTO account) {
+        String deviceToken = jwtConfig.generateDeviceToken(account);
+        var response = ResponseEntity.ok();
+        if (deviceToken != null) response.header(JwtConfig.DEVICE_TOKEN_HEADER, deviceToken);
+        return response.body(body);
     }
 
     private ResponseEntity<String> authenticate(AccountDTO accountDTO) {
@@ -125,7 +144,7 @@ public class AccountService {
         AccountDTO adminDTO = this.accountMapper.accountToAccountDTO(account.get(0));
         String token = jwtConfig.generateToken(adminDTO);
 
-        return new ResponseEntity<>(token, HttpStatusCode.valueOf(200));
+        return withDeviceToken(token, adminDTO);
     }
 
     /**
@@ -227,7 +246,8 @@ public class AccountService {
     }
 
     @Transactional
-    public ResponseEntity<String> deleteMe(Principal principal, String currentPassword, String purpose, String remoteAddress) {
+    public ResponseEntity<String> deleteMe(Principal principal, String currentPassword, String purpose, String remoteAddress,
+            String deviceToken) {
         if (principal == null || !"session".equals(purpose)) return ResponseEntity.status(403).build();
         if (currentPassword == null || currentPassword.isBlank()) {
             return ResponseEntity.badRequest().body("La contraseña actual es obligatoria");
@@ -237,7 +257,7 @@ public class AccountService {
         if (accounts.isEmpty()) return ResponseEntity.status(403).build();
         Account account = accounts.getFirst();
         if (account.getDeletedAt() != null) return ResponseEntity.ok("Cuenta eliminada");
-        ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account, remoteAddress);
+        ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account, remoteAddress, deviceToken);
         if (!checked.getStatusCode().is2xxSuccessful()) return checked;
         if (account.getAdmin() == 1) {
             return ResponseEntity.status(403).body("Las cuentas de administrador no se pueden eliminar desde aquí");
@@ -280,7 +300,7 @@ public class AccountService {
      *         failed.
      */
     public ResponseEntity<String> changePassword(Principal principal, String password, String currentPassword,
-            String purpose, String remoteAddress) {
+            String purpose, String remoteAddress, String deviceToken) {
         if (!validNewPassword(password)) {
             return ResponseEntity.badRequest().body("La contraseña debe tener al menos 8 caracteres");
         }
@@ -297,14 +317,14 @@ public class AccountService {
         }
 
         if (!recovery) {
-            ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account.get(0), remoteAddress);
+            ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account.get(0), remoteAddress, deviceToken);
             if (!checked.getStatusCode().is2xxSuccessful()) return checked;
         }
 
         account.get(0).setPassword(passwordEncoder.encode(password));
         accountRepository.save(account.get(0));
 
-        return new ResponseEntity<>("Se ha cambiado la contraseña correctamente", HttpStatusCode.valueOf(200));
+        return withDeviceToken("Se ha cambiado la contraseña correctamente", accountMapper.accountToAccountDTO(account.get(0)));
     }
 
     /**
@@ -350,8 +370,10 @@ public class AccountService {
         return password != null && !password.isEmpty();
     }
 
-    private ResponseEntity<String> checkCurrentPassword(String username, String password, Account account, String remoteAddress) {
-        ResponseEntity<String> checked = attemptLimiter.login(username, remoteAddress,
+    private ResponseEntity<String> checkCurrentPassword(String username, String password, Account account, String remoteAddress,
+            String deviceToken) {
+        ResponseEntity<String> checked = attemptLimiter.login(username, remoteAddress, deviceToken,
+                () -> validDevice(deviceToken, account),
                 () -> passwordEncoder.matches(password, account.getPassword())
                         ? ResponseEntity.ok("")
                         : ResponseEntity.status(401).body("La contraseña actual no es válida"));

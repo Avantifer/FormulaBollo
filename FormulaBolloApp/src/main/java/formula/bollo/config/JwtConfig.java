@@ -19,6 +19,7 @@ import formula.bollo.model.AccountDTO;
 import formula.bollo.model.AccountUserDetails;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
@@ -28,6 +29,8 @@ public class JwtConfig implements Serializable {
     private static final long serialVersionUID = -2550185165626007488L;
     public static final int JWT_TOKEN_VALIDITY = 60 * 24 * 15; // La sesión caduca a los 15 días.
     public static final int RECOVERY_TOKEN_VALIDITY = 30; // minutes: el enlace del correo caduca pronto
+    public static final int DEVICE_TOKEN_VALIDITY = 90 * 24 * 60; // El dispositivo se recuerda durante 90 días.
+    public static final String DEVICE_TOKEN_HEADER = "X-Device-Token";
 
     @Value("${jwt.secret}")
     private String secret;
@@ -62,6 +65,34 @@ public class JwtConfig implements Serializable {
 
     public String generateRecoveryToken(AccountDTO accountDTO) {
         return generateToken(accountDTO, RECOVERY_TOKEN_VALIDITY, "recovery");
+    }
+
+    public String generateDeviceToken(AccountDTO accountDTO) {
+        return generateToken(accountDTO, DEVICE_TOKEN_VALIDITY, "device");
+    }
+
+    public boolean isValidDeviceToken(String token) {
+        try {
+            Claims claims = extractAllClaims(token);
+            return claims.getExpiration() != null
+                    && claims.getExpiration().after(new Date())
+                    && "device".equals(claims.get("purpose", String.class));
+        } catch (JwtException | IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    public boolean isValidDeviceToken(String token, AccountDTO account) {
+        if (account == null || account.getUsername() == null || account.getPassword() == null
+                || !isValidDeviceToken(token)) return false;
+        try {
+            Claims claims = extractAllClaims(token);
+            return account.getUsername().equals(claims.getSubject())
+                    && credentialFingerprint(account.getPassword())
+                            .equals(claims.get("credentialFingerprint", String.class));
+        } catch (JwtException | IllegalArgumentException exception) {
+            return false;
+        }
     }
 
     public String generateConfirmationToken(AccountDTO accountDTO) {

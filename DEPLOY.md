@@ -139,9 +139,15 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   validación, terminen en `200` o `409`); 3 recuperaciones por correo+IP, 10 por correo en total (frena el bombardeo
   de un buzón desde muchas IPs) y 20 por IP. Superado el límite responden `429` con `Retry-After`.
 - Contra un ataque repartido entre muchas IPs, a partir de 50 fallos sobre una cuenta (`login-account-total`) los
-  intentos se espacian: 1 s, el doble con cada nuevo fallo, hasta 60 s. La cuenta no queda bloqueada, y una IP con un
-  login correcto en esa cuenta en los últimos 30 días no sufre ese retraso. El nombre de usuario se cuenta igual que
-  lo compara la base (`utf8mb4_general_ci`: mayúsculas, acentos y `ß`).
+  intentos se espacian: 1 s, el doble con cada nuevo fallo, hasta 60 s. Mientras dura el ataque, cada turno lo gana
+  quien llega primero, así que desde un sitio no reconocido es difícil entrar. No sufren ese retraso una IP con un
+  login correcto en esa cuenta (30 días como máximo, y se olvida en cada reinicio) ni un dispositivo recordado. El
+  nombre de usuario se cuenta igual que lo compara la base (`utf8mb4_general_ci`: mayúsculas, acentos y `ß`).
+- Dispositivo recordado: un login o cambio de contraseña correcto devuelve la cabecera `X-Device-Token` (JWT firmado,
+  90 días), que el navegador guarda y envía después. Sobrevive a reinicios y a cambios de IP; cambiar la contraseña
+  invalida los anteriores y cerrar sesión no. Cada token puede saltarse el retraso `login-account` veces (10) por
+  ventana, y un login correcto repone el cupo; los límites por cuenta+IP y por IP siguen valiendo. Un dispositivo
+  nunca usado no se beneficia. Backend y frontend pueden desplegarse en cualquier orden.
 - Los límites se ajustan con
   `account.rate-limit.{window,login-account,login-ip,login-account-total,register-ip,recovery-email,recovery-email-total,recovery-ip}`.
   Usan la IP de `request.getRemoteAddr()`: si hay un proxy inverso delante de Spring, todos los usuarios
@@ -297,7 +303,8 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
 - [ ] **Contraseñas y login.** Registro y cambio de contraseña exigen 8 caracteres o más; el login sigue aceptando las
       cortas de cuentas existentes. Además de los límites por cuenta+IP y por IP hay un tope por cuenta desde cualquier
       IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido los intentos sobre
-      la cuenta atacada (también la de administrador) se espacian de 1 s hasta 60 s, sin bloquearla (ver 2b).
+      la cuenta atacada (también la de administrador) se espacian de 1 s hasta 60 s, salvo desde un dispositivo
+      recordado (ver 2b).
 - [ ] **`jwt.secret` de 32 bytes o más.** La aplicación ya no arranca con un secreto más corto (antes arrancaba y
       cada login daba 500).
 - [ ] **Logs.** Se conservan 30 días (antes 5) y los saltos de línea de los mensajes se sustituyen por un espacio.

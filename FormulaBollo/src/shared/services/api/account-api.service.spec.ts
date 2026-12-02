@@ -5,6 +5,62 @@ import { AccountApiService } from './account-api.service';
 import { environment } from '../../../environments/environment';
 
 describe('AccountApiService', () => {
+  beforeEach(() => localStorage.removeItem('device'));
+  afterEach(() => localStorage.removeItem('device'));
+
+  for (const operation of ['login', 'changePassword', 'deleteAccount'] as const) {
+    for (const device of [null, 'remembered-device']) {
+      it(`${operation} envía el dispositivo si existe y conserva el cuerpo de respuesta`, () => {
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+        const http = TestBed.inject(HttpTestingController);
+        const service = TestBed.inject(AccountApiService);
+        if (device) localStorage.setItem('device', device);
+        const response = jasmine.createSpy('response');
+        if (operation === 'login') service.login({ username: 'ana', password: 'clave actual' }).subscribe(response);
+        if (operation === 'changePassword') service.changePassword('nueva clave', 'session').subscribe(response);
+        if (operation === 'deleteAccount') service.deleteAccount('clave actual', 'session').subscribe(response);
+        const request = http.expectOne(`${environment.apiUrl}/account/${operation === 'deleteAccount' ? 'me' : operation}`);
+        expect(request.request.headers.get('X-Device-Token')).toBe(device);
+        expect(request.request.headers.get('Authorization')).toBe(operation === 'login' ? null : 'Bearer session');
+        expect(request.request.body).toEqual(operation === 'login' ? { username: 'ana', password: 'clave actual' }
+          : operation === 'changePassword' ? { password: 'nueva clave' } : { currentPassword: 'clave actual' });
+        request.flush('respuesta', { headers: { 'X-Device-Token': 'new-device' } });
+        expect(response).toHaveBeenCalledOnceWith('respuesta');
+        expect(localStorage.getItem('device')).toBe(operation === 'deleteAccount' ? null : 'new-device');
+        http.verify();
+      });
+    }
+
+    it(`${operation} conserva el dispositivo cuando falla la petición`, () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const http = TestBed.inject(HttpTestingController);
+      const service = TestBed.inject(AccountApiService);
+      localStorage.setItem('device', 'remembered-device');
+      const error = jasmine.createSpy('error');
+      if (operation === 'login') service.login({ username: 'ana', password: 'incorrecta' }).subscribe({ error });
+      if (operation === 'changePassword') service.changePassword('nueva clave', 'session').subscribe({ error });
+      if (operation === 'deleteAccount') service.deleteAccount('incorrecta', 'session').subscribe({ error });
+      http.expectOne(`${environment.apiUrl}/account/${operation === 'deleteAccount' ? 'me' : operation}`)
+        .flush('error', { status: 429, statusText: 'Too Many Requests', headers: { 'X-Device-Token': 'ignored' } });
+      expect(error).toHaveBeenCalled();
+      expect(localStorage.getItem('device')).toBe('remembered-device');
+      http.verify();
+    });
+  }
+
+  for (const operation of ['login', 'changePassword'] as const) {
+    it(`${operation} conserva el dispositivo si no recibe la cabecera`, () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const http = TestBed.inject(HttpTestingController);
+      const service = TestBed.inject(AccountApiService);
+      localStorage.setItem('device', 'remembered-device');
+      if (operation === 'login') service.login({ username: 'ana', password: 'clave' }).subscribe();
+      else service.changePassword('nueva clave', 'recovery').subscribe();
+      http.expectOne(`${environment.apiUrl}/account/${operation}`).flush('ok');
+      expect(localStorage.getItem('device')).toBe('remembered-device');
+      http.verify();
+    });
+  }
   for (const operation of ['confirmEmail', 'resendConfirmation', 'me', 'deleteAccount', 'logout'] as const) {
     it(`respeta el contrato de ${operation}`, () => {
       TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

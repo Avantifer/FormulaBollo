@@ -79,7 +79,7 @@ class AccountServiceTest {
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
-        ResponseEntity<String> response = accountService.login(accountDTO, "192.0.2.1");
+        ResponseEntity<String> response = accountService.login(accountDTO, "192.0.2.1", null);
 
         assertEquals("Las credenciales no son válidas", response.getBody());
         assertEquals(401, response.getStatusCode().value());
@@ -118,7 +118,7 @@ class AccountServiceTest {
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Collections.emptyList());
 
-        ResponseEntity<String> response = accountService.login(accountDTO, "192.0.2.1");
+        ResponseEntity<String> response = accountService.login(accountDTO, "192.0.2.1", null);
 
         assertEquals(401, response.getStatusCode().value());
     }
@@ -130,7 +130,7 @@ class AccountServiceTest {
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
-        ResponseEntity<String> response = accountService.login(accountDTO, "192.0.2.1");
+        ResponseEntity<String> response = accountService.login(accountDTO, "192.0.2.1", null);
 
         assertEquals(200, response.getStatusCode().value());
     }
@@ -196,7 +196,7 @@ class AccountServiceTest {
         account = new Account(1L, "ana", realEncoder.encode("old"), 0, "ana@example.com", true, null, 0);
         when(accountRepository.findByUsername("ana")).thenReturn(Arrays.asList(account));
 
-        assertEquals(200, accountService.changePassword(() -> "ana", password, "old", "session", "192.0.2.1").getStatusCode().value());
+        assertEquals(200, accountService.changePassword(() -> "ana", password, "old", "session", "192.0.2.1", null).getStatusCode().value());
         assertEquals(true, realEncoder.matches(password, account.getPassword()));
         verify(accountRepository).save(account);
     }
@@ -246,7 +246,7 @@ class AccountServiceTest {
     void changePasswordUserNotFound() {
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList());
 
-        ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", null, "recovery", "192.0.2.1");
+        ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", null, "recovery", "192.0.2.1", null);
 
         assertEquals("No se ha podido encontrar el usuario", response.getBody());
     }
@@ -257,7 +257,7 @@ class AccountServiceTest {
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
-        ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", "123", "session", "192.0.2.1");
+        ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", "123", "session", "192.0.2.1", null);
 
         assertEquals(200, response.getStatusCode().value());
     }
@@ -267,7 +267,7 @@ class AccountServiceTest {
     @ValueSource(strings = {"", "session", "unknown", "Recovery", "recovery "})
     void onlyTheExactRecoveryPurposeCanOmitCurrentPassword(String purpose) {
         ResponseEntity<String> response = accountService.changePassword(() -> "ana", "new-password",
-                null, purpose, "192.0.2.1");
+                null, purpose, "192.0.2.1", null);
 
         assertEquals(400, response.getStatusCode().value());
         verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
@@ -330,7 +330,7 @@ class AccountServiceTest {
     void invalidPasswordIsRejectedByRegistrationAndChange(String password) {
         AccountDTO input = new AccountDTO(null, "ana", password, 0, "ana@example.com", 0);
         assertEquals(400, accountService.register(input, "192.0.2.1").getStatusCode().value());
-        assertEquals(400, accountService.changePassword(() -> "ana", password, null, "recovery", "192.0.2.1").getStatusCode().value());
+        assertEquals(400, accountService.changePassword(() -> "ana", password, null, "recovery", "192.0.2.1", null).getStatusCode().value());
         verifyNoInteractions(accountRepository, accountMapper, jwtConfig);
     }
 
@@ -384,7 +384,7 @@ class AccountServiceTest {
 
     @Test
     void sevenCharacterPasswordIsRejectedForChange() {
-        ResponseEntity<String> response = accountService.changePassword(() -> "ana", "1234567", null, "recovery", "192.0.2.1");
+        ResponseEntity<String> response = accountService.changePassword(() -> "ana", "1234567", null, "recovery", "192.0.2.1", null);
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("La contraseña debe tener al menos 8 caracteres", response.getBody());
