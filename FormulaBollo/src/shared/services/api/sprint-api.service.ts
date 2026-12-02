@@ -1,4 +1,5 @@
 import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
 import { environment } from "../../../environments/environment";
@@ -28,11 +29,10 @@ export class SprintApiService {
     
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
-      'Authorization': `Bearer ${localStorage.getItem('auth')}`,
       Accept: "text/plain",
     });
     
-    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/save`, sprints, { headers, responseType: "text" as "json" });
+    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/save`, sprints, { headers, context: withSession(), responseType: "text" as "json" });
   }
 
   deleteSprintsFromRace(raceId: number): Observable<string> {
@@ -40,13 +40,12 @@ export class SprintApiService {
 
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${localStorage.getItem('auth')}`,
       "Accept": "text/plain",
     });
 
     const params = this.baseApiService.createParams({ raceId });
 
-    return this.httpClient.delete<string>(`${environment.apiUrl}${this.endpoint}/delete`, { headers, params, responseType: "text" as "json"}
+    return this.httpClient.delete<string>(`${environment.apiUrl}${this.endpoint}/delete`, { headers, params, context: withSession(), responseType: "text" as "json"}
     );
   }
 }

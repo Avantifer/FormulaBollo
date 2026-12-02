@@ -1,17 +1,145 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
-import { authInterceptor } from './auth.interceptor';
+import { authInterceptor, WITH_SESSION, withSession } from './auth.interceptor';
+import { environment } from '../../environments/environment';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { AuthJWTService } from './authJWT.service';
 import { provideComponentTesting } from '../../testing/component-test-providers';
 import { adminGuard } from '../guards/AdminGuard';
 import { loginGuard } from '../guards/LoginGuard';
 
+describe('Opt-in session authorization', () => {
+  let client: HttpClient;
+  let http: HttpTestingController;
+  const url = `${environment.apiUrl}/x`;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [
+      provideZonelessChangeDetection(),
+      provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      provideRouter([]), MessageService
+    ] });
+    client = TestBed.inject(HttpClient);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => { http.verify(); localStorage.clear(); });
+
+  it('creates an independent opt-in context with a false default', () => {
+    expect(new HttpContext().get(WITH_SESSION)).toBeFalse();
+    const first = withSession();
+    expect(first.get(WITH_SESSION)).toBeTrue();
+    first.set(WITH_SESSION, false);
+    expect(withSession().get(WITH_SESSION)).toBeTrue();
+  });
+
+  it('attaches the stored token to a marked API request', () => {
+    localStorage.setItem('auth', 'session-token');
+    client.get(url, { context: withSession() }).subscribe();
+    const request = http.expectOne(url);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
+    request.flush({});
+  });
+
+  it('leaves an unmarked API request without Authorization', () => {
+    localStorage.setItem('auth', 'session-token');
+    client.get(url).subscribe();
+    const request = http.expectOne(url);
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    request.flush({});
+  });
+
+  const api = new URL(environment.apiUrl);
+  const differentPort = new URL('/x', api.origin);
+  differentPort.port = api.port === '8081' ? '8082' : '8081';
+  const lookalike = new URL('/x', api.origin);
+  lookalike.hostname = `${api.hostname}.evil.example`;
+  for (const foreignUrl of ['https://foreign.example/x', lookalike.href, differentPort.href, '/x']) {
+    it(`does not attach the session to a marked request to ${foreignUrl}`, () => {
+      localStorage.setItem('auth', 'session-token');
+      client.get(foreignUrl, { context: withSession() }).subscribe();
+      const request = http.expectOne(foreignUrl);
+      expect(request.request.headers.has('Authorization')).toBeFalse();
+      request.flush({});
+    });
+  }
+
+  it('leaves a marked request without Authorization when there is no token', () => {
+    client.get(url, { context: withSession() }).subscribe();
+    const request = http.expectOne(url);
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    request.flush({});
+  });
+
+  for (const marked of [false, true]) {
+    it(`preserves an explicit recovery header on a ${marked ? 'marked' : 'unmarked'} request`, () => {
+      localStorage.setItem('auth', 'session-token');
+      const recoveryUrl = `${environment.apiUrl}/account/changePassword`;
+      client.post(recoveryUrl, { password: 'new-password' }, {
+        ...(marked ? { context: withSession() } : {}),
+        headers: { Authorization: 'Bearer recovery-token' }
+      }).subscribe();
+      const request = http.expectOne(recoveryUrl);
+      expect(request.request.headers.getAll('Authorization')).toEqual(['Bearer recovery-token']);
+      request.flush({});
+    });
+  }
+
+  for (const sentToken of ['session-token', null]) {
+    for (const replaced of [false, true]) {
+      it(`handles a marked 401 sent with ${sentToken}, replacement session: ${replaced}`, () => {
+        if (sentToken !== null) localStorage.setItem('auth', sentToken);
+        const auth = TestBed.inject(AuthJWTService);
+        auth.isUserLogged = true;
+        const clearSession = spyOn(auth, 'clearSession').and.callThrough();
+        const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+        const error = jasmine.createSpy('error');
+        client.get(url, { context: withSession() }).subscribe({ error });
+        const request = http.expectOne(url);
+        expect(request.request.headers.get('Authorization')).toBe(sentToken === null ? null : `Bearer ${sentToken}`);
+        if (replaced) localStorage.setItem('auth', 'new-session');
+        request.flush('', { status: 401, statusText: 'Unauthorized' });
+        expect(error).toHaveBeenCalled();
+        if (replaced) {
+          expect(localStorage.getItem('auth')).toBe('new-session');
+          expect(auth.isUserLogged).toBeTrue();
+          expect(clearSession).not.toHaveBeenCalled();
+          expect(navigate).not.toHaveBeenCalled();
+        } else {
+          expect(localStorage.getItem('auth')).toBeNull();
+          expect(auth.isUserLogged).toBeFalse();
+          expect(clearSession).toHaveBeenCalledTimes(1);
+          expect(navigate).toHaveBeenCalledOnceWith(['/fantasy/login']);
+        }
+      });
+    }
+  }
+
+  it('preserves the session on a marked foreign-origin 401', () => {
+    localStorage.setItem('auth', 'session-token');
+    const auth = TestBed.inject(AuthJWTService);
+    auth.isUserLogged = true;
+    const clearSession = spyOn(auth, 'clearSession').and.callThrough();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    client.get('https://foreign.example/x', { context: withSession() }).subscribe({ error: () => {} });
+    const request = http.expectOne('https://foreign.example/x');
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    request.flush('', { status: 401, statusText: 'Unauthorized' });
+    expect(localStorage.getItem('auth')).toBe('session-token');
+    expect(auth.isUserLogged).toBeTrue();
+    expect(clearSession).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
 describe('Authenticated errors and guards', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [
-    ...provideComponentTesting(),
-    provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()
+    ...provideComponentTesting()
   ] }));
   afterEach(() => { TestBed.inject(HttpTestingController).verify(); localStorage.clear(); });
 

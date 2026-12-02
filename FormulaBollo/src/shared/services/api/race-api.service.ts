@@ -1,4 +1,5 @@
 import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
 import { BaseApiService } from "../baseApiService.service";
 import { Race } from "../../models/race";
@@ -43,9 +44,8 @@ export class RaceApiService {
 
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
-      'Authorization': `Bearer ${localStorage.getItem('auth')}`,
       Accept: "text/plain",
     });
-    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/close`, { race, results }, { headers, responseType: "text" as "json" });
+    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/close`, { race, results }, { headers, context: withSession(), responseType: "text" as "json" });
   }
 }

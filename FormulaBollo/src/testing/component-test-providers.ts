@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -8,6 +8,7 @@ import { DriverPoints } from '../shared/models/driverPoints';
 import { Season } from '../shared/models/season';
 import { TeamWithDrivers } from '../shared/models/teamWithDrivers';
 import { ImageService } from '../shared/services/image.service';
+import { authInterceptor } from '../shared/services/auth.interceptor';
 
 /** Real components use an isolated HTTP backend and deterministic route inputs. */
 export function provideComponentTesting() {
@@ -16,7 +17,7 @@ export function provideComponentTesting() {
 
   return [
     provideZonelessChangeDetection(),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([authInterceptor])),
     provideHttpClientTesting(),
     provideRouter([]),
     MessageService,

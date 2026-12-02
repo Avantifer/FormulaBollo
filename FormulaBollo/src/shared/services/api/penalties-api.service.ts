@@ -1,4 +1,5 @@
 import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
 import { environment } from '../../../environments/environment';
@@ -39,10 +40,9 @@ export class PenaltiesApiService {
     
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
-      'Authorization': `Bearer ${localStorage.getItem('auth')}`,
       Accept: "text/plain",
     });
      const params = this.baseApiService.createParams({ driverId: driverId, raceId: raceId, severityId: severityId });
-    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/save`, penalties, { params, headers, responseType: "text" as "json" });
+    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/save`, penalties, { params, headers, context: withSession(), responseType: "text" as "json" });
   }
 }

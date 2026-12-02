@@ -1,4 +1,5 @@
-import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { HttpClient } from "@angular/common/http";
+import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
 import { Observable, throwError } from "rxjs";
 import { AuthJWTService } from '../authJWT.service';
@@ -38,22 +39,19 @@ export class FantasyApiService {
   }
 
   saveFantasyElection(election: FantasyElectionSave): Observable<string> {
-    const headers = new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('auth')}` });
     return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/saveFantasyElection`, election,
-      { headers, responseType: 'text' });
+      { context: withSession(), responseType: 'text' });
   }
 
   getAdminPrices(raceId: number): Observable<AdminPrices> {
     const params = this.baseApiService.createParams({ raceId });
-    const headers = new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('auth')}` });
-    return this.httpClient.get<AdminPrices>(`${environment.apiUrl}${this.endpoint}/adminPrices`, { params, headers });
+    return this.httpClient.get<AdminPrices>(`${environment.apiUrl}${this.endpoint}/adminPrices`, { params, context: withSession() });
   }
 
   saveAdminPrices(raceId: number, prices: AdminPricesUpdate): Observable<string> {
     const params = this.baseApiService.createParams({ raceId });
-    const headers = new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('auth')}` });
     return this.httpClient.put(`${environment.apiUrl}${this.endpoint}/adminPrices`, prices,
-      { params, headers, responseType: 'text' });
+      { params, context: withSession(), responseType: 'text' });
   }
 
   getAllPricesDriver(raceId: number): Observable<FantasyPricesDriver[]> {
@@ -108,8 +106,7 @@ export class FantasyApiService {
     const token = localStorage.getItem('auth');
     if (!this.auth.isLogged() || !token) return throwError(() => new Error('La sesión no es válida'));
     const params = this.baseApiService.createParams({ raceId: raceId });
-    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
-    return this.httpClient.get<FantasyElection | null>(`${environment.apiUrl}${this.endpoint}/fantasyElection`, { params, headers });
+    return this.httpClient.get<FantasyElection | null>(`${environment.apiUrl}${this.endpoint}/fantasyElection`, { params, context: withSession() });
   }
 
 }
