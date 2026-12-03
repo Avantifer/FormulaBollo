@@ -286,6 +286,26 @@ class ResultServiceTest {
     }
 
     @Test
+    void teamRaceBreakdownIncludesThreeDriversOrderedByPointsThenId() {
+        TeamDTO team = new TeamDTO(1L, "Team", "", "", null);
+        RaceDTO race = new RaceDTO(1L, "Race", "", "", LocalDateTime.now(), null, 1);
+        DriverDTO first = new DriverDTO(1L, "First", 1, "", null, team);
+        DriverDTO second = new DriverDTO(2L, "Second", 2, "", null, team);
+        DriverDTO third = new DriverDTO(3L, "Third", 3, "", null, team);
+        List<ResultDTO> rows = List.of(
+                new ResultDTO(3L, race, third, new PositionDTO(2L, 2, 18), 0, 0),
+                new ResultDTO(2L, race, second, new PositionDTO(3L, 3, 18), 0, 0),
+                new ResultDTO(1L, race, first, new PositionDTO(1L, 1, 25), 1, 0));
+
+        ResultTeamDTO result = resultService.orderResultsByPointsByTeams(rows).get(0);
+
+        assertEquals(List.of(1L, 2L, 3L), result.getResults().stream().map(row -> row.getDriver().getId()).toList());
+        assertEquals(62, result.getTotalPoints());
+        assertEquals(result.getTotalPoints(), result.getResults().stream()
+                .mapToInt(formula.bollo.utils.ResultPoints::calculate).sum());
+    }
+
+    @Test
     void saveResultsEmpty() {
         ResponseEntity<String> response = resultService.saveResults(Collections.emptyList());
         assertEquals("No hay resultados", response.getBody());
@@ -400,7 +420,7 @@ class ResultServiceTest {
         Sprint sprint1 = new Sprint(2L, race, driver2, null);
 
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(result, result1, result2));
-        when(sprintRepository.findByRaceId(1)).thenReturn(List.of(sprint, sprint1));
+        when(sprintRepository.findPublishedByRaceId(1)).thenReturn(List.of(sprint, sprint1));
 
         when(driverMapper.driverToDriverDTO(driver)).thenReturn(driverDTO);
         when(driverMapper.driverToDriverDTO(driver1)).thenReturn(driverDTO1);
@@ -438,7 +458,7 @@ class ResultServiceTest {
         Result result = new Result(1L, race, driver, position, 0, 0);
 
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(result));
-        when(sprintRepository.findByRaceId(1)).thenReturn(Collections.emptyList());
+        when(sprintRepository.findPublishedByRaceId(1)).thenReturn(Collections.emptyList());
 
         when(driverMapper.driverToDriverDTO(driver)).thenReturn(driverDTO);
         List<DriverPointsDTO> list = resultService.setTotalPointsByDriver(
@@ -464,6 +484,6 @@ class ResultServiceTest {
         resultService.setTotalPointsByDriver(unordered, List.of(), new HashMap<>());
 
         Mockito.verify(resultRepository).findByRaceId(3);
-        Mockito.verify(sprintRepository).findByRaceId(3);
+        Mockito.verify(sprintRepository).findPublishedByRaceId(3);
     }
 }

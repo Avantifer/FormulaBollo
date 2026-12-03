@@ -52,7 +52,7 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
   protected readonly penalties = signal<Penalty[]>([]);
   protected readonly resultsDrivers = signal<Result[]>([]);
   protected readonly resultsTeams = signal<ResultTeam[]>([]);
-  protected readonly teamRows = computed(() => this.resultsTeams().map(team => ({ team, drivers: team.results.slice(0, 2) })));
+  protected readonly teamRows = computed(() => this.resultsTeams().map(team => ({ team, drivers: team.results.length > 1 ? team.results : [team.results[0], undefined] })));
   protected readonly loading = signal(false);
   protected readonly teamsLoading = signal(false);
   protected readonly penaltiesLoading = signal(false);

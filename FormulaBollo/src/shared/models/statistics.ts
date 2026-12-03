@@ -62,7 +62,7 @@ export interface DriverStats {
   penalties: number;
   victories: number;
   podiums: number;
-  averagePosition: number;
+  averagePosition: number | null;
   races: number;
   dnfs: number;
   poleWins: number;
@@ -86,7 +86,7 @@ export interface TeamStats {
   penalties: number;
   victories: number;
   podiums: number;
-  averagePosition: number;
+  averagePosition: number | null;
   pointsShare: number;
   races: number;
   dnfs: number;

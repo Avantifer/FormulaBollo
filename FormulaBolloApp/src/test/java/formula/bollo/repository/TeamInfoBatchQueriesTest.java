@@ -171,7 +171,7 @@ class TeamInfoBatchQueriesTest {
         Result first = persist(new Result(null, race, entrants.get(0), persist(new Position(null, 1, 25)), 1, 1));
         Result second = persist(new Result(null, race, entrants.get(1), persist(new Position(null, 3, 15)), 0, 0));
 
-        assertCard(List.of(team), 1, 1, 2, 41, 1, 1, 2, 2,
+        assertCard(List.of(team), 1, 1, 2, 41, 1, 1, 2, 2d,
                 List.of(cardResult(race, List.of(second, first), 41, 1, 1)));
     }
 
@@ -195,7 +195,7 @@ class TeamInfoBatchQueriesTest {
             }
         }
 
-        assertCard(List.of(older, newer), 0, 0, 24, 360, 3, 0, 24, 3, expected);
+        assertCard(List.of(older, newer), 0, 0, 24, 360, 3, 0, 24, 3d, expected);
     }
 
     @Test
@@ -205,7 +205,7 @@ class TeamInfoBatchQueriesTest {
         for (Driver driver : drivers.findByTeamId(team.getId()))
             persist(new Result(null, race, driver, null, 0, 0));
 
-        assertCard(List.of(team), 0, 0, 0, 0, 0, 0, 0, 0, List.of());
+        assertCard(List.of(team), 0, 0, 0, 0, null, 0, 0, null, List.of());
     }
 
     @Test
@@ -216,7 +216,7 @@ class TeamInfoBatchQueriesTest {
         Result finished = persist(new Result(null, race, entrants.get(0), persist(new Position(null, 1, 25)), 1, 1));
         Result retired = persist(new Result(null, race, entrants.get(1), null, 0, 0));
 
-        assertCard(List.of(team), 1, 1, 1, 26, 1, 1, 1, 1,
+        assertCard(List.of(team), 1, 1, 1, 26, 1, 1, 1, 1d,
                 List.of(cardResult(race, List.of(retired, finished), 26, 1, 1)));
     }
 
@@ -240,7 +240,7 @@ class TeamInfoBatchQueriesTest {
         Result finished = persist(new Result(null, race, drivers.findByTeamId(finishedTeam.getId()).getFirst(),
                 persist(new Position(null, 1, 25)), 1, 1));
 
-        assertCard(List.of(retiredTeam, finishedTeam), 1, 1, 1, 26, 1, 1, 1, 1,
+        assertCard(List.of(retiredTeam, finishedTeam), 1, 1, 1, 26, 1, 1, 1, 1d,
                 List.of(cardResult(race, List.of(finished), 26, 1, 1)));
     }
 
@@ -255,7 +255,7 @@ class TeamInfoBatchQueriesTest {
     }
 
     private void assertCard(List<Team> input, int poles, int fastlaps, int finished, int points,
-            int best, int victories, int podiums, double average, List<ResultTeamDTO> lastResults) {
+            Integer best, int victories, int podiums, Double average, List<ResultTeamDTO> lastResults) {
         TeamInfoDTO expected = new TeamInfoDTO(Mappers.getMapper(TeamMapper.class).teamToTeamDTO(input.getLast()),
                 poles, fastlaps, finished, points, input.size(), 0, best, victories, podiums, average, lastResults);
         List<Long> ids = input.stream().map(Team::getId).toList();

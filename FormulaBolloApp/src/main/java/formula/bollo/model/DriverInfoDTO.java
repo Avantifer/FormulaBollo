@@ -17,9 +17,9 @@ public class DriverInfoDTO {
     int totalPoints;
     int championships;
     int penalties;
-    int bestPosition;
+    Integer bestPosition;
     int victories;
     int podiums;
-    double averagePosition;
+    Double averagePosition;
     List<ResultDTO> last5Results;
 }

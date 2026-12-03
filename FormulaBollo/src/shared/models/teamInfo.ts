@@ -9,9 +9,9 @@ export interface TeamInfo {
   totalPoints: number;
   constructors: number;
   penalties: number;
-  bestPosition: number;
+  bestPosition: number | null;
   victories: number;
   podiums: number;
-  averagePosition: number;
+  averagePosition: number | null;
   last5Results: ResultTeam[];
 }

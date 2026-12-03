@@ -147,10 +147,10 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
       { icon: 'pi pi-star', color: 'text-ink-soft', key: 'Podios', value: driverInfo.podiums },
       { icon: 'pi pi-flag', color: 'text-ink-soft', key: 'Poles', value: driverInfo.poles },
       { icon: 'pi pi-bolt', color: 'text-ink-soft', key: 'Vueltas Rápidas', value: driverInfo.fastlaps },
-      { icon: 'pi pi-percentage', color: 'text-ink-soft', key: 'Posición Media', value: driverInfo.averagePosition.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+      { icon: 'pi pi-percentage', color: 'text-ink-soft', key: 'Posición Media', value: driverInfo.averagePosition?.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '–' },
       { icon: 'pi pi-calendar', color: 'text-ink-soft', key: 'Carreras Terminadas', value: driverInfo.racesFinished },
       { icon: 'pi pi-exclamation-triangle', color: 'text-ink-soft', key: 'Penalizaciones', value: driverInfo.penalties },
-      { icon: 'pi pi-chart-line', color: 'text-ink-soft', key: 'Mejor posición', value: driverInfo.bestPosition },
+      { icon: 'pi pi-chart-line', color: 'text-ink-soft', key: 'Mejor posición', value: driverInfo.bestPosition ?? '–' },
       { icon: 'pi pi-shield', color: 'text-ink-soft', key: 'Campeonatos', value: driverInfo.championships }
     ];
   

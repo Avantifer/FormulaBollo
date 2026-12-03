@@ -40,6 +40,7 @@ import formula.bollo.repository.SprintRepository;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultBatchValidator;
 import formula.bollo.utils.ResultPoints;
+import formula.bollo.utils.PrincipalDriver;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -115,7 +116,7 @@ public class ResultService {
             List<Result> results, boolean allSeasons) {
 
         Map<String, DriverPointsDTO> mergedDrivers = new HashMap<>();
-        Comparator<DriverDTO> principalDriver = Comparator.comparing(DriverDTO::getId);
+        Comparator<DriverDTO> principalDriver = PrincipalDriver.order(driver -> driver.getSeason().getNumber(), DriverDTO::getId);
 
         for (Map.Entry<DriverDTO, Integer> entry : totalPointsByDriver.entrySet()) {
             DriverDTO currentDriver = entry.getKey();
@@ -174,9 +175,6 @@ public class ResultService {
             results = resultRepository.findBySeason(seasonNumber);
         }
 
-        if (results.isEmpty())
-            return new ArrayList<>();
-
         Map<DriverDTO, Integer> totalPointsByDriver = new HashMap<>();
         List<Sprint> sprints;
 
@@ -218,9 +216,6 @@ public class ResultService {
             results = resultRepository.findBySeasonAndDrivers(seasonNumber, ids);
             sprints = sprintRepository.findBySeasonAndDrivers(seasonNumber, ids);
         }
-
-        if (results.isEmpty())
-            return new ArrayList<>();
 
         Map<DriverDTO, Integer> totalPointsByDriver = new HashMap<>();
         setTotalResultPointsByDriver(results, totalPointsByDriver);
@@ -296,11 +291,12 @@ public class ResultService {
             teamEntry.setHasFastLap(teamEntry.getHasFastLap() + result.getFastlap());
             teamEntry.setHasPole(teamEntry.getHasPole() + result.getPole());
             teamEntry.getResults().add(result);
-            teamEntry.getResults().sort(Comparator.comparing(
-                    r -> r.getPosition() != null ? r.getPosition().getPositionNumber() : Integer.MAX_VALUE));
         }
 
         List<ResultTeamDTO> teamPointsList = new ArrayList<>(teamPointsMap.values());
+        teamPointsList.forEach(team -> team.getResults().sort(
+                Comparator.comparingInt((ResultDTO result) -> ResultPoints.calculate(result)).reversed()
+                        .thenComparing(result -> result.getDriver().getId())));
         teamPointsList.sort(Comparator.comparingInt(ResultTeamDTO::getTotalPoints).reversed());
 
         return teamPointsList;
@@ -398,7 +394,7 @@ public class ResultService {
      */
     private void getOverallPositionChanges(List<DriverPointsDTO> entries, int raceId, boolean allSeasons) {
         List<Result> lastResults = resultRepository.findByRaceId(raceId);
-        List<Sprint> lastSprints = sprintRepository.findByRaceId(raceId);
+        List<Sprint> lastSprints = sprintRepository.findPublishedByRaceId(raceId);
         Map<String, DriverPointsDTO> previous = new HashMap<>();
         for (DriverPointsDTO entry : entries) {
             DriverPointsDTO copy = new DriverPointsDTO(entry.getDriver(), entry.getTotalPoints());

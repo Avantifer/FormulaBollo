@@ -86,6 +86,8 @@ a:focus-visible, button:focus-visible {
 .result-chip i { font-size: 12px; }
 .team-result { grid-template-columns: 36px minmax(100px, 0.8fr) repeat(2, minmax(0, 1.2fr)) minmax(140px, 17%) 54px; }
 .result-head.team-result { margin-inline: 1px; }
+.team-drivers-heading { grid-column: 3 / span 2; }
+.team-drivers { grid-column: 3 / span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
 .team-results { display: grid; grid-auto-rows: 1fr; }
 .result-row.team-result { min-height: 60px; }
 .team-driver {
@@ -162,10 +164,11 @@ a:focus-visible, button:focus-visible {
   .team-results { grid-auto-rows: auto; }
   .result-row.team-result {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 44px 50px;
+    grid-template-rows: 44px auto;
     min-height: 111px;
     gap: 4px 8px;
   }
+  .result-row.team-result:last-child { padding-bottom: 7px; }
   .team-result > .position { grid-column: 1; grid-row: 1; }
   .team-result > .team-label {
     grid-column: 1 / -1;
@@ -175,9 +178,8 @@ a:focus-visible, button:focus-visible {
     white-space: nowrap;
   }
   .team-result > .race-points { grid-column: 2; grid-row: 1; justify-self: end; }
-  .team-driver { grid-row: 2; height: 50px; }
-  .team-driver:nth-of-type(1) { grid-column: 1; }
-  .team-driver:nth-of-type(2) { grid-column: 2; }
+  .team-drivers { grid-column: 1 / -1; grid-row: 2; }
+  .team-driver { height: 50px; }
   .team-driver-details { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; }
   .team-driver .driver-link {
     min-height: 44px;
@@ -198,7 +200,7 @@ a:focus-visible, button:focus-visible {
     max-width: none;
   }
   .team-result > .marks:not(:has(.result-chip)) { display: none; }
-  .result-row.team-result:has(.result-chip) { grid-template-rows: 44px 50px auto; }
+  .result-row.team-result:has(.result-chip) { grid-template-rows: 44px auto auto; }
   .result-row.team-result:has(.result-chip) > .team-label { max-width: none; }
   .penalties-table, .penalties-table tbody { display: block; }
   .penalties-panel h2 { flex-wrap: wrap; overflow-wrap: anywhere; font-size: 20px; }
@@ -223,9 +225,5 @@ a:focus-visible, button:focus-visible {
 }
 
 @media (max-width: 359px) {
-  .result-row.team-result { grid-template-rows: 44px repeat(2, 50px); min-height: 165px; }
-  .team-driver:nth-of-type(1), .team-driver:nth-of-type(2) { grid-column: 1 / -1; }
-  .team-driver:nth-of-type(2) { grid-row: 3; }
-  .result-row.team-result:has(.result-chip) { grid-template-rows: 44px repeat(2, 50px) auto; }
-  .result-row.team-result > .marks, .result-row.team-result:has(.result-chip) > .marks { grid-row: 4; }
+  .team-drivers { grid-template-columns: minmax(0, 1fr); }
 }

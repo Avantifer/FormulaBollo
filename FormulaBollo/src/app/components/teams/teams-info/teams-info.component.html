@@ -120,7 +120,7 @@
 											<span aria-hidden="true">–</span><span class="sr-only">Sin posición</span>
 										}
 									</span>
-									<span class="race-points text-right text-2xl tabular-nums text-sector-up"><span class="sr-only">Puntos </span>+{{ racePoints(result.results) }}</span>
+									<span class="race-points text-right text-2xl tabular-nums text-sector-up"><span class="sr-only">Puntos </span>+{{ result.totalPoints }}</span>
 								</div>
 								<a class="results-link inline-flex min-h-11 items-center justify-center gap-2 rounded-row border border-rule bg-panel px-3 text-xs font-semibold text-ink transition-colors hover:bg-panel-alt"
 									[routerLink]="['/results/' + (result.race.name | SpaceToUnderscore) + '/' + result.race.season.number]" [attr.aria-label]="'Resultados de ' + result.race.name.trim()">

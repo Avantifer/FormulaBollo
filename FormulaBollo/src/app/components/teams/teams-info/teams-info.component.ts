@@ -141,10 +141,10 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       { icon: 'pi pi-star', key: 'Podios', value: info.podiums },
       { icon: 'pi pi-flag', key: 'Poles', value: info.poles },
       { icon: 'pi pi-bolt', key: 'Vueltas Rápidas', value: info.fastlaps },
-      { icon: 'pi pi-percentage', key: 'Posición Media', value: info.averagePosition.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+      { icon: 'pi pi-percentage', key: 'Posición Media', value: info.averagePosition?.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '–' },
       { icon: 'pi pi-calendar', key: 'Carreras Terminadas', value: info.racesFinished },
       { icon: 'pi pi-exclamation-triangle', key: 'Penalizaciones', value: info.penalties },
-      { icon: 'pi pi-chart-line', key: 'Mejor posición', value: info.bestPosition === 99 ? '–' : info.bestPosition },
+      { icon: 'pi pi-chart-line', key: 'Mejor posición', value: info.bestPosition === 99 ? '–' : info.bestPosition ?? '–' },
       { icon: 'pi pi-shield', key: 'Constructores', value: info.constructors }
     ]);
   }
@@ -155,13 +155,10 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
   }
 
   protected getBestPosition(results: Result[]): number | null {
-    const position = this.utilsService.whichPositionIsBetter(results[0]?.position ?? null, results[1]?.position ?? null).positionNumber;
+    const position = results.reduce<Result['position'] | null>(
+      (best, result) => this.utilsService.whichPositionIsBetter(best, result.position), null
+    )?.positionNumber ?? 99;
     return position === 99 ? null : position;
-  }
-
-  protected racePoints(results: Result[]): number {
-    return this.utilsService.sumPoints(results[0]?.position ?? null, results[1]?.position ?? null)
-      + (results[0]?.fastlap ?? 0) + (results[1]?.fastlap ?? 0);
   }
 
   ngOnDestroy(): void {

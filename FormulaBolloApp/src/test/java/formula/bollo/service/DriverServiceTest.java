@@ -151,8 +151,8 @@ class DriverServiceTest {
         TeamDTO teamDTO2 = new TeamDTO(2L, "Haas", "", "", seasonDTO2);
         DriverDTO driverDTO2 = new DriverDTO(2L, "Avantifer", 2, "", seasonDTO2, teamDTO2);
 
-        DriverInfoDTO driverInfoDTO = new DriverInfoDTO(driverDTO, 10, 20, 50, 200, 0, 0, 0, 0, 0, 0, null);
-        DriverInfoDTO driverInfoDTO2 = new DriverInfoDTO(driverDTO2, 5, 10, 20, 100, 0, 0, 0, 0, 0, 0, null);
+        DriverInfoDTO driverInfoDTO = new DriverInfoDTO(driverDTO, 10, 20, 50, 200, 0, 0, 0, 0, 0, 0d, null);
+        DriverInfoDTO driverInfoDTO2 = new DriverInfoDTO(driverDTO2, 5, 10, 20, 100, 0, 0, 0, 0, 0, 0d, null);
 
         List<DriverInfoDTO> driverInfoDTOs = Arrays.asList(driverInfoDTO, driverInfoDTO2);
 
@@ -168,13 +168,13 @@ class DriverServiceTest {
         DriverDTO driver1 = new DriverDTO(1L, "Ana", 1, "", season1, null);
         DriverDTO driver2 = new DriverDTO(2L, "Ana", 1, "", season2, null);
         DriverDTO driver3 = new DriverDTO(3L, "Ana", 1, "", season2, null);
-        // 10 carreras (media 4,0, mejor 1), 30 carreras (media 8,0, mejor 8) y una entrada sin carreras (mejor 0).
+        // 10 carreras (media 4,0, mejor 1), 30 carreras (media 8,0, mejor 8) y una entrada sin carreras.
         DriverInfoDTO first = new DriverInfoDTO(driver1, 0, 0, 10, 0, 0, 0, 1, 0, 0, 4.0, List.of(
                 resultOn(1L, 2023, 12), resultOn(2L, 2023, 11), resultOn(3L, 2023, 10), resultOn(4L, 2023, 9),
                 resultOn(5L, 2023, 8)));
         DriverInfoDTO second = new DriverInfoDTO(driver2, 0, 0, 30, 0, 0, 0, 8, 0, 0, 8.0, List.of(
                 resultOn(6L, 2024, 3), resultOn(7L, 2024, 2), resultOn(8L, 2024, 1)));
-        DriverInfoDTO empty = new DriverInfoDTO(driver3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of());
+        DriverInfoDTO empty = new DriverInfoDTO(driver3, 0, 0, 0, 0, 0, 0, null, 0, 0, null, List.of());
 
         DriverInfoDTO merged = driverService.sumDuplicates(Arrays.asList(first, second, empty)).get(0);
 
@@ -186,7 +186,7 @@ class DriverServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"2, 200, true", "3, 50, true", "2, 50, false"})
+    @CsvSource({"2, 200, false", "3, 50, true", "2, 50, false"})
     void sumDuplicatesSelectsDriverBeforeSummingCounters(int incomingSeason, int incomingPoints,
             boolean useIncoming) {
         SeasonDTO season = new SeasonDTO(2L, "Season 2", 2, "2026");

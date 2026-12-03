@@ -43,7 +43,7 @@ class TeamServiceTest {
         teamService.getTeamWithDriversDTO(List.of(driver));
 
         org.mockito.Mockito.verify(resultRepository).findByRaceId(3);
-        org.mockito.Mockito.verify(sprintRepository).findByRaceId(3);
+        org.mockito.Mockito.verify(sprintRepository).findPublishedByRaceId(3);
     }
 
     @InjectMocks
@@ -242,6 +242,40 @@ class TeamServiceTest {
         assertEquals(58, teamDTO.getTotalPoints());
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 2 })
+    void rankingIncludesEveryDriverWithRowsAndItsBreakdownMatchesTheTotal(int seasonNumber) {
+        Season season = new Season((long) seasonNumber, "Temp", seasonNumber, 2024);
+        Team team = new Team(1L, "Team A", "", "", season);
+        Driver first = new Driver(1L, "Driver A", 1, "", season, team);
+        Driver second = new Driver(2L, "Driver B", 2, "", season, team);
+        Driver third = new Driver(3L, "Driver C", 3, "", season, team);
+        Driver absent = new Driver(4L, "Driver D", 4, "", season, team);
+        Race race = new Race(1L, "Race", "", "", LocalDateTime.now(), season, 1);
+        when(resultRepository.findByDriverIds(anyList())).thenReturn(List.of(
+                new Result(1L, race, first, new Position(1L, 3, 15), 0, 0),
+                new Result(2L, race, second, new Position(2L, 2, 18), 0, 0),
+                new Result(3L, race, third, new Position(3L, 1, 25), 1, 0)));
+        when(sprintRepository.findByDriverIds(anyList())).thenReturn(List.of());
+        when(teamMapper.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Team A", "", "", null));
+        when(driverMapper.driverToDriverDTO(any())).thenAnswer(call -> {
+            Driver driver = call.getArgument(0);
+            return new DriverDTO(driver.getId(), driver.getName(), driver.getNumber(), "", null, null);
+        });
+
+        TeamWithDriversDTO ranking = teamService.getTeamWithDriversDTO(List.of(first, absent, second, third)).get(0);
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(ranking);
+        assertTrue(json.has("drivers"));
+        assertFalse(json.has("driver1"));
+        assertFalse(json.has("driver2"));
+        assertEquals(3, json.get("drivers").size());
+        assertEquals(3L, json.get("drivers").get(0).get("driver").get("id").asLong());
+        int breakdown = 0;
+        for (var driver : json.get("drivers")) breakdown += driver.get("totalPoints").asInt();
+        assertEquals(59, breakdown);
+        assertEquals(ranking.getTotalPoints(), breakdown);
+    }
+
     @Test
     void getAllInfoTeam_ShouldReturnWithDrivers() {
         Season season = new Season(1L, "Temp", 1, 2024);
@@ -255,7 +289,7 @@ class TeamServiceTest {
         when(constructorRepository.countByTeam(List.of(1L)))
                 .thenReturn(Collections.singletonList(new Object[] {1L, 2L}));
         when(driverService.getAllInfoDriver(List.of(driver)))
-                .thenReturn(new DriverInfoDTO(null, 0, 0, 0, 100, 1, 1, 0, 0, 0, 0, null));
+                .thenReturn(new DriverInfoDTO(null, 0, 0, 0, 100, 1, 1, null, 0, 0, null, null));
 
         ResultDTO resultDTO = new ResultDTO();
         resultDTO.setRace(new RaceDTO(1L, "Carrera", "", "", LocalDateTime.now(), null, 0));
@@ -305,10 +339,10 @@ class TeamServiceTest {
         DriverDTO driverDTO = new DriverDTO(1L, "Driver A", 1, "", null, teamDTO);
         DriverPointsDTO dp = new DriverPointsDTO(driverDTO, 33);
 
-        TeamWithDriversDTO current = new TeamWithDriversDTO(teamDTO, dp, null, 33, null, 0);
+        TeamWithDriversDTO current = new TeamWithDriversDTO(teamDTO, List.of(dp), 33, null, 0);
 
         when(resultRepository.findByRaceId(1)).thenReturn(List.of(result));
-        when(sprintRepository.findByRaceId(1)).thenReturn(List.of(sprint));
+        when(sprintRepository.findPublishedByRaceId(1)).thenReturn(List.of(sprint));
 
         List<TeamWithDriversDTO> currentRanking = new ArrayList<>();
         currentRanking.add(current);
@@ -340,12 +374,12 @@ class TeamServiceTest {
     }
 
     @Test
-    void sumDuplicatesIgnoresAZeroBestPositionWeightsTheAverageAndMergesLastRaces() {
+    void sumDuplicatesIgnoresAnAbsentBestPositionWeightsTheAverageAndMergesLastRaces() {
         TeamDTO team1 = new TeamDTO(1L, "Alpine", "", "", null);
         TeamDTO team2 = new TeamDTO(2L, "Alpine", "", "", null);
         TeamDTO team3 = new TeamDTO(3L, "Alpine", "", "", null);
-        // Una temporada sin resultados (mejor 0), otra con 20 carreras (mejor 3, media 10,0) y otra con 5 (mejor 1, media 4,0).
-        TeamInfoDTO empty = new TeamInfoDTO(team1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, List.of());
+        // Una temporada sin resultados, otra con 20 carreras (mejor 3, media 10,0) y otra con 5 (mejor 1, media 4,0).
+        TeamInfoDTO empty = new TeamInfoDTO(team1, 0, 0, 0, 0, 0, 0, null, 0, 0, null, List.of());
         TeamInfoDTO first = new TeamInfoDTO(team2, 0, 0, 20, 0, 0, 0, 3, 0, 0, 10.0,
                 List.of(raceGroup(1L, 2024, 3), raceGroup(2L, 2024, 2)));
         TeamInfoDTO second = new TeamInfoDTO(team3, 0, 0, 5, 0, 0, 0, 1, 0, 0, 4.0,

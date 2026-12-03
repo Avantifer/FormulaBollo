@@ -30,10 +30,10 @@ describe('TeamsRankingComponent', () => {
   ] satisfies [string, number, string, string, [string, number, string][]][]).map(([name, totalPoints, logoImage, carImage, drivers], index) => {
     const team = { ...teamPointsFixture.team, id: index + 1, name, logoImage, carImage };
     const points = drivers.map(([name, totalPoints, driverImage], seat) => ({
-      ...teamPointsFixture.driver1, totalPoints,
-      driver: { ...teamPointsFixture.driver1.driver, id: index * 2 + seat + 1, name, driverImage, team }
+      ...teamPointsFixture.drivers[0], totalPoints,
+      driver: { ...teamPointsFixture.drivers[0].driver, id: index * 2 + seat + 1, name, driverImage, team }
     }));
-    return { ...teamPointsFixture, rank: index + 1, team, totalPoints, driver1: points[0], driver2: points[1] };
+    return { ...teamPointsFixture, rank: index + 1, team, totalPoints, drivers: points };
   });
 
   beforeEach(() => {
@@ -54,6 +54,18 @@ describe('TeamsRankingComponent', () => {
   }
 
   function rows(): HTMLElement[] { return Array.from(fixture.nativeElement.querySelectorAll('ol > li')); }
+
+  it('renders every scoring driver and their complete points breakdown', async () => {
+    const drivers = [25, 18, 15].map((totalPoints, index) => ({
+      ...teamPointsFixture.drivers[0], totalPoints,
+      driver: { ...teamPointsFixture.drivers[0].driver, id: index + 1, name: 'Scorer ' + index }
+    }));
+    results.and.returnValue(of([{ ...teamPointsFixture, totalPoints: 58, drivers }]));
+    await render();
+    expect(rows()[0].querySelectorAll('.team-driver')).toHaveSize(3);
+    expect(Array.from(rows()[0].querySelectorAll('.driver-name')).map(node => node.textContent)).toEqual(drivers.map(point => point.driver.name));
+    expect(Array.from(rows()[0].querySelectorAll('.driver-points')).reduce((sum, node) => sum + Number.parseInt(node.textContent!, 10), 0)).toBe(58);
+  });
 
   it('preserves API countback ranks through mapping and filtering rather than tying equal points', async () => {
     const ranks = [1, 2, 2, 4];

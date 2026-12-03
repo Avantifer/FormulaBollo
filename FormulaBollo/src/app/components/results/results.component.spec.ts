@@ -78,6 +78,19 @@ describe('ResultsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('renders all three drivers in the team race breakdown', () => {
+    const scoring = [25, 18, 15].map((points, index) => ({
+      ...result, fastlap: 0, pole: 0,
+      driver: { ...driver, id: index + 1, name: 'Scorer ' + index },
+      position: new Position(index + 1, index + 1, points)
+    }));
+    results.getAllResultsPerRaceTeams.and.returnValue(of([{ ...teamResult, results: scoring, totalPoints: 58 }]));
+    render();
+    select(1);
+    expect(root().querySelectorAll('.team-driver')).toHaveSize(3);
+    expect(Array.from(root().querySelectorAll('.team-driver .driver-points')).reduce((sum, node) => sum + Number.parseInt(node.textContent!.replace('Puntos ', ''), 10), 0)).toBe(58);
+  });
+
   it('stops refreshing the old race immediately when the season changes before its new race list arrives', () => {
     const cache = TestBed.inject(CacheService);
     cache.updateVersion(29);
@@ -392,7 +405,7 @@ describe('ResultsComponent', () => {
     const panel = query('#results-panel-1');
     expect(panel.querySelector('h2.sr-only')!.textContent).toBe('Equipos');
     expect(panel.querySelector('.result-head')!.getAttribute('aria-hidden')).toBe('true');
-    expect(Array.from(panel.querySelectorAll('.result-head > span'), cell => cell.textContent)).toEqual(['POS', 'Equipo', 'Piloto 1', 'Piloto 2', 'Pole / Vuelta Rápida', 'Puntos']);
+    expect(Array.from(panel.querySelectorAll('.result-head > span'), cell => cell.textContent)).toEqual(['POS', 'Equipo', 'Pilotos', 'Pole / Vuelta Rápida', 'Puntos']);
     expect(panel.querySelector('ol.results-list')!.getAttribute('aria-label')).toBe('Clasificación de equipos');
     expect(panel.querySelector('ol')!.getAttribute('role')).toBe('list');
     const rows = panel.querySelectorAll('.result-row');
@@ -412,31 +425,30 @@ describe('ResultsComponent', () => {
     expect(rows[1].querySelectorAll('.result-chip').length).toBe(0);
   });
 
-  it('renders only the first two team results with photos, driver links, numbers and race points', () => {
+  it('renders every team result with photos, driver links, numbers and race points', () => {
     const pair = [
       { ...result, fastlap: 0 },
       { ...result, driver: { ...driver, id: 2, name: 'Segundo piloto' }, position: new Position(10, 10, 0), fastlap: 1 }
     ];
-    const reserve = { ...result, driver: { ...driver, id: 3, name: 'Tercero excluido' }, position: new Position(3, 3, 999) };
-    const apiTeam = { ...teamResult, totalPoints: 73, results: [...pair, reserve] };
+    const third = { ...result, driver: { ...driver, id: 3, name: 'Tercer piloto' }, position: new Position(3, 3, 999), fastlap: 0 };
+    const apiTeam = { ...teamResult, totalPoints: 73, results: [...pair, third] };
     results.getAllResultsPerRaceTeams.and.returnValue(of([apiTeam]));
     render();
     select(1);
     const panel = query('#results-panel-1');
     const cells = panel.querySelectorAll('.team-driver');
-    expect(cells.length).toBe(2);
-    expect(panel.textContent).not.toContain('Tercero excluido');
-    expect(panel.innerHTML).not.toContain('Tercero_excluido');
-    expect(panel.textContent).not.toContain('999');
-    expect(Array.from(cells, cell => cell.querySelector('.driver-points')!.textContent)).toEqual(['Puntos 25', 'Puntos 1']);
-    expect(Array.from(cells, cell => cell.querySelector('a')!.getAttribute('href'))).toEqual(['/drivers/Piloto_de_prueba', '/drivers/Segundo_piloto']);
-    expect(Array.from(cells, cell => cell.querySelector('.driver-number')!.textContent)).toEqual(['#7', '#7']);
+    expect(cells.length).toBe(3);
+    expect(Array.from(cells, cell => cell.querySelector('.driver-name')!.textContent!.trim())).toEqual(['Piloto de prueba', 'Segundo piloto', 'Tercer piloto']);
+    expect(panel.textContent).toContain('999');
+    expect(Array.from(cells, cell => cell.querySelector('.driver-points')!.textContent)).toEqual(['Puntos 25', 'Puntos 1', 'Puntos 999']);
+    expect(Array.from(cells, cell => cell.querySelector('a')!.getAttribute('href'))).toEqual(['/drivers/Piloto_de_prueba', '/drivers/Segundo_piloto', '/drivers/Tercer_piloto']);
+    expect(Array.from(cells, cell => cell.querySelector('.driver-number')!.textContent)).toEqual(['#7', '#7', '#7']);
     for (const cell of Array.from(cells)) {
       const photo = cell.querySelector<HTMLImageElement>('img.driver-avatar')!;
       expect(photo.getBoundingClientRect().width).toBe(32);
       expect(photo.getBoundingClientRect().height).toBe(32);
     }
-    expect(apiTeam.results).toEqual([...pair, reserve]);
+    expect(apiTeam.results).toEqual([...pair, third]);
     expect(panel.querySelector('.race-points')!.textContent).toBe('Puntos 73');
   });
 
@@ -771,9 +783,8 @@ describe('ResultsComponent', () => {
               if (scenario === 'teams') {
                 const rows = Array.from(active.querySelectorAll<HTMLElement>('.result-row'));
                 expect(rows.length).toBe(10);
-                expect(active.querySelectorAll('.team-driver').length).toBe(20);
-                expect(active.textContent).not.toContain('Tercer piloto excluido');
-                expect(active.querySelectorAll('.team-driver.dnf').length).toBe(7);
+                expect(active.querySelectorAll('.team-driver').length).toBe(30);
+                expect(active.querySelectorAll('.team-driver.dnf').length).toBe(17);
                 expect(active.querySelectorAll('.driver-avatar.border-dashed').length).toBe(2);
                 const list = active.querySelector<HTMLElement>('.results-list')!.getBoundingClientRect();
                 const headers = active.querySelectorAll<HTMLElement>('.result-head > span');
@@ -785,28 +796,32 @@ describe('ResultsComponent', () => {
                     expect(rect.height).withContext(context + '/equal team row heights').toBeCloseTo(reference.getBoundingClientRect().height, 0);
                   }
                   if (width === 390 && !row.querySelector('.result-chip')) {
-                    expect(rect.height).withContext(context + '/compact team row height').toBeLessThanOrEqual(120);
+                    expect(rect.height).withContext(context + '/compact team row height').toBeLessThanOrEqual(120 + (Math.ceil(row.querySelectorAll('.team-driver').length / 2) - 1) * 58);
                   }
                   if (index) expect(rect.top).withContext(context + '/one column').toBeGreaterThanOrEqual(rows[index - 1].getBoundingClientRect().bottom);
                   expect(view.getComputedStyle(row).borderLeftWidth).withContext(context + '/team color bar').toBe('4px');
-                  const cells = Array.from(row.querySelectorAll<HTMLElement>(':scope > .position, :scope > .team-label, :scope > .team-driver, :scope > .marks, :scope > .race-points'));
+                  const cells = Array.from(row.querySelectorAll<HTMLElement>(':scope > .position, :scope > .team-label, :scope > .team-drivers, :scope > .marks, :scope > .race-points'));
                   if (width >= 768) {
                     expect(rect.height).withContext(context + '/desktop row height').toBeGreaterThanOrEqual(52);
-                    expect(rect.height).withContext(context + '/desktop row height').toBeLessThanOrEqual(60);
+                    expect(rect.height).withContext(context + '/desktop row height').toBeLessThanOrEqual(60 + (Math.ceil(row.querySelectorAll('.team-driver').length / 2) - 1) * 50);
                     for (const [column, cell] of cells.entries()) {
                       expect(cell.getBoundingClientRect().left).withContext(context + '/header alignment ' + column).toBeCloseTo(headers[column].getBoundingClientRect().left, 0);
                     }
                   } else {
                     const pilots = Array.from(row.querySelectorAll<HTMLElement>('.team-driver'));
                     expect(pilots[0].getBoundingClientRect().top).withContext(context + '/pilots below team name').toBeGreaterThanOrEqual(row.querySelector('.team-label')!.getBoundingClientRect().bottom);
-                    const first = pilots[0].getBoundingClientRect();
-                    const second = pilots[1].getBoundingClientRect();
-                    if (width >= 360) {
-                      expect(second.top).withContext(context + '/two pilot columns').toBeCloseTo(first.top, 0);
-                      expect(second.left).withContext(context + '/separate pilot columns').toBeGreaterThanOrEqual(first.right);
-                      expect(second.width).withContext(context + '/equal pilot columns').toBeCloseTo(first.width, 0);
-                    } else {
-                      expect(second.top).withContext(context + '/stacked pilots at narrow widths').toBeGreaterThanOrEqual(first.bottom);
+                    for (let pilotIndex = 1; pilotIndex < pilots.length; pilotIndex++) {
+                      const previous = pilots[pilotIndex - 1].getBoundingClientRect();
+                      const current = pilots[pilotIndex].getBoundingClientRect();
+                      if (width >= 360 && pilotIndex % 2 === 1) {
+                        const firstColumn = pilots[pilotIndex - 1].getBoundingClientRect();
+                        expect(current.top).withContext(context + '/two pilot columns').toBeCloseTo(firstColumn.top, 0);
+                        expect(current.left).withContext(context + '/separate pilot columns').toBeGreaterThanOrEqual(firstColumn.right);
+                        expect(current.width).withContext(context + '/equal pilot columns').toBeCloseTo(firstColumn.width, 0);
+                      } else {
+                        expect(current.top).withContext(context + (width >= 360 ? '/next pilot row' : '/stacked pilots at narrow widths')).toBeGreaterThanOrEqual(previous.bottom);
+                        if (width >= 360) expect(current.left).withContext(context + '/first pilot column').toBeCloseTo(pilots[0].getBoundingClientRect().left, 0);
+                      }
                     }
                     for (const pilot of pilots) {
                       expect(pilot.getBoundingClientRect().height).withContext(context + '/compact pilot cell').toBeLessThanOrEqual(56);
@@ -825,7 +840,7 @@ describe('ResultsComponent', () => {
                       expect(cell.bottom).withContext(context + '/single team line').toBeGreaterThan(teamName.top);
                     }
                     const marks = row.querySelector<HTMLElement>('.marks')!;
-                    if (marks.getBoundingClientRect().height) expect(marks.getBoundingClientRect().top).withContext(context + '/chips below pilots').toBeGreaterThanOrEqual(pilots[1].getBoundingClientRect().bottom);
+                    if (marks.getBoundingClientRect().height) expect(marks.getBoundingClientRect().top).withContext(context + '/chips below pilots').toBeGreaterThanOrEqual(pilots[pilots.length - 1].getBoundingClientRect().bottom);
                   }
                   for (const cell of Array.from(row.querySelectorAll<HTMLElement>('.team-driver.dnf'))) {
                     expect(view.getComputedStyle(cell).borderStyle).withContext(context + '/DNF dashed border').toBe('dashed');

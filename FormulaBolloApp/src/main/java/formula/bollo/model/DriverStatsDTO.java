@@ -19,7 +19,7 @@ public class DriverStatsDTO {
     private int penalties;
     private int victories;
     private int podiums;
-    private double averagePosition;
+    private Double averagePosition;
     private int races;
     private int dnfs;
     private int poleWins;

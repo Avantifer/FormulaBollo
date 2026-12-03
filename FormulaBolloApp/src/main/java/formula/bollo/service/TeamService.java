@@ -27,7 +27,6 @@ import formula.bollo.enums.PositionChange;
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.mapper.TeamMapper;
-import formula.bollo.model.DriverDTO;
 import formula.bollo.model.DriverInfoDTO;
 import formula.bollo.model.DriverPointsDTO;
 import formula.bollo.model.RaceDTO;
@@ -189,21 +188,18 @@ public class TeamService {
         teamWithDrivers.setWins(ChampionshipOrder.finishes(teamResults, 1));
         teamWithDrivers.setSeconds(ChampionshipOrder.finishes(teamResults, 2));
 
-        Driver driver1Entity = teamDrivers.get(0);
-        int driver1Points = calculatePointsResults(driver1Entity, resultsByDriver)
-                + calculatePointsSprints(driver1Entity, sprintsByDriver);
-        DriverDTO driver1DTO = driverMapper.driverToDriverDTO(driver1Entity);
-        DriverPointsDTO driver1PointsDTO = new DriverPointsDTO(driver1DTO, driver1Points);
-        teamWithDrivers.setDriver1(driver1PointsDTO);
-
-        if (teamDrivers.size() > 1) {
-            Driver driver2Entity = teamDrivers.get(1);
-            int driver2Points = calculatePointsResults(driver2Entity, resultsByDriver)
-                    + calculatePointsSprints(driver2Entity, sprintsByDriver);
-            DriverDTO driver2DTO = driverMapper.driverToDriverDTO(driver2Entity);
-            DriverPointsDTO driver2PointsDTO = new DriverPointsDTO(driver2DTO, driver2Points);
-            teamWithDrivers.setDriver2(driver2PointsDTO);
+        List<Driver> includedDrivers = teamDrivers.stream()
+                .filter(driver -> !resultsByDriver.getOrDefault(driver.getId(), List.of()).isEmpty()
+                        || !sprintsByDriver.getOrDefault(driver.getId(), List.of()).isEmpty()).toList();
+        if (includedDrivers.isEmpty()) {
+            includedDrivers = teamDrivers.stream().limit(2).toList();
         }
+        teamWithDrivers.setDrivers(includedDrivers.stream()
+                .map(driver -> new DriverPointsDTO(driverMapper.driverToDriverDTO(driver),
+                        calculatePointsResults(driver, resultsByDriver) + calculatePointsSprints(driver, sprintsByDriver)))
+                .sorted(Comparator.comparingInt(DriverPointsDTO::getTotalPoints).reversed()
+                        .thenComparing(point -> point.getDriver().getId()))
+                .toList());
 
         return teamWithDrivers;
     }
@@ -387,7 +383,7 @@ public class TeamService {
     public void getOverallTeamPositionChanges(List<TeamWithDriversDTO> currentTeamRanking, int raceId) {
         rankTeams(currentTeamRanking.stream().sorted(ChampionshipOrder.comparator(TeamService::score)).toList());
         List<Result> lastResults = resultRepository.findByRaceId(raceId);
-        List<Sprint> lastSprints = sprintRepository.findByRaceId(raceId);
+        List<Sprint> lastSprints = sprintRepository.findPublishedByRaceId(raceId);
 
         Map<Long, Integer> pointsToReduce = new HashMap<>();
         lastResults.forEach(result -> {
@@ -405,7 +401,7 @@ public class TeamService {
         Map<Long, List<Result>> resultsByTeam = lastResults.stream()
                 .collect(Collectors.groupingBy(result -> result.getDriver().getTeam().getId()));
         List<TeamWithDriversDTO> previousRanking = currentTeamRanking.stream().map(team -> {
-            TeamWithDriversDTO copy = new TeamWithDriversDTO(team.getTeam(), team.getDriver1(), team.getDriver2(),
+            TeamWithDriversDTO copy = new TeamWithDriversDTO(team.getTeam(), team.getDrivers(),
                     team.getTotalPoints() - pointsToReduce.getOrDefault(team.getTeam().getId(), 0), PositionChange.SAME, 0);
             List<Result> removed = resultsByTeam.getOrDefault(team.getTeam().getId(), List.of());
             copy.setWins(team.getWins() - ChampionshipOrder.finishes(removed, 1));

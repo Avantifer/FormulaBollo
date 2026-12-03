@@ -75,6 +75,15 @@ describe('DriversInfoComponent', () => {
     fixture.detectChanges();
   }
 
+  it('renders absent best and average positions as dashes', () => {
+    render({ ...info, bestPosition: null, averagePosition: null, racesFinished: 0 });
+    const stats = Array.from(fixture.nativeElement.querySelectorAll('.secondary-stats .stat') as NodeListOf<HTMLElement>);
+    for (const label of ['Mejor posición', 'Posición Media']) {
+      const cell = stats.find(stat => stat.querySelector('dt')!.textContent === label)!;
+      expect(cell.querySelector('dd')!.textContent).toBe('–Sin posición');
+    }
+  });
+
   it('should create with one loading h1 and reserved profile space', () => {
     expect(component).toBeTruthy();
     expect(fixture.nativeElement.querySelectorAll('h1').length).toBe(1);

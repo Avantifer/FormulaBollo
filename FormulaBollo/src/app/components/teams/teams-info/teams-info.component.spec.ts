@@ -25,8 +25,8 @@ describe('TeamsInfoComponent', () => {
   const season2 = new Season(43, 'Segunda', 2);
   const team = { ...teamPointsFixture.team, name: 'McLaren' };
   const drivers: DriverPoints[] = [
-    { ...teamPointsFixture.driver1, rank: 1, driver: { ...teamPointsFixture.driver1.driver, name: 'Smoking Weed', team }, totalPoints: 336 },
-    { ...teamPointsFixture.driver2, rank: 2, driver: { ...teamPointsFixture.driver2.driver, name: 'PepePerez', team }, totalPoints: 78 }
+    { ...teamPointsFixture.drivers[0], rank: 1, driver: { ...teamPointsFixture.drivers[0].driver, name: 'Smoking Weed', team }, totalPoints: 336 },
+    { ...teamPointsFixture.drivers[1], rank: 2, driver: { ...teamPointsFixture.drivers[1].driver, name: 'PepePerez', team }, totalPoints: 78 }
   ];
   const info: TeamInfo = {
     team, totalPoints: 414, victories: 6, podiums: 15, poles: 9, fastlaps: 4,
@@ -90,6 +90,18 @@ describe('TeamsInfoComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  it('uses the API race total and finds a winner in the third row', () => {
+    const recent = info.last5Results[0];
+    create();
+    render({ ...info, last5Results: [{
+      ...recent, totalPoints: 73,
+      results: [...recent.results, { ...recent.results[0], position: { id: 1, positionNumber: 1, points: 25 } }]
+    }] });
+    const row: HTMLElement = fixture.nativeElement.querySelector('.race-row');
+    expect(row.querySelector('.position')!.textContent!.trim()).toBe('Posici\u00f3n 1');
+    expect(row.querySelector('.race-points')!.textContent).toBe('Puntos +73');
+  });
 
   it('displays the API wall-clock day in recent team results at 00:30', () => {
     infoRequest.and.returnValue(of({ ...info, last5Results: info.last5Results.map(result => ({
@@ -380,11 +392,10 @@ describe('TeamsInfoComponent', () => {
     expect(fixture.nativeElement.querySelector('.points-bar').classList.contains('bg-McLaren')).toBeTrue();
   });
 
-  it('renders five timeline races with the better position, statuses, summed points, dates and accessible results links', () => {
+  it('renders five timeline races with the better position, statuses, API points, dates and accessible results links', () => {
     create();
     select();
     const best = spyOn(TestBed.inject(UtilsService), 'whichPositionIsBetter').and.callThrough();
-    const sum = spyOn(TestBed.inject(UtilsService), 'sumPoints').and.callThrough();
     render();
     const rows = fixture.nativeElement.querySelectorAll('ol > .race-row') as NodeListOf<HTMLElement>;
     expect(rows.length).toBe(5);
@@ -413,7 +424,7 @@ describe('TeamsInfoComponent', () => {
         expect(marks[markIndex].classList.contains('border')).toBeFalse();
         expect(marks[markIndex].classList.contains('text-ink-soft')).toBe(!marks[markIndex].classList.contains('text-sector-up'));
       }
-      expect(row.querySelector('.race-points')!.textContent).toBe('Puntos +20');
+      expect(row.querySelector('.race-points')!.textContent).toBe('Puntos +' + result.totalPoints);
       const link = row.querySelector<HTMLAnchorElement>('.results-link')!;
       expect(link.getAttribute('href')).toBe('/results/' + result.race.name.replaceAll(' ', '_') + '/1');
       expect(link.getAttribute('aria-label')).toBe('Resultados de ' + result.race.name);
@@ -421,7 +432,6 @@ describe('TeamsInfoComponent', () => {
       expect(link.querySelector('i')!.getAttribute('aria-hidden')).toBe('true');
     });
     expect(best).toHaveBeenCalled();
-    expect(sum).toHaveBeenCalled();
   });
 
   for (const fastLapSlot of [0, 1]) {
@@ -480,7 +490,7 @@ describe('TeamsInfoComponent', () => {
     const race = info.last5Results[0];
     for (const results of [[], race.results.map(result => ({ ...result, position: null! })),
       race.results.map(result => ({ ...result, position: { id: 0, positionNumber: 99, points: 0 } }))]) {
-      render({ ...info, last5Results: [{ ...race, results }] });
+      render({ ...info, last5Results: [{ ...race, results, totalPoints: 0 }] });
       const value: HTMLElement = fixture.nativeElement.querySelector('.position');
       expect(value.textContent!.trim()).toBe('–Sin posición');
       expect(value.querySelector('[aria-hidden="true"]')!.textContent).toBe('–');
@@ -489,11 +499,21 @@ describe('TeamsInfoComponent', () => {
       for (const podium of [1, 2, 3]) expect(value.classList.contains('text-podium-' + podium)).toBeFalse();
       expect(fixture.nativeElement.querySelector('.race-points').textContent).toBe('Puntos +0');
     }
-    render({ ...info, last5Results: [{ ...race, results: [race.results[1]] }] });
+    render({ ...info, last5Results: [{ ...race, results: [race.results[1]], totalPoints: 12 }] });
     expect(fixture.nativeElement.querySelector('.position').textContent.trim()).toBe('Posición 4');
     expect(fixture.nativeElement.querySelector('.race-points').textContent).toBe('Puntos +12');
     render({ ...info, last5Results: [{ ...race, results: [{ ...race.results[0], position: null! }, race.results[1]] }] });
     expect(fixture.nativeElement.querySelector('.position').textContent.trim()).toBe('Posición 4');
+  });
+
+  it('renders absent best and average positions as dashes', () => {
+    create();
+    render({ ...info, bestPosition: null, averagePosition: null, racesFinished: 0 });
+    const stats = Array.from(fixture.nativeElement.querySelectorAll('.secondary-stats .stat') as NodeListOf<HTMLElement>);
+    for (const label of ['Mejor posición', 'Posición Media']) {
+      const cell = stats.find(stat => stat.querySelector('dt')!.textContent === label)!;
+      expect(cell.querySelector('dd')!.textContent).toBe('–Sin posición');
+    }
   });
 
   it('hides the sentinel in the best position statistic with an accessible dash', () => {
@@ -836,8 +856,8 @@ describe('Team profile cache version regression', () => {
     };
     seed.updateVersion(29);
     seed.getOrLoad('infoTeamByName-Ferrari-0', () => of(info)).subscribe();
-    seed.getOrLoad('driversByTeamName-Ferrari-0', () => of([teamPointsFixture.driver1.driver])).subscribe();
-    seed.getOrLoad('specificDriverPoints-0-1', () => of([teamPointsFixture.driver1])).subscribe();
+    seed.getOrLoad('driversByTeamName-Ferrari-0', () => of([teamPointsFixture.drivers[0].driver])).subscribe();
+    seed.getOrLoad('specificDriverPoints-0-1', () => of([teamPointsFixture.drivers[0]])).subscribe();
     jasmine.clock().tick(300);
     const reload = TestBed.inject(CacheService);
     expect(reload.getCache().get('infoTeamByName-Ferrari-0')?.totalPoints).toBe(414);

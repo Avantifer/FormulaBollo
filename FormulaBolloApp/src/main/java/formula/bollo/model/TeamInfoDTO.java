@@ -15,10 +15,10 @@ public class TeamInfoDTO {
     private int totalPoints;
     private int constructors;
     private int penalties;
-    private int bestPosition;
+    private Integer bestPosition;
     private int victories;
     private int podiums;
-    private double averagePosition;
+    private Double averagePosition;
     private List<ResultTeamDTO> last5Results;
 
     public TeamInfoDTO(TeamDTO teamDTO, int constructors) {

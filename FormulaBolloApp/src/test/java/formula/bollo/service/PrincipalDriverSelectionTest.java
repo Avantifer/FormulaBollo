@@ -131,6 +131,63 @@ class PrincipalDriverSelectionTest {
         verifyNoInteractions(results);
     }
 
+    @Test
+    void mergedOverviewUsesTheSamePrincipalAsTheProfileRegardlessOfPointsAndOrder() {
+        Driver older = driver(1, 2, "Alpine");
+        Driver kick = driver(45, 3, "Kick Sauber");
+        Driver ferrari = driver(62, 3, "Ferrari");
+        for (List<Driver> order : List.of(List.of(older, kick, ferrari), List.of(ferrari, kick, older),
+                List.of(kick, ferrari, older))) {
+            when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(List.of());
+            var infos = order.stream().map(driver -> {
+                var info = service.getAllInfoDriver(List.of(driver));
+                info.setTotalPoints(driver == ferrari ? 200 : 10);
+                return info;
+            }).toList();
+            var merged = service.sumDuplicates(infos).getFirst();
+            assertThat(merged.getDriver()).isEqualTo(service.getAllInfoDriver(order).getDriver());
+            assertThat(merged.getDriver().getTeam().getName()).isEqualTo("Kick Sauber");
+            assertThat(merged.getTotalPoints()).isEqualTo(220);
+        }
+    }
+
+    @Test
+    void mergedAverageMatchesTheProfileWithoutRoundingPartialAveragesTwice() {
+        Driver kick = driver(45, 3, "Kick Sauber");
+        Driver ferrari = driver(62, 3, "Ferrari");
+        List<Result> all = races(kick, 1);
+        List<Result> later = races(ferrari, 6);
+        later.subList(0, 4).forEach(result -> result.setPosition(new Position(2L, 2, 18)));
+        all.addAll(later);
+        when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all);
+        var profile = service.getAllInfoDriver(List.of(kick, ferrari));
+        when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all.subList(0, 1), later);
+        var merged = service.sumDuplicates(List.of(service.getAllInfoDriver(List.of(kick)),
+                service.getAllInfoDriver(List.of(ferrari)))).getFirst();
+        assertThat(merged.getAveragePosition()).isEqualTo(profile.getAveragePosition()).isEqualTo(1.5714);
+    }
+
+    @Test
+    void totalPerDriverUsesTheLatestSeasonThenTheLowestIdAcrossSeasons() {
+        Driver oldest = driver(1, 1, "Alpine");
+        Driver older = driver(10, 2, "McLaren");
+        Driver kick = driver(45, 3, "Kick Sauber");
+        Driver ferrari = driver(62, 3, "Ferrari");
+        for (List<Driver> order : List.of(List.of(oldest, older, kick, ferrari),
+                List.of(ferrari, kick, older, oldest), List.of(kick, oldest, ferrari, older))) {
+            List<Result> all = new ArrayList<>();
+            order.forEach(driver -> all.addAll(races(driver, driver == ferrari ? 2 : 1)));
+            when(results.findAll()).thenReturn(all);
+            when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all);
+            var ranking = points.getTotalResultsPerDriver(0, null);
+            assertThat(ranking).singleElement().satisfies(entry -> {
+                assertThat(entry.getDriver()).isEqualTo(service.getAllInfoDriver(order).getDriver());
+                assertThat(entry.getDriver().getId()).isEqualTo(45);
+                assertThat(entry.getTotalPoints()).isEqualTo(125);
+            });
+        }
+    }
+
     private Driver driver(long id, int number, String team) {
         Season season = new Season((long) number, "Season " + number, number, 2023 + number);
         return new Driver(id, "Robe", 7, "driver.png", season,

@@ -9,9 +9,9 @@ export interface DriverInfo {
   totalPoints: number;
   championships: number;
   penalties: number;
-  bestPosition: number;
+  bestPosition: number | null;
   podiums: number;
   victories: number;
-  averagePosition: number;
+  averagePosition: number | null;
   last5Results: [Result];
 }
