@@ -240,14 +240,60 @@ describe('Admin results protection over HTTP and visible controls', () => {
         && request.url.endsWith(sprint ? '/sprints/delete' : '/results/delete'))
         .flush('Resultados borrados correctamente', { headers: { [VERSION]: 'race-81-empty' } });
       await settle();
-      // Explicitly reopen the now empty race, including a version despite the empty array.
-      cache.clearCache();
-      await load(sprint, 'race-81-empty', race, true);
+      expect(saveButton().disabled).toBeTrue();
+      readRequest(sprint).flush([], { headers: { [VERSION]: 'race-81-empty' } });
+      await settle();
+      expect(component.driversSelected.every(driver => driver === null)).toBeTrue();
+      expect(component.retiredDrivers).toEqual([]);
+      expect(component.fastlapDriver()).toBeUndefined();
+      expect(component.poleDriver()).toBeUndefined();
       await editWinner();
       saveButton().click();
       const request = pendingSave(sprint);
       assertVersion(request, 'race-81-empty');
       request.flush('Guardado', { headers: { [VERSION]: 'race-81-v3' } });
+    });
+
+    for (const changeMode of [false, true]) {
+      it(`ignores a late ${kind} delete after changing ${changeMode ? 'sprint mode' : 'race'}`, async () => {
+        await load(sprint);
+        component.deleteResults();
+        const deletion = http.expectOne(request => request.method === 'DELETE'
+          && request.url.endsWith(sprint ? '/sprints/delete' : '/results/delete')
+          && request.params.get('raceId') === String(race.id));
+        const selected = changeMode ? race : otherRace;
+        const selectedSprint = changeMode ? !sprint : sprint;
+        await load(selectedSprint, 'selected-v1', selected);
+        await editWinner();
+        deletion.flush('Resultados borrados correctamente');
+        await settle();
+        http.expectNone(request => request.method === 'GET');
+        expect(winnerText()).toContain('Bea');
+        expect(component.raceSelected?.id).toBe(selected.id);
+        saveButton().click();
+        const request = pendingSave(selectedSprint);
+        assertVersion(request, 'selected-v1');
+        const body = JSON.parse(String(request.request.serializeBody()));
+        expect((selectedSprint ? body : body.results)[0].driver.id).toBe(bea.id);
+        request.flush('Guardado', { headers: { [VERSION]: 'selected-v2' } });
+      });
+    }
+
+    it(`preserves the form and version when deleting ${kind} fails`, async () => {
+      await load(sprint);
+      await editWinner();
+      component.visible.set(true);
+      component.deleteResults();
+      http.expectOne(request => request.method === 'DELETE')
+        .flush('Error al borrar', { status: 500, statusText: 'Server Error' });
+      await settle();
+      http.expectNone(request => request.method === 'GET');
+      expect(component.visible()).toBeTrue();
+      expect(winnerText()).toContain('Bea');
+      saveButton().click();
+      const request = pendingSave(sprint);
+      assertVersion(request, 'race-81-v1');
+      request.flush('Guardado', { headers: { [VERSION]: 'race-81-v2' } });
     });
   }
 });

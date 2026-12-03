@@ -333,8 +333,10 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   }
 
   deleteResults(): void {
+    const raceId = this.raceSelected!.id;
+    const sprint = this.isSprint;
     if (this.isSprint) {
-      this.sprintApiService.deleteSprintsFromRace(this.raceSelected!.id).pipe(
+      this.sprintApiService.deleteSprintsFromRace(raceId).pipe(
         takeUntil(this.destroy$),
         catchError((error) => {
           this.messageInfoService.showError(error, error);
@@ -344,9 +346,10 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
       ).subscribe((success: string) => {
         this.messageInfoService.showSuccess(success);
         this.visible.set(false);
+        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.reloadRace();
       });
     } else {
-      this.resultApiService.deleteResultsFromRace(this.raceSelected!.id).pipe(
+      this.resultApiService.deleteResultsFromRace(raceId).pipe(
         takeUntil(this.destroy$),
         catchError((error) => {
           this.messageInfoService.showError(error, error);
@@ -356,6 +359,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
       ).subscribe((success: string) => {
         this.messageInfoService.showSuccess(success);
         this.visible.set(false);
+        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.reloadRace();
       });
     }
   }
