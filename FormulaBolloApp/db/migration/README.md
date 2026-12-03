@@ -114,15 +114,15 @@ anteriores. Corrige los datos, elimina esas claves, borra la fila V002 de `schem
 Con la clave aplicada, el backend responde 409 («Otro guardado simultáneo…») en lugar de duplicar
 cuando dos guardados de la misma carrera coinciden.
 
-En el volcado del 18/11/2026 no hay duplicados en `result`, `sprint` ni `fantasy_election`. **La tabla `account`
-no venía en el volcado:** ejecuta `find_duplicates` antes, porque un correo repetido dejaría creadas tres claves
-y la cuarta no.
+En el volcado del 18/11/2026 no hay duplicados en `result`, `sprint` ni `fantasy_election`. En el servidor,
+`account` ya tiene una clave única sobre `email` (`UKq0uja26qgu1atulenwup9rxyr`, `SHOW CREATE TABLE` del
+2026-12-03): `account_email_un` queda como segundo índice sobre la misma columna, redundante pero inofensivo.
 
 ## Pruebas
 
 - `test/run_v002.sh`: V002 y su vuelta atrás sobre el esquema anterior con duplicados.
 - `test/run_production.sh`: sobre `test/production_schema.sql` (estructura de producción sin datos; `account`
-  reconstruida desde las entidades), comprueba que V001 no deja marca y que V002, V003, V005 y V006 se aplican y se revierten,
+  copiada del servidor el 2026-12-03), comprueba que V001 no deja marca y que V002, V003, V005 y V006 se aplican y se revierten,
   incluidos los índices de las claves foráneas.
 - `ProductionSchemaTest`: lee y escribe las entidades contra esa estructura con V002, V003, V005 y V006. Se ejecuta en la CI; en local
   necesita `PRODUCTION_SCHEMA_JDBC_URL`. Diferencias conocidas con las entidades: `cache.version` es `smallint` y
@@ -201,6 +201,16 @@ Prueba aislada: `bash db/migration/test/run_v005.sh`, con Docker y `mariadb:10.6
 sin puertos publicados. Comprueba cuentas previas confirmadas, nuevas pendientes, repetición y rollback limpio.
 `run_production.sh` también comprueba V005 sobre el esquema de producción y `run_v004.sh` la aplica
 antes de comprobar la limpieza de resultados. Preparar con V005 y V006 la base desechable que use `ProductionSchemaTest`.
+
+## V009: precios de escuderías de la carrera equivocada
+
+Mueve de la carrera 3 (temporada 1) a la 51 (primera de la temporada 3) los precios de `fantasy_price_team` de
+escuderías de la temporada 3. Con la aplicación parada y copia previa
+(`mariadb-dump --single-transaction <base> > antes_V009.sql`), aplicar a mano
+`V009__move_misplaced_team_prices.sql`, sin `--force`. Guarda las filas originales en
+`v009_fantasy_price_team_backup`, aborta sin cambios si los ids no cuadran o si la 51 ya tiene precio de alguna de
+esas escuderías, y se puede repetir. `V009__rollback.sql` devuelve las filas a la carrera 3.
+Prueba aislada: `bash FormulaBolloApp/db/migration/test/run_v009.sh` (Docker); la ejecuta la CI.
 
 ## V008: precios Fantasy manuales
 

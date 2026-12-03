@@ -498,7 +498,7 @@ describe('ResultsComponent', () => {
     });
   }
 
-  it('keeps empty pilot cells in place for teams with one or no results', () => {
+  it('renders only result pilot cells for teams with one or no results', () => {
     results.getAllResultsPerRaceTeams.and.returnValue(of([
       { ...teamResult, results: [result] },
       { ...teamResult, id: 2, results: [], totalPoints: 0 }
@@ -506,10 +506,9 @@ describe('ResultsComponent', () => {
     render();
     select(1);
     const rows = query('#results-panel-1').querySelectorAll('.result-row');
-    expect(rows[0].querySelectorAll('.team-driver').length).toBe(2);
-    expect(rows[0].querySelectorAll('.team-driver')[1].textContent!.trim()).toBe('');
+    expect(rows[0].querySelectorAll('.team-driver').length).toBe(1);
     expect(rows[0].querySelectorAll('.driver-link').length).toBe(1);
-    expect(rows[1].querySelectorAll('.team-driver').length).toBe(2);
+    expect(rows[1].querySelectorAll('.team-driver').length).toBe(0);
     expect(rows[1].querySelectorAll('.driver-link').length).toBe(0);
     expect(rows[1].querySelector('.team-label')!.textContent!.trim()).toBe('Equipo 2');
     expect(rows[1].classList).toContain('border-rule');
