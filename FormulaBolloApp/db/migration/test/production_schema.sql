@@ -1,6 +1,5 @@
 -- Estructura de producción (volcado del 18/11/2026): solo definiciones, sin datos.
--- La tabla account no venía en el volcado: se ha reconstruido a partir de las entidades,
--- sin la clave account_email_un (la crea V002). Confírmala con SHOW CREATE TABLE en el servidor.
+-- La tabla account usa el DDL real del servidor confirmado por el propietario.
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
@@ -8,10 +7,11 @@ CREATE TABLE `account` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `username` varchar(25) NOT NULL,
   `password` varchar(100) NOT NULL,
-  `admin` int(11) NOT NULL,
   `email` varchar(100) NOT NULL,
+  `admin` int(11) NOT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `admins_un` (`username`)
+  UNIQUE KEY `UKgex1lmaqpg0ir5g1f5eftyaa1` (`username`),
+  UNIQUE KEY `UKq0uja26qgu1atulenwup9rxyr` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `cache` (
