@@ -49,3 +49,38 @@ initial=$(printf '%s\n' "$initial" | sed -E 's/ AUTO_INCREMENT=[0-9]+//g')
 assert_equal "$after" "$initial" 'Rollback limpio y repetible'
 assert_equal "$(sql --execute='SELECT COUNT(*) FROM account;')" '3' 'Rollback conserva cuentas'
 assert_equal "$(sql --execute="SELECT COUNT(*) FROM schema_migration WHERE version = 'V005';")" '0' 'Rollback elimina la marca'
+
+# Una cuenta con elecciones se anonimiza; el rollback no debe revivirla al reaplicar.
+sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
+sql --execute="INSERT INTO fantasy_election (id, account_id)
+    SELECT 1, id FROM account WHERE username = 'Anterior';
+    UPDATE account SET username = CONCAT('~', id),
+        email = CONCAT('~', id, '@deleted_account.invalid'), email_confirmed = 0,
+        deleted_at = '2026-01-01 12:00:00' WHERE username = 'Anterior';
+    INSERT INTO account (id, username, password, admin, email) VALUES
+        (101, '~101', 'hash', 0, '~101@deleted.invalid'),
+        (102, '~102', 'hash', 0, '~999@deleted_account.invalid'),
+        (103, 'Viva', 'hash', 0, '~103@deleted_account.invalid'),
+        (104, '~104', 'hash', 0, '~104@DELETED_ACCOUNT.invalid');"
+elections=$(sql --execute='SELECT * FROM fantasy_election ORDER BY id;')
+sql < "$migration_dir/V005__rollback.sql"
+sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
+deleted_query='SELECT a.email_confirmed, a.deleted_at IS NOT NULL FROM account a
+    JOIN fantasy_election e ON e.account_id = a.id WHERE e.id = 1;'
+assert_equal "$(sql --execute="$deleted_query")" $'0\t1' 'Reaplicar recupera la eliminación sin confirmar'
+assert_equal "$(sql --execute='SELECT SUM(email_confirmed), COUNT(deleted_at) FROM account WHERE id >= 101;')" \
+    $'4\t0' 'Las cuentas parecidas siguen vivas y confirmadas'
+# Con la marca V005 presente también debe reparar el estado de una cuenta anónima.
+sql --execute='UPDATE account a JOIN fantasy_election e ON e.account_id = a.id
+    SET a.email_confirmed = 1, a.deleted_at = NULL WHERE e.id = 1;'
+sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
+assert_equal "$(sql --execute="$deleted_query")" $'0\t1' 'Cada ejecución recupera las cuentas anónimas'
+deleted_at=$(sql --execute='SELECT a.deleted_at FROM account a
+    JOIN fantasy_election e ON e.account_id = a.id WHERE e.id = 1;')
+sql --execute='SELECT SLEEP(1);' > /dev/null
+sql < "$migration_dir/V005__email_confirmation_and_account_deletion.sql"
+assert_equal "$(sql --execute='SELECT a.deleted_at FROM account a
+    JOIN fantasy_election e ON e.account_id = a.id WHERE e.id = 1;')" "$deleted_at" \
+    'Repetir conserva la fecha de eliminación existente'
+assert_equal "$(sql --execute='SELECT * FROM fantasy_election ORDER BY id;')" "$elections" \
+    'Rollback y reaplicación conservan los datos de la cuenta'
