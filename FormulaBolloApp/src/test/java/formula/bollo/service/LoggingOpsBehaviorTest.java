@@ -18,7 +18,6 @@ import formula.bollo.config.JwtConfig;
 import formula.bollo.config.WebSocketConfig;
 import formula.bollo.controller.AccountController;
 import formula.bollo.controller.SprintController;
-import formula.bollo.controller.RaceCloseController;
 import formula.bollo.entity.Account;
 import formula.bollo.mapper.SprintMapper;
 import formula.bollo.mapper.SeasonMapper;
@@ -264,35 +263,75 @@ class LoggingOpsBehaviorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {200, 201, 400, 409, 500})
-    void closeLogsSummaryOnlyAfterSuccessfulServiceReturn(int status) {
-        RaceCloseService service = mock(RaceCloseService.class);
-        var request = new RaceCloseDTO(race(), List.of(new ResultDTO(), new ResultDTO()));
-        var response = ResponseEntity.status(status).body("response");
-        when(service.closeRace(request, "version")).thenAnswer(call -> {
-            assertTrue(events.list.isEmpty(), "No close log before service returns");
-            return response;
+    @ValueSource(booleans = {false, true})
+    void closeLogsSummaryOnlyAfterCommit(boolean rollback) {
+        var service = closeService(200);
+        closeTransaction().executeWithoutResult(status -> {
+            assertEquals(200, service.closeRace(closeRequest(), "version").getStatusCode().value());
+            assertTrue(events.list.isEmpty(), "No close log before commit");
+            if (rollback) status.setRollbackOnly();
         });
-
-        assertSame(response, new RaceCloseController(service).closeRace(request, "version"));
-
-        if (status < 300) {
+        if (rollback) {
+            assertTrue(events.list.isEmpty(), renderedLogs());
+        } else {
             assertEquals(1, events.list.size(), renderedLogs());
             assertEquals(Level.INFO, events.list.getFirst().getLevel());
             assertBatchSummary("ResultDTO", "8601", "8602");
-        } else {
-            assertTrue(events.list.isEmpty(), renderedLogs());
         }
     }
 
-    @Test
-    void failedCloseDoesNotLogSuccess() {
-        RaceCloseService service = mock(RaceCloseService.class);
-        var request = new RaceCloseDTO(race(), List.of());
-        when(service.closeRace(request, null)).thenThrow(new IllegalStateException("commit failed"));
-        assertThrows(IllegalStateException.class,
-                () -> new RaceCloseController(service).closeRace(request, null));
+    @ParameterizedTest
+    @ValueSource(ints = {400, 409, 500})
+    void failedCloseDoesNotLogSuccess(int status) {
+        var service = closeService(status);
+        var error = assertThrows(ResponseStatusException.class, () -> closeTransaction().executeWithoutResult(
+                transaction -> service.closeRace(closeRequest(), "version")));
+        assertEquals(status, error.getStatusCode().value());
         assertTrue(events.list.isEmpty(), renderedLogs());
+    }
+
+    private org.springframework.transaction.support.TransactionTemplate closeTransaction() {
+        return new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
+                    @Override
+                    protected Object doGetTransaction() { return new Object(); }
+                    @Override
+                    protected void doBegin(Object transaction, org.springframework.transaction.TransactionDefinition definition) { }
+                    @Override
+                    protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) { }
+                    @Override
+                    protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) { }
+                });
+    }
+
+    private RaceCloseDTO closeRequest() {
+        RaceDTO race = race();
+        var season = new SeasonDTO(1L, "Season", 1, "2042");
+        race.setSeason(season);
+        DriverDTO first = driver();
+        first.setId(1L);
+        first.setSeason(season);
+        DriverDTO second = driver();
+        second.setId(2L);
+        second.setSeason(season);
+        return new RaceCloseDTO(race, List.of(new ResultDTO(8601L, race, first, null, 0, 0),
+                new ResultDTO(8602L, race, second, null, 0, 0)));
+    }
+
+    private RaceCloseService closeService(int priceStatus) {
+        var results = mock(ResultService.class);
+        var races = mock(RaceService.class);
+        var points = mock(FantasyPointsService.class);
+        var prices = mock(FantasyPriceService.class);
+        var entityManager = mock(jakarta.persistence.EntityManager.class);
+        var storedRace = new formula.bollo.entity.Race();
+        storedRace.setSeason(new formula.bollo.entity.Season(1L, "Season", 1, 2042));
+        when(entityManager.find(formula.bollo.entity.Race.class, 7341L)).thenReturn(storedRace);
+        when(results.saveResults(any())).thenReturn(ResponseEntity.ok("saved"));
+        when(races.saveRace(any())).thenReturn(ResponseEntity.ok("saved"));
+        when(points.saveDriverTeamPoints(7341)).thenReturn(ResponseEntity.ok("saved"));
+        when(prices.saveDriverTeamPrices(7341)).thenReturn(ResponseEntity.status(priceStatus).body("prices"));
+        return new RaceCloseService(results, races, points, prices, entityManager, mock(ResultsVersionService.class));
     }
 
     @Test
