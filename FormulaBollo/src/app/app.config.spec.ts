@@ -44,6 +44,7 @@ describe('Current season app initializer', () => {
 
   it('keeps the fallback and completes startup on HTTP error', async () => {
     start().flush(null, { status: 500, statusText: 'Server error' });
+    http.expectOne(`${environment.apiUrl}/seasons/actual`).flush(null, { status: 500, statusText: 'Server error' });
     await status.donePromise;
     expect(environment.seasonActual).toBe(originalSeason);
     expect(status.done).toBeTrue();
@@ -59,14 +60,20 @@ describe('Current season app initializer', () => {
     });
   }
 
-  it('cancels the request after three seconds and starts with the fallback', async () => {
+  it('times out each attempt after three seconds and starts with the fallback after one retry', async () => {
     const request = start();
     jasmine.clock().tick(2999);
     expect(status.done).toBeFalse();
     expect(request.cancelled).toBeFalse();
     jasmine.clock().tick(1);
-    await status.donePromise;
     expect(request.cancelled).toBeTrue();
+    const retry = http.expectOne(`${environment.apiUrl}/seasons/actual`);
+    jasmine.clock().tick(2999);
+    expect(retry.cancelled).toBeFalse();
+    expect(status.done).toBeFalse();
+    jasmine.clock().tick(1);
+    expect(retry.cancelled).toBeTrue();
+    await status.donePromise;
     expect(environment.seasonActual).toBe(originalSeason);
     expect(status.done).toBeTrue();
   });

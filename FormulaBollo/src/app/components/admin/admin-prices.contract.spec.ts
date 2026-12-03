@@ -13,6 +13,7 @@ import { AuthJWTService } from '../../../shared/services/authJWT.service';
 import { authInterceptor } from '../../../shared/services/auth.interceptor';
 import { CacheService } from '../../../shared/services/cache.service';
 import { ImageService } from '../../../shared/services/image.service';
+import { SeasonBootstrapService } from '../../../shared/services/season-bootstrap.service';
 import { routes } from '../../app.routes';
 
 // No import of the future component: these tests keep compiling before the feature exists.
@@ -50,6 +51,8 @@ describe('Precios Fantasy through the real admin routes and HTTP backend', () =>
     http = TestBed.inject(HttpTestingController);
     messages = spyOn(TestBed.inject(MessageService), 'add').and.callThrough();
     TestBed.inject(CacheService).updateVersion(41);
+    TestBed.inject(SeasonBootstrapService).load().subscribe();
+    http.expectOne(`${environment.apiUrl}/seasons/actual`).flush(environment.seasonActual);
   });
 
   afterEach(() => {

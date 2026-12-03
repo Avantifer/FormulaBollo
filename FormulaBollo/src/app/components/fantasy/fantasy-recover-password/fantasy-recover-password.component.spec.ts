@@ -11,6 +11,8 @@ describe('FantasyRecoverPasswordComponent', () => {
   let fixture: ComponentFixture<FantasyRecoverPasswordComponent>;
   let component: FantasyRecoverPasswordComponent;
   let http: HttpTestingController;
+  const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const token = `${encode({ alg: 'HS256' })}.${encode({ userId: '42', exp: 4102444800 })}.signature`;
   const input = (id: string, value: string) => {
     const field = fixture.nativeElement.querySelector('#' + id); field.value = value;
     field.dispatchEvent(new Event('input')); fixture.detectChanges();
@@ -21,7 +23,7 @@ describe('FantasyRecoverPasswordComponent', () => {
       imports: [FantasyRecoverPasswordComponent], providers: [
         ...provideComponentTesting(),
         { provide: SeasonApiService, useValue: { getSeasonOfFantasy: () => of([]) } },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ token: 'recovery-token' }) } } }
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ token }) } } }
       ]
     }).compileComponents();
     spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -47,7 +49,7 @@ describe('FantasyRecoverPasswordComponent', () => {
     complete(); component.recoverPassword();
     const request = http.expectOne(`${environment.apiUrl}/account/changePassword`);
     expect(request.request.body).toEqual({ password: 'nueva-clave' });
-    expect(request.request.headers.get('Authorization')).toBe('Bearer recovery-token');
+    expect(request.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
     expect(request.request.params.keys()).toEqual([]); request.flush('ok');
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/fantasy/login']);
   });

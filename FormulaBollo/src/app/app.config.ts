@@ -14,9 +14,7 @@ import { definePreset } from '@primeuix/themes';
 import type { ComponentsDesignTokens } from '@primeuix/themes/types';
 import { provideRouter, TitleStrategy, withInMemoryScrolling, withPreloading } from '@angular/router';
 import { SelectivePreloadStrategy } from '../shared/services/selective-preload.strategy';
-import { catchError, of, tap, timeout } from 'rxjs';
-import { environment } from '../environments/environment';
-import { SeasonApiService } from '../shared/services/api/season-api.service';
+import { SeasonBootstrapService } from '../shared/services/season-bootstrap.service';
 
 
 const palette = {
@@ -126,16 +124,7 @@ export const appConfig: ApplicationConfig = {
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     provideRouter(routes, withPreloading(SelectivePreloadStrategy), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
-    provideAppInitializer(() => inject(SeasonApiService).getActualSeason().pipe(
-      timeout(3000),
-      tap(season => {
-        if (season && Number.isInteger(season.id) && season.id > 0
-            && Number.isInteger(season.number) && season.number > 0) {
-          environment.seasonActual = season;
-        }
-      }),
-      catchError(() => of(null))
-    )),
+    provideAppInitializer(() => inject(SeasonBootstrapService).load()),
     providePrimeNG({
       translation: {
         aria: {

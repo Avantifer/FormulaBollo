@@ -7,6 +7,7 @@ import { ToastModule } from 'primeng/toast';
 import { WebSocketService } from '../shared/services/websocket.service';
 import { catchError, EMPTY, filter, fromEvent, merge, of, Subscription, switchMap } from 'rxjs';
 import { FooterComponent } from "../shared/components/footer/footer.component";
+import { SeasonBootstrapService } from '../shared/services/season-bootstrap.service';
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
@@ -19,11 +20,23 @@ import { FooterComponent } from "../shared/components/footer/footer.component";
   ]
 })
 export class AppComponent implements OnInit, OnDestroy {
+  readonly seasonBootstrap = inject(SeasonBootstrapService);
   private readonly webSocketService: WebSocketService = inject(WebSocketService);
   private readonly cacheService: CacheService = inject(CacheService);
   private readonly cacheApiService: CacheApiService = inject(CacheApiService);
 
   private messageSubscription$: Subscription = new Subscription();
+
+  retrySeason(): void {
+    const wasConfirmed = this.seasonBootstrap.confirmed();
+    this.messageSubscription$.add(this.seasonBootstrap.load().subscribe(() => {
+      if (!wasConfirmed && this.seasonBootstrap.confirmed()) this.reloadPage();
+    }));
+  }
+
+  reloadPage(): void {
+    window.location.reload();
+  }
 
   ngOnInit(): void {
     const visible$ = fromEvent(document, 'visibilitychange').pipe(filter(() => document.visibilityState === 'visible'));

@@ -128,6 +128,12 @@ export const routes: Routes = [
     canActivate: [recoverPasswordGuard]
   },
   {
+    path: 'fantasy/recoverPassword',
+    title: 'Recuperar contraseña',
+    loadComponent: () => import('./components/fantasy/fantasy-recover-password/fantasy-recover-password.component').then(m => m.FantasyRecoverPasswordComponent),
+    canActivate: [recoverPasswordGuard]
+  },
+  {
     path: "fantasy/clasification",
     title: 'Clasificación Fantasy',
     loadComponent: () => import('./components/fantasy/fantasy-clasification/fantasy-clasification.component').then(m => m.FantasyClasificationComponent)

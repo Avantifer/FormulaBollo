@@ -11,6 +11,7 @@
 				</p-button>
 				<h1 class="font-display uppercase tracking-wide text-ink text-display-md mb-8 mt-1">Panel de administración</h1>
 			</div>
+			@if (seasonBootstrap.confirmed()) {
 			<div class="flex flex-col gap-y-4 lg:flex-row">
 				<div class="lg:max-w-[220px] xl:max-w-[320px] w-full h-full shrink-0" [class]="isAdminMenuOpen ? 'block' : 'hidden'">
 					<p-menu [model]="items" class="flex justify-center bg-panel border border-rule rounded-panel" styleClass="w-full">
@@ -29,6 +30,9 @@
 					<router-outlet />
 				</div>
 			</div>
+			} @else {
+				<p class="rounded-panel border border-rule border-l-4 border-l-warn bg-panel-alt p-4 text-sm text-ink" role="status">No se puede editar ni guardar hasta confirmar la temporada actual.</p>
+			}
 		</div>
 	</div>
 </div>

@@ -8,6 +8,47 @@ import { provideComponentTesting } from '../testing/component-test-providers';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { MessageService } from 'primeng/api';
 import { UtilsService } from '../shared/services/utils.service';
+import { environment } from '../environments/environment';
+
+describe('Season confirmation recovery', () => {
+  it('retries from the warning, prevents overlapping requests and clears the warning on confirmation', () => {
+    TestBed.configureTestingModule({ providers: [
+      ...provideComponentTesting(),
+      { provide: CacheApiService, useValue: { getCache: () => of(1) } },
+      { provide: WebSocketService, useValue: {
+        connected$: new Subject<void>(), getMessages: () => new Subject<number>(), closeConnection: () => {}
+      } }
+    ] });
+    const originalSeason = environment.seasonActual;
+    const fixture = TestBed.createComponent(AppComponent);
+    spyOn(fixture.componentInstance, 'reloadPage');
+    const http = TestBed.inject(HttpTestingController);
+    const url = `${environment.apiUrl}/seasons/actual`;
+    try {
+      fixture.detectChanges();
+      const retry = () => fixture.nativeElement.querySelector('[aria-label="Estado de la temporada"] button') as HTMLButtonElement;
+      retry().click();
+      fixture.detectChanges();
+      expect(retry().disabled).toBeTrue();
+      fixture.componentInstance.retrySeason();
+      http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+      http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+      fixture.detectChanges();
+      expect(retry().disabled).toBeFalse();
+      retry().click();
+      const season = { id: 8, number: 8, name: 'Temporada 8' };
+      http.expectOne(url).flush(season);
+      fixture.detectChanges();
+      expect(environment.seasonActual).toEqual(season);
+      expect(retry()).toBeNull();
+      http.verify();
+    } finally {
+      fixture.destroy();
+      environment.seasonActual = originalSeason;
+      TestBed.inject(CacheService).clearCache();
+    }
+  });
+});
 
 describe('Cache version synchronization', () => {
   it('reserves space for routed content before it loads', () => {
