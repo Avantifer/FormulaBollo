@@ -16,7 +16,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,9 +53,32 @@ import formula.bollo.model.SeasonDTO;
 import formula.bollo.model.TeamDTO;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.PositionRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ResultServiceTest {
+
+    @Mock
+    private RaceRepository raceRepository;
+
+    @Mock
+    private DriverRepository driverRepository;
+
+    @Mock
+    private PositionRepository positionRepository;
+
+    @BeforeEach
+    void serverReferences() {
+        Season season = new Season(2L, "Season", 2, 2026);
+        Mockito.lenient().when(raceRepository.findById(any())).thenAnswer(call ->
+                Optional.of(new Race(call.getArgument(0), "GP", "", "", LocalDateTime.now(), season, 0)));
+        Mockito.lenient().when(driverRepository.findById(any())).thenAnswer(call ->
+                Optional.of(new Driver(call.getArgument(0), "Ana", 1, "", season, null)));
+        Mockito.lenient().when(positionRepository.findById(any())).thenAnswer(call ->
+                Optional.of(new Position(call.getArgument(0), 1, 25)));
+    }
 
     @InjectMocks
     private ResultService resultService;

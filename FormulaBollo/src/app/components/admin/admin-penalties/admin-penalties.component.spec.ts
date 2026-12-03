@@ -195,6 +195,24 @@ describe('AdminPenaltiesComponent', () => {
         http.expectOne(isSave).flush('Guardado');
       });
     }
+
+    it('keeps the penalty reason editable after a server season validation error', async () => {
+      const messages = spyOn(TestBed.inject(MessageInfoService), 'showError').and.callThrough();
+      selectGroup();
+      http.expectOne(isLoad).flush([stored()]);
+      component.penaltiesToShow.set('Motivo corregido.');
+      await render();
+      saveButton().click();
+      http.expectOne(isSave).flush('La temporada no coincide con la carrera',
+        { status: 400, statusText: 'Bad Request' });
+      await render();
+      expect(messages).toHaveBeenCalled();
+      expect(textarea().value).toBe('Motivo corregido.');
+      expect(component.isSaving()).toBeFalse();
+      expect(saveButton().disabled).toBeFalse();
+      saveButton().click();
+      http.expectOne(isSave).flush('Guardado');
+    });
   });
 
   it('should create', () => {

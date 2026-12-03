@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -15,7 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,9 +46,19 @@ import formula.bollo.model.SeasonDTO;
 import formula.bollo.model.TeamDTO;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.DriverRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PenaltyServiceTest {
+
+    @Mock
+    private DriverRepository driverRepository;
+
+    @BeforeEach
+    void serverReferences() {
+        lenient().when(raceRepository.findByIdForUpdate(1)).thenReturn(Optional.of(penalty().getRace()));
+        lenient().when(driverRepository.findById(1L)).thenReturn(Optional.of(penalty().getDriver()));
+    }
 
     @InjectMocks
     private PenaltyService penaltyService;
@@ -61,6 +74,54 @@ class PenaltyServiceTest {
 
     @Mock
     private DriverMapper driverMapper;
+
+    @Test
+    void mismatchedSeasonIsRejectedBeforeReplacingPenalties() {
+        PenaltyDTO input = penaltyDTO();
+        Penalty mapped = penalty();
+        mapped.setSeason(new Season(9L, "Other", 9, 2026));
+        input.getSeason().setId(9L);
+        when(penaltyMapper.penaltyDTOToPenalty(input)).thenReturn(mapped);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> penaltyService.savePenalties(List.of(input), 1, 1, 1));
+
+        assertEquals(400, error.getStatusCode().value());
+        verifyNoInteractions(penaltyRepository);
+    }
+
+    @Test
+    void replacementUsesServerSeasonNumberDespiteClientNumber() {
+        PenaltyDTO input = penaltyDTO();
+        Penalty mapped = penalty();
+        input.getSeason().setNumber(999);
+        mapped.getSeason().setNumber(999);
+        when(penaltyMapper.penaltyDTOToPenalty(input)).thenReturn(mapped);
+
+        penaltyService.savePenalties(List.of(input), 1, 1, 1);
+
+        verify(penaltyRepository).findByDriverAndRaceAndSeverity(1, 1, 1, 2);
+        assertEquals(2, mapped.getSeason().getNumber());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void anotherSeasonDriverCannotReplaceOrClearPenalties(boolean empty) {
+        Driver driver = penalty().getDriver();
+        driver.setSeason(new Season(9L, "Other", 9, 2026));
+        when(driverRepository.findById(1L)).thenReturn(Optional.of(driver));
+        PenaltyDTO input = penaltyDTO();
+        if (!empty) when(penaltyMapper.penaltyDTOToPenalty(input)).thenReturn(penalty());
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> penaltyService.savePenalties(empty ? List.of() : List.of(input), 1, 1, 1));
+
+        assertEquals(400, error.getStatusCode().value());
+        var reads = inOrder(raceRepository, driverRepository);
+        reads.verify(raceRepository).findByIdForUpdate(1);
+        reads.verify(driverRepository).findById(1L);
+        verifyNoInteractions(penaltyRepository);
+    }
 
     @Test
     void savePenaltiesNoReason() {
@@ -139,8 +200,9 @@ class PenaltyServiceTest {
 
         penaltyService.savePenalties(List.of(input), 1, 1, 1);
 
-        var order = inOrder(raceRepository, penaltyRepository);
+        var order = inOrder(raceRepository, driverRepository, penaltyRepository);
         order.verify(raceRepository).findByIdForUpdate(1);
+        order.verify(driverRepository).findById(1L);
         order.verify(penaltyRepository).findByDriverAndRaceAndSeverity(1, 1, 1, 2);
         order.verify(penaltyRepository).deleteAll(List.of(previous));
         order.verify(penaltyRepository).save(saved);
@@ -154,13 +216,14 @@ class PenaltyServiceTest {
     @Test
     void emptyReplacementClearsRequestedDriverRaceAndSeverity() {
         Penalty previous = penalty();
-        when(penaltyRepository.findByDriverAndRaceAndSeverity(1, 1, 1)).thenReturn(List.of(previous));
+        when(penaltyRepository.findByDriverAndRaceAndSeverity(1, 1, 1, 2)).thenReturn(List.of(previous));
 
         penaltyService.savePenalties(List.of(), 1, 1, 1);
 
-        var order = inOrder(raceRepository, penaltyRepository);
+        var order = inOrder(raceRepository, driverRepository, penaltyRepository);
         order.verify(raceRepository).findByIdForUpdate(1);
-        order.verify(penaltyRepository).findByDriverAndRaceAndSeverity(1, 1, 1);
+        order.verify(driverRepository).findById(1L);
+        order.verify(penaltyRepository).findByDriverAndRaceAndSeverity(1, 1, 1, 2);
         order.verify(penaltyRepository).deleteAll(List.of(previous));
         verifyNoMoreInteractions(penaltyRepository);
     }

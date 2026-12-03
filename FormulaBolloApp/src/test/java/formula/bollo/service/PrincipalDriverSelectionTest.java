@@ -27,7 +27,8 @@ class PrincipalDriverSelectionTest {
     final PenaltyRepository penalties = mock(PenaltyRepository.class);
     final ChampionshipRepository championships = mock(ChampionshipRepository.class);
     final DriverMapper mapper = Mappers.getMapper(DriverMapper.class);
-    final ResultService points = new ResultService(results, sprints, mock(ResultMapper.class), mapper);
+    final ResultService points = new ResultService(results, sprints, mock(ResultMapper.class), mapper,
+            mock(RaceRepository.class), mock(DriverRepository.class), mock(PositionRepository.class));
     final DriverService service = new DriverService(results, championships, penalties, sprints,
             mapper, mock(ResultMapper.class), points);
 
