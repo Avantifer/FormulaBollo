@@ -260,6 +260,23 @@ assert_sql 'V006 inicializa las cuentas en versión 0' '0' 'SELECT MAX(token_ver
 sql --execute='UPDATE account SET token_version = token_version + 1;'
 sql < "$migration_dir/V006__account_token_version.sql"
 assert_sql 'V006 conserva revocaciones al repetirse' '1' 'SELECT MIN(token_version) FROM account;'
+# V007: la repetición conserva reenvíos y el rollback restaura el esquema previo.
+before_v007=$(schema_snapshot)
+sql < "$migration_dir/V007__confirmation_resends.sql"
+assert_sql 'V007 inicializa los reenvíos en 0' '0' 'SELECT MAX(confirmation_resends) FROM account;'
+assert_sql 'V007 registrada junto a las anteriores' $'V002\nV005\nV006\nV007' \
+    'SELECT version FROM schema_migration ORDER BY version;'
+sql --execute='UPDATE account SET confirmation_resends = 5;'
+sql < "$migration_dir/V007__confirmation_resends.sql"
+assert_sql 'V007 conserva reenvíos al repetirse' '5' 'SELECT MIN(confirmation_resends) FROM account;'
+assert_sql 'V007 no duplica su marca al repetirse' '1' \
+    "SELECT COUNT(*) FROM schema_migration WHERE version = 'V007';"
+sql < "$migration_dir/V007__rollback.sql"
+sql < "$migration_dir/V007__rollback.sql"
+assert_equal "$(schema_snapshot)" "$before_v007" 'Rollback V007 restaura esquema y conserva V006'
+assert_sql 'Rollback V007 conserva las marcas anteriores' $'V002\nV005\nV006' \
+    'SELECT version FROM schema_migration ORDER BY version;'
+
 sql < "$migration_dir/V006__rollback.sql"
 sql < "$migration_dir/V006__rollback.sql"
 assert_equal "$(schema_snapshot)" "$before_v006" 'Rollback V006 restaura esquema y conserva V005'
@@ -275,6 +292,6 @@ assert_equal "$after_rollback" "$initial_schema" '(e) rollback restaura las defi
 assert_sql '(e) control vacio tras rollback' '' \
     'SELECT version FROM schema_migration ORDER BY version;'
 assert_sql '(e) rollback conserva las semillas' $'1\t1\t1\t1' "$counts_query"
-printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002, V003, V005 y V006, OK\n'
+printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002, V003, V005, V006 y V007, OK\n'
 [[ "$v001_failed_assertion" == 0 ]] || fail '(a) V001 deja una marca falsa; ver fallo anterior.'
 # trap EXIT elimina exclusivamente production_test antes de anunciar exito.

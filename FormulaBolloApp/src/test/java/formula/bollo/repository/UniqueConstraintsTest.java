@@ -50,8 +50,8 @@ class UniqueConstraintsTest {
         otherRace = persist(new Race(null, "Second", "", "", race.getDateStart().plusDays(7), season, 1));
         driver = persist(new Driver(null, "Ana", 1, "", season, team));
         otherDriver = persist(new Driver(null, "Bea", 2, "", season, team));
-        account = persist(new Account(null, "ana", "hash", 0, "ana@example.com", true, null, 0));
-        otherAccount = persist(new Account(null, "bea", "hash", 0, "bea@example.com", true, null, 0));
+        account = persist(new Account(null, "ana", "hash", 0, "ana@example.com", true, null, 0, 0));
+        otherAccount = persist(new Account(null, "bea", "hash", 0, "bea@example.com", true, null, 0, 0));
         em.flush();
     }
 

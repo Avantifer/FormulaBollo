@@ -106,8 +106,8 @@ class JwtHttpSecurityTest {
                 .when(recoveryMailExecutor).execute(any());
         org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "configureAttemptLimits",
                 "PT15M", 10, 30, 3, 20, 10, 50, 10);
-        user = new Account(1L, "ana", encoder.encode("old"), 0, "ana@example.com", true, null, 0);
-        admin = new Account(2L, "admin", encoder.encode("old"), 1, "admin@example.com", true, null, 0);
+        user = new Account(1L, "ana", encoder.encode("old"), 0, "ana@example.com", true, null, 0, 0);
+        admin = new Account(2L, "admin", encoder.encode("old"), 1, "admin@example.com", true, null, 0, 0);
         // La misma entidad mutable permite leer el hash guardado después del cambio real.
         when(repository.findByUsername("ana")).thenAnswer(i -> List.of(user));
         when(repository.findByUsername("admin")).thenAnswer(i -> List.of(admin));
@@ -269,6 +269,7 @@ class JwtHttpSecurityTest {
     @Test
     void resendUsesMailboxIpLimitAndConfirmedAccountsSendNothing() throws Exception {
         user.setEmailConfirmed(false);
+        when(repository.claimConfirmationResend(user.getId())).thenReturn(1);
         String token = session(user);
         for (int i = 0; i < 3; i++) {
             mvc.perform(route("POST", "/account/resendConfirmation").header("Authorization", "Bearer " + token))
@@ -391,7 +392,7 @@ class JwtHttpSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("Cuenta eliminada"));
         assertEquals("~1", user.getUsername());
-        assertEquals("~1@deleted.invalid", user.getEmail());
+        assertEquals("~1@deleted_account.invalid", user.getEmail());
         assertNotEquals(oldHash, user.getPassword());
         assertFalse(encoder.matches("old", user.getPassword()));
         assertEquals(0, user.getAdmin());

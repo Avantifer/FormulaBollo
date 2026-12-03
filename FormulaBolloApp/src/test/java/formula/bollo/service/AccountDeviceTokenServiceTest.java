@@ -33,7 +33,7 @@ class AccountDeviceTokenServiceTest {
     private final AccountMapper mapper = Mappers.getMapper(AccountMapper.class);
     private final JwtConfig jwt = new JwtConfig();
     private final AtomicLong time = new AtomicLong();
-    private final Account account = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0);
+    private final Account account = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
     private AccountService service;
 
     @BeforeEach
@@ -102,14 +102,15 @@ class AccountDeviceTokenServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"garbage", "signature", "expired", "noExpiration", "session", "recovery"})
-    void invalidDeviceDuringAccountDelayRejectsBeforeAnyRepositoryLookup(String invalid) {
+    void invalidDeviceDuringAccountDelayStopsAfterResolvingTheAccount(String invalid) {
         String token = deviceToken(invalid);
         delayAccount();
 
         var response = service.login(credentials("correct-password"), "new-ip", token);
 
         assertEquals(429, response.getStatusCode().value());
-        verifyNoInteractions(repository);
+        verify(repository).findByUsername("ana");
+        verifyNoInteractions(encoder);
     }
 
     @Test
@@ -123,7 +124,7 @@ class AccountDeviceTokenServiceTest {
         assertEquals(200, response.getStatusCode().value());
         assertEquals("session", jwt.extractAllClaims(response.getBody()).get("purpose"));
         assertTrue(jwt.isValidDeviceToken(response.getHeaders().getFirst(JwtConfig.DEVICE_TOKEN_HEADER), mapper.accountToAccountDTO(account)));
-        verify(repository, times(2)).findByUsername("ANA");
+        verify(repository).findByUsername("ANA");
         verify(repository, never()).findByUsername("ana");
     }
 
@@ -134,7 +135,7 @@ class AccountDeviceTokenServiceTest {
     }
 
     @Test
-    void accountIpLimitRejectsBeforeAnyDeviceLookup() {
+    void accountIpLimitRejectsAfterResolvingTheAccountWithoutCheckingThePassword() {
         String token = device();
         delayAccount();
         for (int i = 0; i < 3; i++) {
@@ -142,11 +143,12 @@ class AccountDeviceTokenServiceTest {
         }
         clearInvocations(repository, encoder);
         assertEquals(429, service.login(credentials("correct-password"), "same-ip", token).getStatusCode().value());
-        verifyNoInteractions(repository, encoder);
+        verify(repository).findByUsername("ana");
+        verifyNoInteractions(encoder);
     }
 
     @Test
-    void ipLimitRejectsBeforeAnyDeviceLookup() {
+    void ipLimitRejectsWithoutCheckingThePassword() {
         String token = device();
         delayAccount();
         for (int i = 0; i < 5; i++) {
@@ -155,7 +157,8 @@ class AccountDeviceTokenServiceTest {
         }
         clearInvocations(repository, encoder);
         assertEquals(429, service.login(credentials("correct-password"), "same-ip", token).getStatusCode().value());
-        verifyNoInteractions(repository, encoder);
+        verify(repository).findByUsername("ana");
+        verifyNoInteractions(encoder);
     }
 
     @ParameterizedTest
@@ -168,7 +171,7 @@ class AccountDeviceTokenServiceTest {
         assertEquals("Se ha cambiado la contraseña correctamente", response.getBody());
         assertFalse(jwt.isValidDeviceToken(oldDevice, mapper.accountToAccountDTO(account)));
         assertTrue(jwt.isValidDeviceToken(response.getHeaders().getFirst(JwtConfig.DEVICE_TOKEN_HEADER), mapper.accountToAccountDTO(account)));
-        verify(repository).findByUsername("ana");
+        verify(repository).findByUsernameForUpdate("ana");
         verify(repository).save(account);
     }
 

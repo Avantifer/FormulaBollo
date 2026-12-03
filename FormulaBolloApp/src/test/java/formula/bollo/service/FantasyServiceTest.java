@@ -295,7 +295,7 @@ class FantasyOperationsTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void saveFantasyElectionIgnoresClientOwnerAndElectionId(boolean hasPrevious) {
-        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", true, null, 0);
+        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
         AccountDTO owner = new AccountDTO(7L, "ana", "hash", 0, "ana@example.com", 0);
         FantasyElectionDTO input = validElection();
         Race storedRace = prepareElection(input);
@@ -392,7 +392,7 @@ class FantasyOperationsTest {
 
     @Test
     void unconfirmedAccountCannotSaveItsElection() {
-        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", false, null, 0);
+        Account account = new Account(7L, "ana", "hash", 0, "ana@example.com", false, null, 0, 0);
         FantasyElectionDTO input = validElection();
         prepareElection(input);
         when(accountRepository.findByUsername("ana")).thenReturn(List.of(account));
@@ -409,7 +409,7 @@ class FantasyOperationsTest {
         lenient().when(clock.instant()).thenReturn(Instant.parse("2026-06-02T03:59:59Z"));
         lenient().when(raceRepository.findById(3L)).thenReturn(Optional.of(race));
         lenient().when(accountRepository.findByUsername("ana"))
-                .thenReturn(List.of(new Account(7L, "ana", "hash", 0, "ana@example.com", true, null, 0)));
+                .thenReturn(List.of(new Account(7L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0)));
         lenient().when(fantasyElectionMapper.fantasyElectionDTOToFantasyElection(input))
                 .thenReturn(new FantasyElection());
         List<FantasyPriceDriver> drivers = Stream.of(1L, 2L, 3L).map(id -> {

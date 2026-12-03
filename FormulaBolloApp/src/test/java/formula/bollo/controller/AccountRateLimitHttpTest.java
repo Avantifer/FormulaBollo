@@ -46,11 +46,11 @@ class AccountRateLimitHttpTest {
                 .with(request -> { request.setRemoteAddr("192.0.2.1"); return request; })
                 .content("{\"username\":\"ana\",\"password\":\"bad\",\"admin\":0}"))
                 .andExpect(status().isUnauthorized());
-        verify(repository, times(11)).findByUsername("ana");
+        verify(repository, times(12)).findByUsername("ana");
     }
 
     @Test
-    void recoveryLimitReturns429WithoutLookingUpBlockedEmails() throws Exception {
+    void recoveryLimitReturns429AfterResolvingTheMailbox() throws Exception {
         for (int i = 0; i < 3; i++) {
             mvc.perform(post("/account/recoverPassword").contentType("application/json")
                     .content("{\"email\":\" ANA@EXAMPLE.COM \"}"))
@@ -59,7 +59,7 @@ class AccountRateLimitHttpTest {
         mvc.perform(post("/account/recoverPassword").contentType("application/json")
                 .content("{\"email\":\"ana@example.com\"}"))
                 .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
-        verify(repository, times(3)).findByEmail("ana@example.com");
+        verify(repository, times(4)).findByEmail("ana@example.com");
     }
 
     @Test
@@ -87,7 +87,7 @@ class AccountRateLimitHttpTest {
                 .with(request -> { request.setRemoteAddr("192.0.2.3"); return request; })
                 .content("{\"username\":\"ana\",\"password\":\"bad\",\"admin\":0}"))
                 .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "1"));
-        verify(repository, times(2)).findByUsername("ana");
+        verify(repository, times(3)).findByUsername("ana");
     }
 
     @Test
