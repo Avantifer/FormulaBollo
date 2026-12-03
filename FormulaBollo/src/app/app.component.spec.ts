@@ -9,6 +9,42 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { MessageService } from 'primeng/api';
 import { UtilsService } from '../shared/services/utils.service';
 import { environment } from '../environments/environment';
+import { MessageInfoService } from '../shared/services/toastInfo.service';
+
+describe('Toast de-duplication', () => {
+  it('renders identical errors once while keeping a different error visible', () => {
+    TestBed.configureTestingModule({ providers: [
+      ...provideComponentTesting(),
+      { provide: CacheApiService, useValue: { getCache: () => of(1) } },
+      { provide: WebSocketService, useValue: {
+        connected$: new Subject<void>(), getMessages: () => new Subject<number>(), closeConnection: () => {}
+      } }
+    ] });
+    spyOn(console, 'log');
+    const fixture = TestBed.createComponent(AppComponent);
+    const messages = TestBed.inject(MessageInfoService);
+    const details = () => Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('p-toast .p-toast-detail'),
+      element => element.textContent?.trim()
+    );
+    try {
+      fixture.detectChanges();
+      messages.showError('No se pudieron cargar las temporadas', new Error('first'));
+      messages.showError('No se pudieron cargar las temporadas', new Error('second'));
+      fixture.detectChanges();
+      expect(details()).toEqual(['No se pudieron cargar las temporadas']);
+
+      messages.showError('No se pudieron cargar los pilotos', new Error('third'));
+      fixture.detectChanges();
+      expect(details()).toEqual([
+        'No se pudieron cargar las temporadas', 'No se pudieron cargar los pilotos'
+      ]);
+    } finally {
+      fixture.destroy();
+      TestBed.inject(CacheService).clearCache();
+    }
+  });
+});
 
 describe('Season confirmation recovery', () => {
   it('retries from the warning, prevents overlapping requests and clears the warning on confirmation', () => {

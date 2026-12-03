@@ -1,4 +1,9 @@
-@if (variant() === 'tabs') {
+@if (loadError(); as message) {
+	<div role="alert" class="p-4 text-ink-soft">
+		{{ message }}
+		<button type="button" class="min-h-11 underline" (click)="loadSeasons()">Reintentar</button>
+	</div>
+} @else if (variant() === 'tabs') {
 	<div class="flex max-w-full gap-1 overflow-x-auto rounded-row border border-rule bg-panel p-1" role="group" aria-label="Temporadas">
 		@for (season of seasons(); track season.id) {
 			<button type="button"

@@ -5,7 +5,7 @@ import { provideLocationMocks } from '@angular/common/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Params, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { provideComponentTesting, driverPointsFixture, teamPointsFixture } from '../../../testing/component-test-providers';
 import { SeasonApiService } from '../../../shared/services/api/season-api.service';
@@ -33,6 +33,25 @@ describe('TeamsComponent', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  it('shows a seasons error in the page and loads the ranking after retry', async () => {
+    const request = TestBed.inject(SeasonApiService).getSeasons as jasmine.Spy;
+    request.and.returnValue(throwError(() => new Error('offline')));
+    fixture.detectChanges();
+    const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('No se pudieron cargar las temporadas');
+    const retry = alert?.querySelector('button');
+    expect(retry?.textContent).toBe('Reintentar');
+    expect(fixture.debugElement.query(By.directive(TeamsRankingComponent))).toBeNull();
+    expect(TestBed.inject(TeamApiService).getAllTeams).not.toHaveBeenCalled();
+    request.and.returnValue(of([season]));
+    retry!.click();
+    await render();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(ranking().season().number).toBe(season.number);
+    expect(fixture.nativeElement.querySelectorAll('ol li').length).toBe(2);
+  });
 
   async function render() {
     fixture.detectChanges();

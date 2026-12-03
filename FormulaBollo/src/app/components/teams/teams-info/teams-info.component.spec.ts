@@ -18,6 +18,7 @@ import { ImageService } from '../../../../shared/services/image.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
 import { TeamsInfoComponent } from './teams-info.component';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { ERROR_DRIVER_FETCH, ERROR_TEAM_INFO_FETCH } from '../../../constants';
 
 describe('TeamsInfoComponent', () => {
   const total = new Season(0, 'Total', 0);
@@ -90,6 +91,65 @@ describe('TeamsInfoComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  for (const failedRequest of ['info', 'drivers', 'points', 'standings'] as const) {
+    it(`shows an error and retries the selected season when ${failedRequest} fails`, () => {
+      infoRequest.and.returnValue(new Subject<TeamInfo>());
+      const request = { info: infoRequest, drivers: driversRequest, points: pointsRequest, standings: standingsRequest }[failedRequest];
+      request.and.returnValue(throwError(() => new Error('offline')));
+      create();
+      select(season2);
+      const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+      const message = failedRequest === 'info' ? ERROR_TEAM_INFO_FETCH
+        : failedRequest === 'standings' ? 'No se pudo cargar el puesto en el campeonato' : ERROR_DRIVER_FETCH;
+      expect(alert?.textContent).toContain(message);
+      expect(fixture.nativeElement.querySelector('.loading-profile')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.sr-only[role="status"]')).toBeNull();
+      const retry = alert?.querySelector('button');
+      expect(retry?.textContent).toBe('Reintentar');
+      infoRequest.and.returnValue(of(info));
+      driversRequest.and.returnValue(of(drivers.map(point => point.driver)));
+      pointsRequest.and.returnValue(of(drivers));
+      standingsRequest.and.returnValue(of([standing(team.id, team.name, 414)]));
+      retry!.click();
+      fixture.detectChanges();
+
+      expect(infoRequest).toHaveBeenCalledTimes(2);
+      expect(infoRequest).toHaveBeenCalledWith('McLaren', 2);
+      expect(driversRequest).toHaveBeenCalledTimes(2);
+      expect(pointsRequest).toHaveBeenCalledTimes(failedRequest === 'drivers' ? 1 : 2);
+      expect(pointsRequest).toHaveBeenCalledWith(2, drivers.map(point => point.driver.id));
+      expect(standingsRequest).toHaveBeenCalledTimes(2);
+      expect(standingsRequest).toHaveBeenCalledWith(2);
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('header')).not.toBeNull();
+    });
+  }
+
+  it('stops the loading skeleton when team seasons fail and retries season loading', () => {
+    seasonsRequest.and.returnValue(throwError(() => new Error('offline')));
+    create();
+    const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('No se pudieron cargar las temporadas');
+    expect(fixture.nativeElement.querySelector('.loading-profile')).toBeNull();
+    seasonsRequest.and.returnValue(new Subject<Season[]>());
+    alert.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(seasonsRequest).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.querySelector('.sr-only[role="status"]')?.textContent).toBe('Cargando');
+  });
+
+  it('keeps a failed profile visible as an error when standings recover independently', () => {
+    infoRequest.and.returnValue(throwError(() => new Error('offline')));
+    standingsRequest.and.returnValue(throwError(() => new Error('offline')));
+    create();
+    select();
+    standingsRequest.and.returnValue(of([standing(team.id, team.name, 414)]));
+    TestBed.inject(CacheService).retryRefresh();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(ERROR_TEAM_INFO_FETCH);
+    expect(fixture.nativeElement.querySelector('.loading-profile')).toBeNull();
+  });
 
   it('reports standings errors, recovers on publication and clears the notice on season change', () => {
     const error = new Error('standings unavailable');

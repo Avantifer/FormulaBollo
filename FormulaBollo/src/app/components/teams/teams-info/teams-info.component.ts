@@ -42,6 +42,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
   protected teamName = this.activatedRoute.snapshot.paramMap.get('name')!.replaceAll('_', ' ');
   protected initialSeasonNumber?: number;
   protected readonly selectedSeasonNumber = signal(0);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly teamInfo = signal<TeamInfo | undefined>(undefined);
   protected readonly drivers = signal<DriverPoints[]>([]);
   protected readonly sortedDrivers = computed(() => [...this.drivers()].sort((a, b) =>
@@ -94,6 +95,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       this.drivers.set([]);
       this.standings.set([]);
       this.standingsError.set(false);
+      this.loadError.set(null);
     });
   }
 
@@ -105,10 +107,14 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     this.selectedSeasonNumber.set(seasonNumber);
     this.standings.set([]);
     this.standingsError.set(false);
+    this.loadError.set(null);
     this.title.setTitle(teamSeasonTitle(this.teamName, seasonNumber));
     this.infoSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getInfoTeamByName(this.teamName, seasonNumber)).pipe(
       takeUntil(this.destroy$),
-      catchError(error => this.utilsService.handleError<TeamInfo>(ERROR_TEAM_INFO_FETCH, error))
+      catchError(error => {
+        this.loadError.set(ERROR_TEAM_INFO_FETCH);
+        return this.utilsService.handleError<TeamInfo>(ERROR_TEAM_INFO_FETCH, error);
+      })
     ).subscribe(info => {
       this.teamInfo.set(info);
       this._mapTeamStats(info);
@@ -121,12 +127,16 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       )
     ).pipe(
       takeUntil(this.destroy$),
-      catchError(error => this.utilsService.handleError<DriverPoints[]>(ERROR_DRIVER_FETCH, error, []))
+      catchError(error => {
+        this.loadError.set(ERROR_DRIVER_FETCH);
+        return this.utilsService.handleError<DriverPoints[]>(ERROR_DRIVER_FETCH, error, []);
+      })
     ).subscribe(drivers => this.drivers.set(drivers));
     if (seasonNumber) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getllTeamsWithDrivers(seasonNumber)).pipe(
         catchError(error => {
           this.standingsError.set(true);
+          if (!this.loadError()) this.loadError.set('No se pudo cargar el puesto en el campeonato');
           return this.utilsService.handleError<TeamWithDrivers[]>('No se pudo cargar el puesto en el campeonato', error);
         }),
         // A first-load failure must still allow the next publication to reload the view.
@@ -134,6 +144,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe(standings => {
         this.standingsError.set(false);
+        if (this.loadError() === 'No se pudo cargar el puesto en el campeonato') this.loadError.set(null);
         this.standings.set(standings);
       });
     }
@@ -143,6 +154,10 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true
     });
+  }
+
+  protected retry(): void {
+    this.onSeasonChange(new Season(0, '', this.selectedSeasonNumber()));
   }
 
   private _mapTeamStats(info: TeamInfo): void {

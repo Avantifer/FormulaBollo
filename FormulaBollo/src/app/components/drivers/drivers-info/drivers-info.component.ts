@@ -44,6 +44,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
   protected driverName: string = this.activatedRoute.snapshot.paramMap.get("name")!.replaceAll("_", " ");
   protected initialSeasonNumber?: number;
   protected readonly selectedSeasonNumber = signal(0);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly photoFailed = signal(false);
   protected driverInfo: WritableSignal<DriverInfo | undefined> = signal<DriverInfo | undefined>(undefined);
   private readonly teamHistory = signal<DriverTeamHistoryEntry[]>([]);
@@ -105,12 +106,16 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
     this._getInfoByDriverName(seasonNumber);
     this.historySubscription = this.cache.refreshOnPublish(() => this.driverApiService.getTeamHistoryByDriverName(this.driverName)).pipe(
       takeUntil(this.destroy$),
-      catchError(error => this.utilsService.handleError<DriverTeamHistoryEntry[]>('No se pudo cargar el recorrido de equipos', error, []))
+      catchError(error => {
+        this.loadError.set('No se pudo cargar el recorrido de equipos');
+        return this.utilsService.handleError<DriverTeamHistoryEntry[]>('No se pudo cargar el recorrido de equipos', error, []);
+      })
     ).subscribe(history => this.teamHistory.set(history));
     if (seasonNumber !== 0) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.resultApiService.getAllDriverPoints(seasonNumber)).pipe(
         catchError(error => {
           this.standingsError.set(true);
+          if (!this.loadError()) this.loadError.set('No se pudo cargar el puesto en el campeonato');
           return this.utilsService.handleError<DriverPoints[]>('No se pudo cargar el puesto en el campeonato', error);
         }),
         // A first-load failure must still allow the next publication to reload the view.
@@ -118,6 +123,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe(standings => {
         this.standingsError.set(false);
+        if (this.loadError() === 'No se pudo cargar el puesto en el campeonato') this.loadError.set(null);
         this.standings.set(standings);
       });
     }
@@ -135,6 +141,11 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
     if (clearHistory) this.teamHistory.set([]);
     this.standings.set([]);
     this.standingsError.set(false);
+    this.loadError.set(null);
+  }
+
+  protected retry(): void {
+    this.onSeasonChange(new Season(0, '', this.selectedSeasonNumber()));
   }
 
   private _getInfoByDriverName(seasonNumber: number): void {
@@ -142,7 +153,10 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
     this.infoSubscription = this.cache.refreshOnPublish(() => this.driverApiService.getInfoByDriverName(this.driverName, seasonNumber))
       .pipe(
         takeUntil(this.destroy$),
-        catchError((error) => this.utilsService.handleError<DriverInfo>(ERROR_DRIVER_INFO_FETCH, error))
+        catchError((error) => {
+          this.loadError.set(ERROR_DRIVER_INFO_FETCH);
+          return this.utilsService.handleError<DriverInfo>(ERROR_DRIVER_INFO_FETCH, error);
+        })
       )
       .subscribe((driverInfo: DriverInfo) => { 
         this.driverInfo.set(driverInfo)
