@@ -96,6 +96,40 @@ describe('FantasyClasificationComponent', () => {
     expect(handle).toHaveBeenCalledWith(ERROR_FANTASY_POINTS, jasmine.anything(), null);
     expect(root().querySelector('[role="alert"]')!.textContent).toBe(ERROR_FANTASY_POINTS);
     expect(root().querySelector('[aria-busy="true"]')).toBeNull();
+    expect(root().textContent).not.toContain('0 usuarios');
+    expect(root().textContent).not.toContain('carreras con datos');
+    expect(root().textContent).not.toContain('Sin elecciones');
+  });
+
+  it('hides counters and empty text while the season is loading', () => {
+    expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(root().textContent).not.toContain('0 usuarios');
+    expect(root().textContent).not.toContain('carreras con datos');
+    expect(root().textContent).not.toContain('Sin elecciones');
+    load();
+    expect(root().textContent).toContain('3 usuarios');
+    expect(root().textContent).toContain('carreras con datos');
+  });
+
+  it('re-requests the same season on retry and recovers after another failure', () => {
+    spyOn(console, 'error');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const pending = request();
+      expect(pending.request.params.get('numberSeason')).toBe('2');
+      pending.flush({}, { status: 500, statusText: 'Offline' }); render();
+      const retry = Array.from(root().querySelectorAll<HTMLButtonElement>('button'))
+        .find(button => button.textContent?.trim() === 'Reintentar');
+      expect(retry).toBeDefined();
+      retry?.click(); render();
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+      expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
+      expect(root().textContent).not.toContain('carreras con datos');
+      expect(root().textContent).not.toContain('0 usuarios');
+      expect(root().textContent).not.toContain('Sin elecciones');
+    }
+    load();
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+    expect(root().querySelectorAll('.ranking tbody tr').length).toBe(3);
   });
 
   it('renders empty races and seasons', () => {

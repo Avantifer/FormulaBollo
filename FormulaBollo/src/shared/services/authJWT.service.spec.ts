@@ -20,7 +20,7 @@ describe('AuthJWTService session validation', () => {
     jasmine.clock().install();
     TestBed.configureTestingModule({ providers: [
     provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(), provideRouter([]),
-    { provide: MessageInfoService, useValue: { showInfo: () => {}, showError: () => {} } }
+    { provide: MessageInfoService, useValue: { showInfo: () => {}, showWarn: () => {}, showError: () => {} } }
     ] });
   });
   afterEach(() => { TestBed.inject(HttpTestingController).verify(); TestBed.inject(CacheService).clearCache(); localStorage.clear(); jasmine.clock().uninstall(); });
@@ -53,7 +53,7 @@ describe('AuthJWTService session validation', () => {
   }
 
   for (const status of [200, 0, 401, 500]) {
-    it(`clears the session before logout and ignores response status ${status}`, () => {
+    it(`clears the session immediately and reports the logout scope for status ${status}`, () => {
       const token = sessionToken(Date.now() / 1000 + 60);
       localStorage.setItem('auth', token);
       const auth = TestBed.inject(AuthJWTService);
@@ -61,10 +61,13 @@ describe('AuthJWTService session validation', () => {
       const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       const messages = TestBed.inject(MessageInfoService);
       const info = spyOn(messages, 'showInfo');
+      const warn = spyOn(messages, 'showWarn');
       const error = spyOn(messages, 'showError');
       auth.logOut();
       expect(localStorage.getItem('auth')).toBeNull();
       expect(auth.isUserLogged).toBeFalse();
+      expect(info).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
       const request = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/account/logout'));
       expect(request.request.method).toBe('POST');
       expect(request.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
@@ -75,13 +78,23 @@ describe('AuthJWTService session validation', () => {
       expect(auth.isUserLogged).toBeFalse();
       expect(navigate).not.toHaveBeenCalled();
       expect(error).not.toHaveBeenCalled();
-      expect(info).toHaveBeenCalledTimes(1);
+      if (status === 200) {
+        expect(info).toHaveBeenCalledOnceWith('Has cerrado sesión correctamente');
+        expect(warn).not.toHaveBeenCalled();
+      } else {
+        expect(info).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledOnceWith('Solo se ha cerrado la sesión en este navegador. En otros dispositivos puede seguir abierta.');
+      }
     });
   }
 
   it('does not send logout without a stored token and keeps clearSession local', () => {
     const auth = TestBed.inject(AuthJWTService);
+    const info = spyOn(TestBed.inject(MessageInfoService), 'showInfo');
+    const warn = spyOn(TestBed.inject(MessageInfoService), 'showWarn');
     auth.logOut();
+    expect(info).toHaveBeenCalledOnceWith('Has cerrado sesión correctamente');
+    expect(warn).not.toHaveBeenCalled();
     localStorage.setItem('auth', 'token');
     auth.clearSession();
     TestBed.inject(HttpTestingController).expectNone(r => r.url.endsWith('/account/logout'));

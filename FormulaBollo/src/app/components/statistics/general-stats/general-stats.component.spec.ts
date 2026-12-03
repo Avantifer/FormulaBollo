@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ChartData, ChartDataset, ChartOptions } from 'chart.js';
 import { provideComponentTesting } from '../../../../testing/component-test-providers';
@@ -15,6 +15,8 @@ describe('GeneralStatsComponent', () => {
   let component: GeneralStatsComponent;
   let http: HttpTestingController;
   let originalDark: boolean;
+  let viewportWidth: number;
+  let mediaQueries: Map<string, MediaQueryList>;
   const root = (): HTMLElement => fixture.nativeElement;
   const render = (): void => { fixture.detectChanges(); fixture.detectChanges(); };
   const card = (id: string): StatisticsChart => component['cards']().find(card => card.id === id)!;
@@ -25,6 +27,20 @@ describe('GeneralStatsComponent', () => {
     return data;
   };
   const selectTeams = (): void => { fixture.componentRef.setInput('typeSelected', 'Equipos'); render(); };
+  const resize = (width: number): void => {
+    viewportWidth = width;
+    for (const [query, media] of mediaQueries) {
+      const matches = width <= Number(query.match(/max-width: (\d+)px/)?.[1] ?? 0);
+      Object.defineProperty(media, 'matches', { value: matches, configurable: true });
+      media.dispatchEvent(new MediaQueryListEvent('change', { matches, media: query }));
+    }
+    render();
+  };
+  const revealCharts = async (): Promise<void> => {
+    for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
+    render();
+    await fixture.whenStable();
+  };
 
   for (const teams of [false, true]) {
     it('keeps server race-countback order for championship points and evolution: teams=' + teams, () => {
@@ -47,8 +63,19 @@ describe('GeneralStatsComponent', () => {
 
   beforeEach(() => {
     originalDark = document.documentElement.classList.contains('dark');
+    viewportWidth = 1280;
+    mediaQueries = new Map();
+    spyOn(window, 'matchMedia').and.callFake(query => {
+      const media = Object.assign(new EventTarget(), {
+        matches: viewportWidth <= Number(query.match(/max-width: (\d+)px/)?.[1] ?? 0),
+        media: query, onchange: null, addListener: () => {}, removeListener: () => {}
+      }) as MediaQueryList;
+      mediaQueries.set(query, media);
+      return media;
+    });
     TestBed.configureTestingModule({
       imports: [GeneralStatsComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: provideComponentTesting()
     });
     http = TestBed.inject(HttpTestingController);
@@ -81,7 +108,7 @@ describe('GeneralStatsComponent', () => {
     expect(component['overview']()!.season).toBe(2);
   });
 
-  it('renders the four summary figures from the contract and seasonal sparklines in numeric season order', () => {
+  it('renders the four summary figures without sparklines or their footnote for drivers and teams', () => {
     load();
     const figures = Array.from(root().querySelectorAll('.key-figure'));
     expect(figures.length).toBe(4);
@@ -90,24 +117,25 @@ describe('GeneralStatsComponent', () => {
     expect(figures[1].textContent).toContain('8 ganadores distintos');
     expect(figures[2].textContent).toContain('42,5 %');
     expect(figures[3].textContent).toContain('12,5 %');
-    expect(root().querySelectorAll('.key-main svg').length).toBe(4);
-    expect(root().querySelector('polyline')!.getAttribute('points')).toBe('2,30 44,15.142857142857142 86,4');
+    expect(root().querySelector('.key-figures svg')).toBeNull();
+    expect(root().querySelector('.sparkline-note')).toBeNull();
+    expect(root().textContent).not.toContain('Minilíneas');
     selectTeams();
     expect(root().querySelector('.key-detail')!.textContent).toContain('McLaren');
+    expect(root().querySelector('.key-figures svg')).toBeNull();
+    expect(root().textContent).not.toContain('Minilíneas');
   });
 
-  it('omits sparklines with fewer than two seasons and handles an unavailable pole conversion', () => {
+  it('handles an unavailable pole conversion without adding a percent suffix', () => {
     const data = statisticsFixture();
     data.summary.poleWinRate = null;
-    data.drivers.forEach(entry => entry.pointsBySeason = { '3': 100 });
     load(data);
-    expect(root().querySelectorAll('.key-main svg').length).toBe(0);
     expect(root().querySelectorAll('.key-main')[2].textContent!.trim()).toBe('—');
   });
 
   it('renders exactly the 12 driver cards, their real chart types and accessible descriptions', async () => {
     load();
-    await fixture.whenStable();
+    await revealCharts();
     expect(component['cards']().map(card => card.id)).toEqual([
       'evolution', 'winners', 'points', 'podiums', 'one-lap', 'poles-wins', 'average', 'reliability', 'penalties', 'conversion', 'hat-tricks', 'season-points'
     ]);
@@ -116,12 +144,84 @@ describe('GeneralStatsComponent', () => {
     for (const article of Array.from(root().querySelectorAll('article'))) {
       expect(article.querySelector('h3')).not.toBeNull();
       const image = article.querySelector('[role="img"]')!;
-      expect(image.getAttribute('aria-label')).toContain(article.querySelector('h3')!.textContent!);
+      expect(image.getAttribute('aria-label')).toContain(article.querySelector('h3')!.textContent!.trim());
       expect(article.querySelectorAll('li').length).toBeGreaterThanOrEqual(3);
     }
     expect(root().textContent).not.toMatch(/Variante 1|Nuevo|Vacante/i);
     expect(root().querySelectorAll('canvas').length).toBeGreaterThanOrEqual(12);
   });
+
+  for (const teams of [false, true]) {
+    it('mounts only the two primary charts below 768px and mounts a secondary chart on disclosure: teams=' + teams, async () => {
+      resize(375);
+      load();
+      if (teams) selectTeams();
+      await fixture.whenStable();
+      const articles = Array.from(root().querySelectorAll<HTMLElement>('article.chart-card'));
+      expect(root().querySelectorAll('p-chart').length).toBe(2);
+      expect(root().querySelectorAll('canvas').length).toBe(2);
+      for (const [index, article] of articles.entries()) {
+        const button = article.querySelector<HTMLButtonElement>('h3 button')!;
+        expect(button.textContent).toContain(component['cards']()[index].title);
+        expect(button.getAttribute('aria-expanded')).toBe(String(index < 2));
+        const content = document.getElementById(button.getAttribute('aria-controls')!);
+        expect(content).toBe(article.querySelector<HTMLElement>('.card-content'));
+        expect(article.querySelector('p-chart') !== null).toBe(index < 2);
+      }
+      const secondary = articles[2];
+      const toggle = secondary.querySelector<HTMLButtonElement>('h3 button')!;
+      toggle.click();
+      render();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      await revealCharts();
+      expect(secondary.querySelector('canvas')).not.toBeNull();
+      expect(secondary.querySelector('[role="img"]')!.getAttribute('aria-label')).toContain(card('points').title);
+      expect(secondary.querySelectorAll('li').length).toBeGreaterThan(0);
+      expect(root().querySelectorAll('p-chart').length).toBe(3);
+      if (!teams) {
+        const remaining = secondary.querySelector<HTMLDetailsElement>('.remaining-points')!;
+        expect(remaining.querySelector('p-chart')).toBeNull();
+        remaining.open = true;
+        remaining.dispatchEvent(new Event('toggle'));
+        render();
+        expect(remaining.querySelector('p-chart')).not.toBeNull();
+        remaining.open = false;
+        remaining.dispatchEvent(new Event('toggle'));
+        render();
+        expect(remaining.querySelector('p-chart')).toBeNull();
+      }
+      toggle.click();
+      render();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(secondary.querySelector('p-chart')).toBeNull();
+      expect(root().querySelectorAll('p-chart').length).toBe(2);
+    });
+
+    it('opens every card at 768px, reserves deferred chart heights and folds secondary cards when narrowing again: teams=' + teams, async () => {
+      resize(767);
+      load();
+      if (teams) selectTeams();
+      expect(root().querySelectorAll('p-chart').length).toBe(2);
+      resize(768);
+      expect(root().querySelector('h3 button')).toBeNull();
+      expect(root().querySelector('.card-content[hidden]')).toBeNull();
+      expect(root().querySelectorAll('p-chart').length).toBe(2);
+      const placeholders = root().querySelectorAll<HTMLElement>('.chart-placeholder');
+      expect(placeholders.length).toBe(component['cards']().length - 2);
+      for (const placeholder of Array.from(placeholders)) {
+        const article = placeholder.closest<HTMLElement>('article')!;
+        expect(placeholder.parentElement!.style.height).toBe(card(article.dataset['chart']!).height + 'px');
+        expect(article.querySelector('[role="img"]')).not.toBeNull();
+        expect(article.querySelectorAll('li').length).toBeGreaterThan(0);
+      }
+      await revealCharts();
+      expect(root().querySelectorAll('p-chart').length).toBe(component['cards']().length);
+      expect(root().querySelectorAll('canvas').length).toBe(component['cards']().length);
+      expect(root().querySelector('.chart-placeholder')).toBeNull();
+      resize(767);
+      expect(root().querySelectorAll('p-chart').length).toBe(2);
+    });
+  }
 
   it('applies Top 10/8, alphabetical tie breaks, ordering, and excludes all vacant driver slots', () => {
     const data = statisticsFixture();

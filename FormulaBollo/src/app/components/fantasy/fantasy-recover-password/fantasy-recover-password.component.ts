@@ -57,7 +57,7 @@ export class FantasyRecoverPasswordComponent implements OnInit {
   repeatedError(): string {
     const control = this.recoverPasswordForm.controls.password2;
     if (!(control.dirty || control.touched)) return '';
-    return this.recoverPasswordForm.hasError('passwordMismatch') ? 'La contraseña debe ser igual a la anterior' : control.invalid ? 'Necesitas poner la contraseña' : '';
+    return this.recoverPasswordForm.hasError('passwordMismatch') ? 'Las dos contraseñas no coinciden' : control.invalid ? 'Necesitas poner la contraseña' : '';
   }
 
   recoverPassword(): void {

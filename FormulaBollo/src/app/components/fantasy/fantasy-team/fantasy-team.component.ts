@@ -114,6 +114,7 @@ export class FantasyTeamComponent implements OnDestroy {
   private readonly auth = inject(AuthJWTService);
   private readonly router = inject(Router);
   private readonly sessionToken = localStorage.getItem('auth');
+  private sessionStale = false;
   readonly canDeleteAccount = !!this.sessionToken && !this.auth.checkAdmin(this.sessionToken);
   readonly emailConfirmed = signal<boolean | null>(null);
   readonly accountLoadError = signal(false);
@@ -327,7 +328,24 @@ export class FantasyTeamComponent implements OnDestroy {
     });
   }
 
+  private checkSession(): boolean {
+    if (this.sessionStale) return false;
+    if (localStorage.getItem('auth') === this.sessionToken) return true;
+    this.sessionStale = true;
+    this.destroy$.next();
+    this.messageInfoService.showWarn('La sesión ha cambiado en otra pestaña. Vuelve a entrar en Fantasy.');
+    void this.router.navigate(['/fantasy']);
+    return false;
+  }
+
+  @HostListener('window:storage', ['$event'])
+  onStorage(event: StorageEvent): void {
+    if ((event.key === 'auth' || event.key === null)
+        && (event.storageArea === null || event.storageArea === localStorage)) this.checkSession();
+  }
+
   saveTeam(): void {
+    if (!this.checkSession()) return;
     const race = this.raceSelected;
     if (this.emailConfirmed() === false || this.saving() || !this.isLastRace() || !race
         || saveBlock(this.electionEnabled() === true, this.team(), race.dateStart, new Date())) return;
@@ -356,7 +374,7 @@ export class FantasyTeamComponent implements OnDestroy {
   }
 
   resendConfirmation(): void {
-    if (!this.sessionToken || this.resendPending()) return;
+    if (!this.checkSession() || !this.sessionToken || this.resendPending()) return;
     this.resendPending.set(true);
     this.resendMessage.set('');
     this.resendError.set('');
@@ -364,6 +382,7 @@ export class FantasyTeamComponent implements OnDestroy {
       takeUntil(this.destroy$), finalize(() => this.resendPending.set(false))
     ).subscribe({
         next: message => {
+          if (!this.checkSession()) return;
           this.resendMessage.set(message);
           this.accountApi.me(this.sessionToken!).pipe(
             takeUntil(this.destroy$), catchError(() => of(null))
@@ -378,7 +397,7 @@ export class FantasyTeamComponent implements OnDestroy {
   }
 
   openDeleteAccount(): void {
-    if (!this.canDeleteAccount || this.deleting()) return;
+    if (!this.checkSession() || !this.canDeleteAccount || this.deleting()) return;
     this.deleteOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.currentPassword.reset('');
     this.deleteError.set('');
@@ -401,6 +420,7 @@ export class FantasyTeamComponent implements OnDestroy {
   }
 
   deleteAccount(): void {
+    if (!this.checkSession()) return;
     this.currentPassword.markAsTouched();
     if (!this.canDeleteAccount || !this.sessionToken || !this.deleteDialogOpen() || this.currentPassword.invalid || this.deleting()) return;
     this.deleting.set(true);
@@ -411,9 +431,10 @@ export class FantasyTeamComponent implements OnDestroy {
       takeUntil(this.destroy$), finalize(() => { this.deleting.set(false); this.currentPassword.enable(); })
     ).subscribe({
       next: () => {
+        if (!this.checkSession()) return;
         this.deleteDialogOpen.set(false);
         this.currentPassword.reset('');
-        this.auth.logOut();
+        this.auth.clearSession();
         this.messageInfoService.showSuccess('Cuenta eliminada');
         void this.router.navigate(['/fantasy']);
       },
@@ -430,7 +451,7 @@ export class FantasyTeamComponent implements OnDestroy {
   }
 
   private loadDraftElection(race: Race): void {
-    if (this.draftRaceId === race.id) return;
+    if (!this.checkSession() || this.draftRaceId === race.id) return;
     this.draftRaceId = race.id;
     this.fantasyApiService.getFantasyElection(race.id).pipe(
       takeUntil(this.destroy$)
@@ -543,6 +564,7 @@ export class FantasyTeamComponent implements OnDestroy {
   }
 
   private loadSavedElection(race: Race): void {
+    if (!this.checkSession()) return;
     this.electionRequest?.unsubscribe();
     this.savedElection.set(undefined);
     this.savedState.set('loading');

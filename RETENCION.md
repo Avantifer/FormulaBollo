@@ -6,7 +6,10 @@ Describe lo que hace la aplicación hoy. **El texto legal y los plazos que no de
 |---|---|---|
 | Usuario, correo, contraseña (hash bcrypt) | tabla `account` | Mientras exista la cuenta. |
 | Elecciones de Fantasy | tabla `fantasy_election` | Mientras exista la cuenta y, tras eliminarla, de forma anónima (ver abajo). |
-| IP y usuario enmascarado en fallos de login/registro | logs del servidor | 30 días, tope 500 MB (`logback-spring.xml`). Con el perfil `pro` solo se escriben en esos ficheros, no en la salida estándar. |
+| IP y usuario enmascarado en login rechazado; IP en recuperación bloqueada | logs del servidor | 30 días, tope 500 MB (`logback-spring.xml`). Con el perfil `pro` solo se escriben en esos ficheros, no en la salida estándar. |
+| Token de sesión `auth` (usuario e id) | navegador (`localStorage`) | 15 días; se borra al cerrar sesión o al detectarse inválido. |
+| Token de dispositivo `device` (usuario e id) | navegador (`localStorage`) | 90 días. **Sobrevive al cierre de sesión a propósito** (dispositivo recordado); solo se borra al eliminar la cuenta desde ese navegador. |
+| `apiCache` (copia de respuestas de la API, con los usuarios e id de la clasificación Fantasy) | navegador (`localStorage`) | Hasta que cambie la versión de caché. |
 | Copias de seguridad de la base | servidor | 30 días. Si se restaura una copia, se repiten los borrados de cuentas hechos desde la fecha de esa copia. |
 
 ## Eliminar la cuenta
@@ -21,9 +24,11 @@ Describe lo que hace la aplicación hoy. **El texto legal y los plazos que no de
 ## Repetir borrados tras restaurar
 
 1. **Antes de restaurar**, con la base actual todavía disponible:
-   `mariadb -N <bd> -e "SELECT id FROM account WHERE deleted_at IS NOT NULL" > cuentas_borradas.txt`.
+   `mariadb -N <bd> -e "SELECT id FROM account WHERE deleted_at IS NOT NULL" > cuentas_borradas.txt`
+   y apunta la versión de caché:
+   `mariadb -N <bd> -e "SELECT version FROM cache WHERE name = 'general_cache'"`.
    Si la base se ha perdido, los ids salen de las líneas `Cuenta eliminada: id=N` de los logs (solo se escriben cuando
-   el borrado se ha confirmado).
+   el borrado se ha confirmado), y como versión anterior usa un número claramente mayor que el de la copia.
 2. Restaura la copia y aplica las migraciones que le falten, con la aplicación parada.
 3. Vuelve a anonimizar esos ids (sustituye la lista) antes de arrancar:
 
@@ -33,7 +38,14 @@ Describe lo que hace la aplicación hoy. **El texto legal y los plazos que no de
    WHERE id IN (<ids>);
    ```
 
-4. Publica una versión de caché desde administración (`POST /cache/update`) al arrancar.
+4. Antes de arrancar, sube la versión de caché **por encima de la apuntada en el paso 1** (sustituye `<anterior>`), como
+   en `DEPLOY.md` §6. La copia restaurada trae un número viejo, y subirlo en uno puede dar uno que los navegadores ya
+   tienen:
+
+   ```sql
+   INSERT INTO cache (name, version) VALUES ('general_cache', <anterior> + 1)
+   ON DUPLICATE KEY UPDATE version = GREATEST(version, <anterior>) + 1;
+   ```
 
 ## Aviso en el registro
 

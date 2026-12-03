@@ -31,6 +31,7 @@ export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {
   readonly labelId = input<string>();
 
   public readonly seasons: WritableSignal<Season[]> = signal<Season[]>([]);
+  public readonly loadError = signal<string | null>(null);
 
   public seasonForm: FormGroup = new FormGroup({
     season: new FormControl(environment.seasonActual),
@@ -52,8 +53,9 @@ export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {
     if (this.initialized) this.loadSeasons();
   }
 
-  private loadSeasons(): void {
+  protected loadSeasons(): void {
     this.loadSubscription?.unsubscribe();
+    this.loadError.set(null);
     const includeTotal = !!this.driverName || !!this.teamName || this.statistics === 'general';
     let loaded = false;
     this.loadSubscription = this.cache.refreshOnPublish(() => this.driverName
@@ -78,7 +80,10 @@ export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {
           this.messageInfoService.showError(this.driverName ? ERROR_DRIVER_NAME_NOT_FOUND : ERROR_TEAM_NAME_NOT_FOUND, '');
         }
       },
-      error: error => this.messageInfoService.showError('No se pudieron cargar las temporadas', error)
+      error: error => {
+        this.loadError.set('No se pudieron cargar las temporadas');
+        this.messageInfoService.showError('No se pudieron cargar las temporadas', error);
+      }
     });
   }
 

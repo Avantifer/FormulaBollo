@@ -1,5 +1,5 @@
 <div class="pb-[76px] md:pb-0">
-	<p-toast [life]="10000" />
+	<p-toast [life]="10000" [preventOpenDuplicates]="true" />
 	<app-header />
 	<main class="block min-h-screen">
 		@if (!seasonBootstrap.confirmed()) {

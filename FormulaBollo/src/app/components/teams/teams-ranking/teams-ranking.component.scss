@@ -14,6 +14,7 @@
 
 .rank-position { grid-column: 1; grid-row: 1; font-size: 40px; line-height: 1; }
 .team-badge { grid-column: 2; grid-row: 1; width: 32px; height: 32px; border-radius: var(--radius-row); object-fit: contain; padding: 4px; }
+:host-context(:root:not(.dark)) img.team-badge { filter: drop-shadow(0 0 0.5px var(--ink-soft)); }
 .team-name { grid-column: 1 / 4; grid-row: 2; width: calc(100% - 84px); font-size: 23px; line-height: 1.05; overflow-wrap: anywhere; }
 .team-car { grid-column: 3 / 5; grid-row: 1; width: 100%; height: 64px; }
 .points-score { grid-column: 3; grid-row: 2; min-width: 0; justify-self: end; }
@@ -33,7 +34,7 @@
 .ranking-row:has(.profile-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ranking-row:hover .profile-indicator { color: var(--accent-text); border-color: var(--ink-soft); }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .ranking-row {
     grid-template-columns: 60px 40px minmax(0, 1fr) minmax(0, 1.8fr) 90px minmax(0, 1.5fr) 36px;
     grid-template-rows: auto;
@@ -43,11 +44,11 @@
   }
   .rank-position { font-size: 44px; }
   .team-badge { width: 40px; height: 40px; padding: 6px; }
-  .team-name { grid-column: 3; grid-row: 1; width: auto; font-size: 25px; }
+  .team-name { grid-column: 3; grid-row: 1; width: auto; font-size: 25px; overflow-wrap: normal; }
   .team-drivers { grid-column: 4; grid-row: 1; gap: 8px; }
   .team-driver { grid-template-columns: 32px minmax(0, 1fr); gap: 3px 6px; }
   .driver-avatar { grid-row: 1 / 3; width: 32px; height: 32px; }
-  .driver-name { font-size: 11px; }
+  .driver-name { font-size: 11px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
   .driver-points { grid-column: 2; font-size: 20px; }
   .points-score { grid-column: 5; grid-row: 1; }
   .points-score strong { font-size: 38px; }

@@ -34,6 +34,33 @@ describe('SelectSeasonsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  for (const context of ['general', 'driver', 'team', 'fantasy', 'statistics'] as const) {
+    it(`shows an error and retries the same season source for ${context}`, () => {
+      const request = context === 'driver' ? api.getSeasonByDriverName
+        : context === 'team' ? api.getSeasonByTeamName
+        : context === 'fantasy' ? api.getSeasonOfFantasy : api.getSeasons;
+      if (context === 'driver' || context === 'team') fixture.componentRef.setInput(`${context}Name`, 'Nombre');
+      if (context === 'fantasy') fixture.componentRef.setInput('fantasy', true);
+      if (context === 'statistics') fixture.componentRef.setInput('statistics', 'general');
+      fixture.componentRef.setInput('initialSeasonNumber', first.number);
+      request.and.returnValue(throwError(() => new Error('offline')));
+      fixture.detectChanges();
+      const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+      expect(alert?.textContent).toContain('No se pudieron cargar las temporadas');
+      expect(emit).not.toHaveBeenCalled();
+      const retry = alert?.querySelector('button');
+      expect(retry?.textContent).toBe('Reintentar');
+      request.and.returnValue(of([first, last]));
+      retry!.click();
+      fixture.detectChanges();
+      expect(request).toHaveBeenCalledTimes(2);
+      if (context === 'driver' || context === 'team') expect(request).toHaveBeenCalledWith('Nombre');
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      expect(emit).toHaveBeenCalledOnceWith(first);
+      expect(component.seasonForm.get('season')!.value).toEqual(first);
+    });
+  }
+
   it('renders accessible season buttons with Total initially pressed in tabs mode', () => {
     fixture.componentRef.setInput('driverName', 'Piloto');
     fixture.componentRef.setInput('variant', 'tabs');

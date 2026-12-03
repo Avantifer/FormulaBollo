@@ -5,9 +5,15 @@
 				[routerLink]="['/drivers']" [queryParams]="selectedSeasonNumber() ? { season: selectedSeasonNumber() } : {}">
 				<i class="pi pi-arrow-left" aria-hidden="true"></i>Volver a la clasificación
 			</a>
-			<select-seasons class="block min-w-0 max-w-full" variant="tabs" (seasonChanged)="onSeasonChange($event)"
+			<select-seasons #seasonSelector class="block min-w-0 max-w-full" variant="tabs" (seasonChanged)="onSeasonChange($event)"
 				[driverName]="driverName" [initialSeasonNumber]="initialSeasonNumber" />
 		</div>
+		@if (loadError(); as message) {
+			<div role="alert" class="p-4 text-ink-soft">
+				{{ message }}
+				<button type="button" class="min-h-11 underline" (click)="retry()">Reintentar</button>
+			</div>
+		}
 		@if (driverInfo(); as info) {
 			@let teamClass = (effectiveTeam()?.name ?? info.driver.team.name) | SpaceToUnderscore;
 			<header class="driver-hero relative isolate overflow-hidden rounded-t-panel" [class]="'bg-' + teamClass + ' on-' + teamClass">
@@ -116,11 +122,14 @@
 			</section>
 		} @else {
 			<h1 class="sr-only">{{ driverName }}</h1>
-			<div class="loading-profile" aria-hidden="true">
-				<div class="loading-hero rounded-t-panel bg-panel-alt"></div>
-				<div class="h-64 rounded-b-panel border border-rule bg-panel"></div>
-				<div class="mt-8 h-80 rounded-panel bg-panel-alt"></div>
-			</div>
+			@if (!loadError() && !seasonSelector.loadError()) {
+				<span class="sr-only" role="status">Cargando</span>
+				<div class="loading-profile" aria-hidden="true">
+					<div class="loading-hero rounded-t-panel bg-panel-alt"></div>
+					<div class="h-64 rounded-b-panel border border-rule bg-panel"></div>
+					<div class="mt-8 h-80 rounded-panel bg-panel-alt"></div>
+				</div>
+			}
 		}
 	</div>
 </div>

@@ -49,7 +49,7 @@ describe('FantasyRegisterComponent', () => {
     input('password', '1234567');
     expect(fixture.nativeElement.querySelector('#fantasy-register-password-error').textContent).toContain('La contraseña debe tener al menos 8 caracteres');
     input('password', '😀'.repeat(8)); input('passwordRepeated', 'different');
-    expect(fixture.nativeElement.querySelector('#fantasy-register-passwordRepeated-error').textContent).toContain('La contraseña debe ser igual a la anterior');
+    expect(fixture.nativeElement.querySelector('#fantasy-register-passwordRepeated-error').textContent).toContain('Las dos contraseñas no coinciden');
     expect(fixture.nativeElement.querySelectorAll('[data-satisfied="true"]').length).toBe(1);
     input('passwordRepeated', '😀'.repeat(8));
     expect(fixture.nativeElement.querySelectorAll('[data-satisfied="true"]').length).toBe(2);

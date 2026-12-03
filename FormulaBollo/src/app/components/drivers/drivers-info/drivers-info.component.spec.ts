@@ -17,6 +17,7 @@ import { DriverTeamHistoryEntry } from '../../../../shared/models/driverTeamHist
 import { DriverPoints } from '../../../../shared/models/driverPoints';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { ERROR_DRIVER_INFO_FETCH } from '../../../constants';
 
 describe('DriversInfoComponent', () => {
   let component: DriversInfoComponent;
@@ -51,6 +52,69 @@ describe('DriversInfoComponent', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  for (const failedRequest of ['info', 'history', 'standings'] as const) {
+    it(`shows an error and retries the selected season when ${failedRequest} fails`, () => {
+      const infoRequest = spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
+      const historyRequest = spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+      const standingsRequest = spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
+      const request = { info: infoRequest, history: historyRequest, standings: standingsRequest }[failedRequest];
+      request.and.returnValue(throwError(() => new Error('offline')));
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const season = new Season(42, 'Segunda', 2);
+      const selector: SelectSeasonsComponent = fixture.debugElement.query(By.directive(SelectSeasonsComponent)).componentInstance;
+      selector.seasonChanged.emit(season);
+      fixture.detectChanges();
+
+      const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+      const message = failedRequest === 'info' ? ERROR_DRIVER_INFO_FETCH
+        : failedRequest === 'history' ? 'No se pudo cargar el recorrido de equipos' : 'No se pudo cargar el puesto en el campeonato';
+      expect(alert?.textContent).toContain(message);
+      expect(fixture.nativeElement.querySelector('.loading-profile')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.sr-only[role="status"]')).toBeNull();
+      const retry = alert?.querySelector('button');
+      expect(retry?.textContent).toBe('Reintentar');
+      infoRequest.and.returnValue(of(info));
+      historyRequest.and.returnValue(of([]));
+      standingsRequest.and.returnValue(of([driverPointsFixture]));
+      retry!.click();
+      fixture.detectChanges();
+
+      expect(infoRequest).toHaveBeenCalledTimes(2);
+      expect(infoRequest).toHaveBeenCalledWith(component['driverName'], 2);
+      expect(historyRequest).toHaveBeenCalledTimes(2);
+      expect(standingsRequest).toHaveBeenCalledTimes(2);
+      expect(standingsRequest).toHaveBeenCalledWith(2);
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('header')).not.toBeNull();
+    });
+  }
+
+  it('stops the loading skeleton when driver seasons fail and retries season loading', () => {
+    const request = TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith('/seasons/byDriverName'));
+    request.flush({}, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('No se pudieron cargar las temporadas');
+    expect(fixture.nativeElement.querySelector('.loading-profile')).toBeNull();
+    alert.querySelector('button')!.click();
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith('/seasons/byDriverName'));
+    expect(fixture.nativeElement.querySelector('.sr-only[role="status"]')?.textContent).toBe('Cargando');
+  });
+
+  it('keeps a failed profile visible as an error when standings recover independently', () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(throwError(() => new Error('offline')));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    const standingsRequest = spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(throwError(() => new Error('offline')));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    component['onSeasonChange'](new Season(42, 'Segunda', 2));
+    standingsRequest.and.returnValue(of([driverPointsFixture]));
+    TestBed.inject(CacheService).retryRefresh();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(ERROR_DRIVER_INFO_FETCH);
+    expect(fixture.nativeElement.querySelector('.loading-profile')).toBeNull();
+  });
 
   it('displays the API wall-clock day in recent driver results at 00:30', () => {
     const value: DriverInfo = { ...info, last5Results: info.last5Results.map(result => ({
@@ -117,6 +181,7 @@ describe('DriversInfoComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('h1').length).toBe(1);
     expect(fixture.nativeElement.querySelector('h1').classList.contains('sr-only')).toBeTrue();
     expect(fixture.nativeElement.querySelector('.loading-profile')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.sr-only[role="status"]')?.textContent).toBe('Cargando');
   });
 
   it('renders the team hero, one h1 with name and number, and decorative images', () => {

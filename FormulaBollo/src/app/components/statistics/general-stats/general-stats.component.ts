@@ -31,6 +31,10 @@ export class GeneralStatsComponent implements OnChanges {
   protected readonly plugins = [ChartDataLabels, centerTextPlugin];
   private readonly media = window.matchMedia('(max-width: 639px)');
   protected readonly mobile = signal(this.media.matches);
+  private readonly disclosureMedia = window.matchMedia('(max-width: 767px)');
+  protected readonly narrow = signal(this.disclosureMedia.matches);
+  private readonly cardStates = signal<ReadonlyMap<string, boolean>>(new Map());
+  protected readonly remainingPointsOpen = signal(false);
   private request?: Subscription;
   private loadedSeason?: number;
   protected readonly skeletons = Array.from({ length: 6 }, (_, index) => index);
@@ -60,18 +64,12 @@ export class GeneralStatsComponent implements OnChanges {
     if (!data) return [];
     const entries = this.isTeams() ? data.teams.map(entry => ({ ...entry, name: entry.team.name })) : this.drivers().map(entry => ({ ...entry, name: entry.driver.name }));
     const leader = entries[0];
-    const winner = [...entries].sort((a, b) => b.victories - a.victories || a.name.localeCompare(b.name, 'es'))[0];
-    const pole = [...entries].sort((a, b) => b.poles - a.poles || a.name.localeCompare(b.name, 'es'))[0];
-    const reliable = [...entries].filter(entry => entry.races > 0).sort((a, b) => a.dnfs / a.races - b.dnfs / b.races || a.name.localeCompare(b.name, 'es'))[0];
     return [
-      { label: 'Líder de puntos', value: leader?.totalPoints ?? 0, suffix: '', detail: (leader?.name ?? '—') + ' · Ventaja ' + data.summary.margin + ' pts', reference: leader },
-      { label: 'Victorias', value: entries.reduce((sum, entry) => sum + entry.victories, 0), suffix: '', detail: data.summary.distinctWinners + ' ganadores distintos', reference: winner },
-      { label: 'Pole → victoria', value: data.summary.poleWinRate, suffix: ' %', detail: 'Poles convertidas en victoria', reference: pole },
-      { label: 'Sin terminar', value: data.summary.dnfRate * 100, suffix: ' %', detail: 'Participaciones sin posición final', reference: reliable }
-    ].map(figure => ({
-      ...figure, sparkline: this.sparkline(figure.reference?.pointsBySeason ?? {}),
-      sparkLabel: 'Puntos por temporada de ' + (figure.reference?.name ?? '—')
-    }));
+      { label: 'Líder de puntos', value: leader?.totalPoints ?? 0, suffix: '', detail: (leader?.name ?? '—') + ' · Ventaja ' + data.summary.margin + ' pts' },
+      { label: 'Victorias', value: entries.reduce((sum, entry) => sum + entry.victories, 0), suffix: '', detail: data.summary.distinctWinners + ' ganadores distintos' },
+      { label: 'Pole → victoria', value: data.summary.poleWinRate, suffix: ' %', detail: 'Poles convertidas en victoria' },
+      { label: 'Sin terminar', value: data.summary.dnfRate * 100, suffix: ' %', detail: 'Participaciones sin posición final' }
+    ];
   });
   protected readonly remainingPoints = computed(() => {
     const entries = this.drivers().slice(this.mobile() ? 5 : 10);
@@ -84,9 +82,12 @@ export class GeneralStatsComponent implements OnChanges {
 
   constructor() {
     const resize = (event: MediaQueryListEvent) => this.mobile.set(event.matches);
+    const resizeDisclosures = (event: MediaQueryListEvent) => this.narrow.set(event.matches);
     this.media.addEventListener('change', resize);
+    this.disclosureMedia.addEventListener('change', resizeDisclosures);
     this.destroyRef.onDestroy(() => {
       this.media.removeEventListener('change', resize);
+      this.disclosureMedia.removeEventListener('change', resizeDisclosures);
       this.request?.unsubscribe();
     });
   }
@@ -102,6 +103,15 @@ export class GeneralStatsComponent implements OnChanges {
 
   protected formatValue(value: number | null): string {
     return value === null ? '—' : value.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+  }
+
+  protected isCardOpen(id: string, index: number): boolean {
+    return !this.narrow() || (this.cardStates().get(id) ?? index < 2);
+  }
+
+  protected toggleCard(id: string, index: number): void {
+    const open = this.isCardOpen(id, index);
+    this.cardStates.update(states => new Map(states).set(id, !open));
   }
 
   private load(season: number): void {
@@ -120,13 +130,5 @@ export class GeneralStatsComponent implements OnChanges {
         this.loadError.set(true);
       }
     });
-  }
-
-  private sparkline(points: Record<string, number>): string | null {
-    const values = Object.keys(points).sort((a, b) => Number(a) - Number(b)).map(key => points[key]);
-    if (values.length < 2) return null;
-    const min = Math.min(...values);
-    const extent = Math.max(...values) - min || 1;
-    return values.map((value, index) => (2 + index * 84 / (values.length - 1)) + ',' + (30 - (value - min) * 26 / extent)).join(' ');
   }
 }

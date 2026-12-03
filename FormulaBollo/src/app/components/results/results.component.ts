@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect
 import { CommonModule } from '@angular/common';
 import { RaceDatePipe } from '../../../shared/pipes/raceDate.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, of, Subscription } from 'rxjs';
+import { catchError, EMPTY, Subscription } from 'rxjs';
 import { SkeletonModule } from 'primeng/skeleton';
 import { SelectSeasonsComponent } from '../../../shared/components/select-seasons/select-seasons.component';
 import { SelectRacesComponent } from '../../../shared/components/select-races/select-races.component';
@@ -52,6 +52,11 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
   protected readonly penalties = signal<Penalty[]>([]);
   protected readonly resultsDrivers = signal<Result[]>([]);
   protected readonly resultsTeams = signal<ResultTeam[]>([]);
+  protected readonly raceLoading = computed(() => !this.viewReady() || this.selectRacesComponent.loading());
+  protected readonly raceError = computed(() => this.viewReady() && this.selectRacesComponent.loadError());
+  protected readonly driversError = signal(false);
+  protected readonly teamsError = signal(false);
+  protected readonly penaltiesError = signal(false);
   protected readonly loading = signal(false);
   protected readonly teamsLoading = signal(false);
   protected readonly penaltiesLoading = signal(false);
@@ -95,6 +100,7 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
     this.cdr.detectChanges();
     this.initializeRouteRace();
     this.viewReady.set(true);
+    this.cdr.detectChanges();
   }
 
   private initializeRouteRace(): void {
@@ -113,6 +119,12 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
       this.driversRequest?.unsubscribe();
       this.teamsRequest?.unsubscribe();
       this.penaltiesRequest?.unsubscribe();
+      this.loading.set(true);
+      this.teamsLoading.set(true);
+      this.penaltiesLoading.set(true);
+      this.driversError.set(false);
+      this.teamsError.set(false);
+      this.penaltiesError.set(false);
     }
     this.seasonSelected = season;
     this.updateUrl();
@@ -125,6 +137,9 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
       this.driversRequest?.unsubscribe();
       this.teamsRequest?.unsubscribe();
       this.penaltiesRequest?.unsubscribe();
+      this.driversError.set(false);
+      this.teamsError.set(false);
+      this.penaltiesError.set(false);
       this.resultsDrivers.set([]);
       this.resultsTeams.set([]);
       this.penalties.set([]);
@@ -150,6 +165,18 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
   selectTab(tab: ResultsTab): void {
     this.activeTab.set(tab);
     if (tab === 'Equipos' && this.raceSelected && !this.teamsRequested) this.getResultsTeams();
+  }
+
+  protected retry(tab: ResultsTab): void {
+    if (this.raceError()) {
+      this.selectRacesComponent.obtainAllRaces();
+    } else if (tab === 'Pilotos') {
+      this.getResults();
+    } else if (tab === 'Equipos') {
+      this.getResultsTeams();
+    } else {
+      this.getPenalties();
+    }
   }
 
   protected onTabKeydown(event: KeyboardEvent, index: number): void {
@@ -190,12 +217,16 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
     this.loadedRaceKey = this.seasonSelected.number + '/' + this.raceSelected.id;
     this.teamsRequested = false;
     this.loading.set(true);
+    this.driversError.set(false);
+    this.teamsError.set(false);
     this.teamsLoading.set(false);
     this.driversRequest = this.cache.refreshOnPublish(() => this.resultApiService.getAllResultsPerRacePilots(raceId)).pipe(
       catchError(error => {
         this.messageInfoService.showError(ERROR_RESULT_FETCH, error);
         console.error(error);
-        return of([]);
+        this.driversError.set(true);
+        this.loading.set(false);
+        return EMPTY;
       })
     ).subscribe(results => {
       this.resultsDrivers.set(results);
@@ -206,13 +237,17 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
   }
 
   private getResultsTeams(): void {
+    this.teamsRequest?.unsubscribe();
     this.teamsRequested = true;
     this.teamsLoading.set(true);
+    this.teamsError.set(false);
     this.teamsRequest = this.cache.refreshOnPublish(() => this.resultApiService.getAllResultsPerRaceTeams(this.raceSelected!.id)).pipe(
       catchError(error => {
         this.messageInfoService.showError(ERROR_RESULT_FETCH, error);
         console.error(error);
-        return of([]);
+        this.teamsError.set(true);
+        this.teamsLoading.set(false);
+        return EMPTY;
       })
     ).subscribe(results => {
       this.resultsTeams.set(results);
@@ -225,11 +260,14 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
     const raceId = this.raceSelected.id;
     this.penaltiesRequest?.unsubscribe();
     this.penaltiesLoading.set(true);
+    this.penaltiesError.set(false);
     this.penaltiesRequest = this.cache.refreshOnPublish(() => this.penaltiesApiService.getPenaltiesByRace(raceId)).pipe(
       catchError(error => {
         this.messageInfoService.showError(ERROR_PENALTY_FETCH, error);
         console.error(error);
-        return of([]);
+        this.penaltiesError.set(true);
+        this.penaltiesLoading.set(false);
+        return EMPTY;
       })
     ).subscribe(penalties => {
       this.penalties.set(penalties);
