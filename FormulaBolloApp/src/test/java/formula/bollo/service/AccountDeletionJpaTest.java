@@ -175,6 +175,31 @@ class AccountDeletionJpaTest {
         assertThat(accounts.findById(accountId).orElseThrow().getDeletedAt()).isNull();
         assertThat(cache.getCurrentVersion()).isEqualTo(41);
         assertThat(fantasy.getFantasyClasification(3).getEntries()).hasSize(1);
+        verifyNoInteractions(socket);
+    }
+
+    @Test
+    void notificationFailureIsLoggedWithoutFailingTheCommittedDeletion() throws Exception {
+        var failure = new IllegalStateException("WebSocket notification unavailable");
+        doThrow(failure).when(socket).checkAndNotify();
+        Logger logger = (Logger) LoggerFactory.getLogger(CacheNotifier.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            deleteAccount();
+            assertThat(accounts.findById(accountId).orElseThrow().getDeletedAt()).isNotNull();
+            assertThat(cache.getCurrentVersion()).isEqualTo(42);
+            verify(socket).checkAndNotify();
+            assertThat(logs.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.ERROR);
+                assertThat(event.getThrowableProxy().getClassName()).isEqualTo(IllegalStateException.class.getName());
+                assertThat(event.getThrowableProxy().getMessage()).isEqualTo(failure.getMessage());
+            });
+        } finally {
+            logger.detachAppender(logs);
+            logs.stop();
+        }
     }
 
     @Test

@@ -213,6 +213,38 @@ class CachePublicationJpaTest {
                 () -> assertThat(cacheService.getCurrentVersion()).isEqualTo(42));
     }
 
+    @Test
+    void transactionalPublicationNotifiesAfterCommitWithThePersistedVersion() {
+        var observedVersion = new AtomicInteger(-1);
+        doAnswer(invocation -> {
+            var separateTransaction = new TransactionTemplate(transactionManager);
+            separateTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            observedVersion.set(separateTransaction.execute(status -> cacheService.getCurrentVersion()));
+            return null;
+        }).when(socket).checkAndNotify();
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            notifier.publish();
+            assertThat(cacheService.getCurrentVersion()).isEqualTo(42);
+            verifyNoInteractions(socket);
+        });
+
+        verify(socket).checkAndNotify();
+        assertThat(observedVersion.get()).as("Committed version visible on a separate connection").isEqualTo(42);
+    }
+
+    @Test
+    void rolledBackPublicationDoesNotNotifyOrPersistTheVersion() {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            notifier.publish();
+            assertThat(cacheService.getCurrentVersion()).isEqualTo(42);
+            status.setRollbackOnly();
+        });
+
+        assertThat(cacheService.getCurrentVersion()).isEqualTo(41);
+        verifyNoInteractions(socket);
+    }
+
     private StatisticsHeadToHeadDTO duel(String a, String b, int pointsA) {
         return new StatisticsHeadToHeadDTO(3, a, b, 0, 0, 0, 0, pointsA, 0, List.of());
     }
