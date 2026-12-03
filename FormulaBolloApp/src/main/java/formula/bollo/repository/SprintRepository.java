@@ -13,9 +13,8 @@ import jakarta.transaction.Transactional;
 @Repository
 public interface SprintRepository extends JpaRepository<Sprint, Long> {
 
-    @Override
     @Query("SELECT s FROM Sprint s WHERE s.race.finished = 1")
-    List<Sprint> findAll();
+    List<Sprint> findPublished();
 
     @Query("""
             SELECT s FROM Sprint s JOIN FETCH s.race race JOIN FETCH race.season LEFT JOIN FETCH s.position
