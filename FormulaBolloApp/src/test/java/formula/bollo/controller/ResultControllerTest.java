@@ -114,7 +114,7 @@ class ResultControllerTest {
 
     @Test
     void raceByPilotsReadsMapsAndOrdersTheRequestedRace() throws Exception {
-        List<Result> rows = List.of(new Result());
+        List<Result> rows = List.of(new Result(null, null, new formula.bollo.entity.Driver(3L, "Ana", 3, "", null, null), null, 0, 0));
         List<ResultDTO> mapped = validBatch();
         when(repository.findByRaceId(5)).thenReturn(rows);
         when(mapper.convertResultsToResultsDTO(rows)).thenReturn(mapped);

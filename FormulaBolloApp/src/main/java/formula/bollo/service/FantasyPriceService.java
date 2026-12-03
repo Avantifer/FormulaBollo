@@ -292,11 +292,13 @@ public class FantasyPriceService {
         try {
             fantasyPriceDriverRepository.saveAllAndFlush(drivers.stream().map(p -> {
                 FantasyPriceDriver row = storedDrivers.getOrDefault(p.id(), new FantasyPriceDriver(null, seasonDrivers.get(p.id()), race, p.price().intValueExact()));
+                if (row.getId() == null || row.getPrice() != p.price().intValueExact()) row.setManual(true);
                 row.setPrice(p.price().intValueExact());
                 return row;
             }).toList());
             fantasyPriceTeamRepository.saveAllAndFlush(teams.stream().map(p -> {
                 FantasyPriceTeam row = storedTeams.getOrDefault(p.id(), new FantasyPriceTeam(null, seasonTeams.get(p.id()), race, p.price().intValueExact()));
+                if (row.getId() == null || row.getPrice() != p.price().intValueExact()) row.setManual(true);
                 row.setPrice(p.price().intValueExact());
                 return row;
             }).toList());
@@ -382,9 +384,17 @@ public class FantasyPriceService {
             fantasyPricesTeam.add(new FantasyPriceTeam(null, team, nextRace.get(), price));
         }
 
+        Set<Long> manualDrivers = fantasyDriversPrevious.stream().filter(FantasyPriceDriver::isManual)
+                .map(p -> p.getDriver().getId()).collect(Collectors.toSet());
+        Set<Long> manualTeams = fantasyTeamPrevious.stream().filter(FantasyPriceTeam::isManual)
+                .map(p -> p.getTeam().getId()).collect(Collectors.toSet());
+        int kept = manualDrivers.size() + manualTeams.size();
+        // Compute teams from the generated driver prices before excluding protected rows.
+        fantasyPricesDriver = fantasyPricesDriver.stream().filter(p -> !manualDrivers.contains(p.getDriver().getId())).toList();
+        fantasyPricesTeam = fantasyPricesTeam.stream().filter(p -> !manualTeams.contains(p.getTeam().getId())).toList();
         try {
-            fantasyPriceDriverRepository.deleteAll(fantasyDriversPrevious);
-            fantasyPriceTeamRepository.deleteAll(fantasyTeamPrevious);
+            fantasyPriceDriverRepository.deleteAll(fantasyDriversPrevious.stream().filter(p -> !p.isManual()).toList());
+            fantasyPriceTeamRepository.deleteAll(fantasyTeamPrevious.stream().filter(p -> !p.isManual()).toList());
             // Flush both deletions before any IDENTITY insert can reuse their unique keys.
             fantasyPriceDriverRepository.flush();
             fantasyPriceTeamRepository.flush();
@@ -395,7 +405,7 @@ public class FantasyPriceService {
                     "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo");
         }
 
-        return new ResponseEntity<>("Precios guardados correctamente", Constants.HEADERS_TEXT_PLAIN,
+        return new ResponseEntity<>("Precios guardados correctamente. Se han conservado " + kept + " precios manuales.", Constants.HEADERS_TEXT_PLAIN,
                 HttpStatusCode.valueOf(200));
     }
 

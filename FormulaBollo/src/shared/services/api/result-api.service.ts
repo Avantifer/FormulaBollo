@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { HttpClient, HttpHeaders, HttpResponse } from "@angular/common/http";
 import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
@@ -43,6 +43,11 @@ export class ResultApiService {
 
     const params = this.baseApiService.createParams({ raceId: raceId});
     return this.cacheService.getOrLoad(cacheKey, () => this.httpClient.get<Result[]>(`${environment.apiUrl}${this.endpoint}/raceByPilots`, { params }));
+  }
+
+  getAdminResults(raceId: number): Observable<HttpResponse<Result[]>> {
+    const params = this.baseApiService.createParams({ raceId });
+    return this.httpClient.get<Result[]>(`${environment.apiUrl}${this.endpoint}/raceByPilots`, { params, observe: 'response' });
   }
 
   getAllResultsPerRaceTeams(raceId: number): Observable<ResultTeam[]> {

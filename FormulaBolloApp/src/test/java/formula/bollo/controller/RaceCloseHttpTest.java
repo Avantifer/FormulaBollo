@@ -156,6 +156,8 @@ class RaceCloseHttpTest {
     private MvcResult close(CloseBody body) throws Exception {
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
         return mvc.perform(put("/races/close").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Results-Version", mvc.perform(get("/results/raceByPilots").param("raceId", race.getId().toString()))
+                        .andReturn().getResponse().getHeader("X-Results-Version"))
                 .content(json.writeValueAsString(body))).andReturn();
     }
 
@@ -432,6 +434,8 @@ class RaceCloseHttpTest {
         SprintDTO sprint = new SprintDTO(null, request.race(), request.results().getFirst().getDriver(),
                 new SprintPositionDTO(ids[0], 1, 8));
         mvc.perform(put("/sprints/save").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Results-Version", mvc.perform(get("/sprints/race").param("raceId", race.getId().toString()))
+                        .andReturn().getResponse().getHeader("X-Results-Version"))
                 .content(json.writeValueAsString(List.of(sprint)))).andExpect(status().isOk());
         PenaltyDTO penalty = new PenaltyDTO(null, request.race(), request.results().getFirst().getDriver(),
                 "Historical correction", new PenaltySeverityDTO(ids[1], "GRAVE"), request.race().getSeason());

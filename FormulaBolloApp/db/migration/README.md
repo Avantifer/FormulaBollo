@@ -202,6 +202,15 @@ sin puertos publicados. Comprueba cuentas previas confirmadas, nuevas pendientes
 `run_production.sh` también comprueba V005 sobre el esquema de producción y `run_v004.sh` la aplica
 antes de comprobar la limpieza de resultados. Preparar con V005 y V006 la base desechable que use `ProductionSchemaTest`.
 
+## V008: precios Fantasy manuales
+
+Con todas las escrituras paradas y copia previa (`mariadb-dump --single-transaction <base> > antes_V008.sql`),
+aplicar a mano `V008__manual_fantasy_prices.sql` con un usuario administrador, sin `--force`. Añade
+`manual BOOLEAN NOT NULL DEFAULT FALSE` a `fantasy_price_driver` y `fantasy_price_team`; las filas previas quedan
+como automáticas. Aplicarla antes de arrancar el backend nuevo. Repetirla conserva las marcas.
+`V008__rollback.sql` quita columnas y marca y conserva los precios. La prueban `run_production.sh` y la CI antes de
+`ProductionSchemaTest`.
+
 ## V007: reenvíos de confirmación
 
 Con todas las escrituras paradas y copia previa (`mariadb-dump --single-transaction <base> > antes_V007.sql`),

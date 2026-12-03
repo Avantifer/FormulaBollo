@@ -37,25 +37,25 @@ class SprintControllerTest {
     @Test
     void validSprintsAreSavedWithTheRequestBody() throws Exception {
         List<SprintDTO> batch = validBatch();
-        when(service.saveSprints(batch)).thenReturn(ResponseEntity.ok("Resultados de la sprint guardados correctamente"));
+        when(service.saveSprints(batch, null)).thenReturn(ResponseEntity.ok("Resultados de la sprint guardados correctamente"));
 
         mvc.perform(put("/sprints/save").contentType("application/json").content(json.writeValueAsString(batch)))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Resultados de la sprint guardados correctamente"));
 
-        verify(service).saveSprints(batch);
+        verify(service).saveSprints(batch, null);
         verifyNoInteractions(repository, mapper);
     }
 
     @Test
     void badRequestFromSaveServiceIsPreserved() throws Exception {
         List<SprintDTO> batch = validBatch();
-        when(service.saveSprints(batch)).thenReturn(ResponseEntity.badRequest().body("Lote inválido"));
+        when(service.saveSprints(batch, null)).thenReturn(ResponseEntity.badRequest().body("Lote inválido"));
 
         mvc.perform(put("/sprints/save").contentType("application/json").content(json.writeValueAsString(batch)))
                 .andExpect(status().isBadRequest()).andExpect(content().string("Lote inválido"));
 
-        verify(service).saveSprints(batch);
+        verify(service).saveSprints(batch, null);
     }
 
     @Test
@@ -71,7 +71,7 @@ class SprintControllerTest {
 
     @Test
     void raceReadsMapsAndOrdersTheRequestedRace() throws Exception {
-        List<Sprint> rows = List.of(new Sprint());
+        List<Sprint> rows = List.of(new Sprint(null, null, new formula.bollo.entity.Driver(3L, "Ana", 3, "", null, null), null));
         List<SprintDTO> mapped = validBatch();
         when(repository.findByRaceId(5)).thenReturn(rows);
         when(mapper.convertSprintsToSprintsDTO(rows)).thenReturn(mapped);

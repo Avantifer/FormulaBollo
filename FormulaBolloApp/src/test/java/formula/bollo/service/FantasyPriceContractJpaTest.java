@@ -448,7 +448,7 @@ class FantasyPriceContractJpaTest {
 
             assertAll(
                     () -> assertThat(response.getStatusCode().value()).isEqualTo(200),
-                    () -> assertThat(response.getBody()).isEqualTo("Precios guardados correctamente"),
+                    () -> assertThat(response.getBody()).isEqualTo("Precios guardados correctamente. Se han conservado 0 precios manuales."),
                     () -> assertThat(driverPrices.findByRaceId(next.getId().intValue()))
                             .extracting(FantasyPriceDriver::getPrice)
                             .containsExactlyInAnyOrder(8_000_000, 27_000_000, 8_000_000),

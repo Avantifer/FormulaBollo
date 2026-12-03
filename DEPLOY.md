@@ -165,6 +165,13 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   fallos se cuentan sobre la cuenta que resuelve la base (cualquier variante que `utf8mb4_general_ci` iguale); si no
   existe, sobre el nombre recibido sin distinguir mayúsculas, acentos ni `ß`. Lo mismo para el correo en la
   recuperación.
+- **Versión de los resultados (requiere V008, backend y frontend a la vez).** `GET /results/raceByPilots` y
+  `GET /sprints/race` devuelven la cabecera `X-Results-Version`. `PUT /races/close` y `PUT /sprints/save` la exigen:
+  si falta o ya no coincide con lo guardado responden `409` sin escribir nada. Un frontend antiguo no podrá cerrar
+  carreras ni guardar sprints. El formulario de administración avisa y ofrece recargar sin borrar lo escrito.
+- **Precios Fantasy manuales (requiere V008).** Un precio cambiado a mano en «Precios» queda marcado: cerrar o volver
+  a cerrar la carrera, o regenerar los precios, lo conserva, y la respuesta dice cuántos. Los precios guardados antes
+  de V008 cuentan como automáticos.
 - **Correos y reenvíos (requiere V007).** `POST /account/recoverPassword` responde `400` a un correo que el registro
   no admitiría (p. ej. con acentos). Cada cuenta sin confirmar admite como máximo 5 reenvíos de confirmación en toda
   su vida; el sexto responde `429`. No hay purga automática de cuentas sin confirmar.
@@ -361,6 +368,14 @@ alterar tablas).
       1. `mariadb-dump --single-transaction <bd> > antes_V007.sql`
       2. `mariadb <bd> < FormulaBolloApp/db/migration/V007__confirmation_resends.sql`, sin `--force`.
       3. `SHOW COLUMNS FROM account LIKE 'confirmation_resends';` debe devolver una fila.
+- [ ] **V008: precios Fantasy manuales (obligatoria antes de arrancar este backend).** Sin las columnas `manual`
+      falla cualquier lectura de precios Fantasy:
+      1. `mariadb-dump --single-transaction <bd> > antes_V008.sql`
+      2. `mariadb <bd> < FormulaBolloApp/db/migration/V008__manual_fantasy_prices.sql`, sin `--force`.
+      3. `SHOW COLUMNS FROM fantasy_price_driver LIKE 'manual';` y
+         `SHOW COLUMNS FROM fantasy_price_team LIKE 'manual';` deben devolver una fila cada una.
+      4. Los precios ya guardados quedan como automáticos. Si alguno se había fijado a mano y debe protegerse, vuelve
+         a guardarlo cambiado desde «Precios» después del despliegue.
 - [ ] **Contraseñas y login.** Registro y cambio de contraseña exigen 8 caracteres o más; el login sigue aceptando las
       cortas de cuentas existentes. Además de los límites por cuenta+IP y por IP hay un tope por cuenta desde cualquier
       IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido los intentos sobre
@@ -444,7 +459,7 @@ Pendientes de la auditoría global:
       `FANTASY_ELECTION_ENABLED` no sea `true` (ver 1 y 2b). Si se decide abandonarla, se elimina el endpoint con sus
       pruebas.
 - [ ] **CI ejecuta las migraciones.** El job `migrations` prueba sobre MariaDB 10.6.22, con datos de prueba, V002 a
-      V007 y sus vueltas atrás (`FormulaBolloApp/db/migration/test/run_*.sh`) y ejecuta `ProductionSchemaTest` sobre
+      V008 y sus vueltas atrás (`FormulaBolloApp/db/migration/test/run_*.sh`) y ejecuta `ProductionSchemaTest` sobre
       la estructura de producción. No sustituye probarlas sobre una copia de la base real antes de producción.
 
 ## 6. Vuelta atrás
@@ -465,6 +480,9 @@ Resto de scripts:
   confirmaciones y las fechas de eliminación, no deshace la anonimización y, al reaplicarla, las cuentas anonimizadas
   vuelven a contar como vivas. Las cuentas creadas con el backend antiguo mientras V005 está puesta quedan **sin
   confirmar** al volver a avanzar: tendrán que pedir el reenvío del correo para guardar equipo.
+- V008: el backend anterior funciona con las columnas puestas; no hace falta revertirla, pero al cerrar una carrera
+  regenera también los precios manuales y no conserva las marcas. `V008__rollback.sql` quita las marcas y conserva
+  los precios.
 - V007: el backend anterior funciona con la columna puesta; no la reviertas (`V007__rollback.sql` pierde los
   contadores).
 - V004: `V004__rollback.sql` repone las filas retiradas.

@@ -22,6 +22,8 @@ import { SprintApiService } from '../../../../shared/services/api/sprint-api.ser
 import { Sprint } from '../../../../shared/models/sprint';
 import { RaceApiService } from '../../../../shared/services/api/race-api.service';
 import { DialogModule } from 'primeng/dialog';
+import { CacheService } from '../../../../shared/services/cache.service';
+import { HttpResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-admin-results',
@@ -47,6 +49,9 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   private readonly router: Router = inject(Router);
   private readonly sprintApiService: SprintApiService = inject(SprintApiService);
   private readonly raceApiService: RaceApiService = inject(RaceApiService);
+  private readonly cacheService = inject(CacheService);
+  private resultsVersion = '';
+  readonly reloadMessage = signal('');
   
   actualSeason: Season = environment.seasonActual;
   private pickerDate: Date | undefined;
@@ -88,12 +93,10 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   constructor() {
     this.raceChanges$.pipe(
       switchMap(({ raceId, sprint }) => {
-        const request$: Observable<(Result | Sprint)[]> = sprint
-          ? this.sprintApiService.getAllSprintPerRace(raceId)
-          : this.resultApiService.getAllResultsPerRacePilots(raceId);
+        const request$ = this.loadStoredRows(raceId, sprint);
         return request$.pipe(
           retry(1),
-          map(rows => ({ raceId, sprint, rows })),
+          map(response => ({ raceId, sprint, response })),
           catchError(error => {
             this.isLoading.set(false);
             this.messageInfoService.showError(ERROR_RESULT_FETCH, error);
@@ -103,8 +106,11 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
         );
       }),
       takeUntil(this.destroy$),
-    ).subscribe(({ raceId, sprint, rows }) => {
+    ).subscribe(({ raceId, sprint, response }) => {
       if (raceId !== this.raceSelected?.id || sprint !== this.isSprint) return;
+      const rows = response.body ?? [];
+      this.resultsVersion = response.headers.get('X-Results-Version') ?? '';
+      this.reloadMessage.set('');
       // Keep editable selections and positions separate from objects held in the API cache.
       this.driversSelected = new Array(20).fill(null);
       this.retiredDrivers = [];
@@ -134,6 +140,32 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
       this.loadedRaceId.set(raceId);
       this.isLoading.set(false);
     });
+    this.cacheService.screenDataOutdated$.pipe(
+      switchMap(() => {
+        const raceId = this.loadedRaceId();
+        const sprint = this.isSprint;
+        const version = this.resultsVersion;
+        if (raceId === undefined || this.isLoading() || this.isSaving()) return EMPTY;
+        return this.loadStoredRows(raceId, sprint).pipe(
+          tap(response => {
+            if (raceId === this.raceSelected?.id && sprint === this.isSprint && version === this.resultsVersion
+                && response.headers.get('X-Results-Version') !== version) {
+              this.reloadMessage.set('Otra sesión ha modificado los resultados. Recarga los datos de la carrera antes de guardar.');
+            }
+          }),
+          catchError(() => EMPTY),
+        );
+      }),
+      takeUntil(this.destroy$),
+    ).subscribe();
+  }
+
+  private loadStoredRows(raceId: number, sprint: boolean): Observable<HttpResponse<(Result | Sprint)[]>> {
+    return sprint ? this.sprintApiService.getAdminSprints(raceId) : this.resultApiService.getAdminResults(raceId);
+  }
+
+  reloadRace(): void {
+    if (this.raceSelected) this.onRaceChange(this.raceSelected);
   }
   
   ngOnInit(): void {
@@ -146,6 +178,8 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   }
 
   onRaceChange(newRace: Race): void {
+    this.resultsVersion = '';
+    this.reloadMessage.set('');
     this.resetValuesRaceChange(newRace);
     this.results.set([]);
     this.sprints.set([]);
@@ -206,15 +240,26 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
       this.fastlapDriver()?.id === driver.id ? 1 : 0,
       this.poleDriver()?.id === driver.id ? 1 : 0));
     const sprints = rows.map(({ driver, position }) => new Sprint(race, driver, position));
-    const save = this.isSprint
-      ? () => this.sprintApiService.saveSprints(sprints)
-      : () => this.raceApiService.closeRace({ ...race, finished: 1 }, results);
+    const sprint = this.isSprint;
+    const version = this.resultsVersion;
+    const save = sprint
+      ? () => this.sprintApiService.saveSprints(sprints, version)
+      : () => this.raceApiService.closeRace({ ...race, finished: 1 }, results, version);
 
     this.isSaving.set(true);
     defer(save).pipe(
       takeUntil(this.destroy$),
-      tap(response => this.messageInfoService.showSuccess(response)),
+      tap(response => {
+        if (race.id === this.raceSelected?.id && sprint === this.isSprint && version === this.resultsVersion) {
+          this.resultsVersion = response.headers.get('X-Results-Version') ?? '';
+          this.reloadMessage.set('');
+        }
+        this.messageInfoService.showSuccess(response.body ?? '');
+      }),
       catchError(error => {
+        if (error.status === 409 && race.id === this.raceSelected?.id && sprint === this.isSprint) {
+          this.reloadMessage.set(typeof error.error === 'string' ? error.error : 'Recarga los datos de la carrera antes de guardar.');
+        }
         this.messageInfoService.showError(error, error);
         console.error(error);
         return EMPTY;

@@ -541,7 +541,9 @@ for (const excluded of [
             : path === '/fantasy/fantasyElection' ? {}
             : path === '/fantasy/electionStatus' ? { enabled: false }
             : response(req.request, false);
-          req.flush(body);
+          const versionRead = excluded.component === AdminResultsComponent
+            && path === (excluded.sprint ? '/sprints/race' : '/results/raceByPilots');
+          req.flush(body, versionRead ? { headers: { 'X-Results-Version': 'stored-version' } } : {});
         }
         render();
       }
@@ -554,7 +556,9 @@ for (const excluded of [
       cache?.clearCache();
     });
 
-    it('makes no request on publication and preserves the form DOM and typed text', async () => {
+    it(excluded.component === AdminResultsComponent
+      ? 'makes exactly one version read and no write on publication, warns only on change and preserves the form DOM and typed text'
+      : 'makes no request on publication and preserves the form DOM and typed text', async () => {
       const instance = fixture.componentInstance;
       const fields = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="checkbox"]), textarea'));
       fields.filter(field => !field.readOnly && !field.disabled).forEach(field => {
@@ -563,14 +567,31 @@ for (const excluded of [
       });
       render();
       const values = fields.map(field => field.value);
-      cache.updateVersion(30);
-      render();
-      await fixture.whenStable();
-      render();
-      http.expectNone(() => true, 'excluded views, layouts and their selectors must not refresh');
-      expect(fixture.componentInstance).toBe(instance);
-      expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('input:not([type="checkbox"]), textarea'))).toEqual(fields);
-      expect(fields.map(field => field.value)).toEqual(values);
+      const versions = instance instanceof AdminResultsComponent ? ['stored-version', 'changed-version'] : [undefined];
+      for (const [index, version] of versions.entries()) {
+        cache.updateVersion(30 + index);
+        render();
+        if (instance instanceof AdminResultsComponent) {
+          const endpoint = excluded.sprint ? '/sprints/race' : '/results/raceByPilots';
+          const request = http.expectOne({ method: 'GET', url: `${environment.apiUrl}${endpoint}?raceId=${race.id}` });
+          expect(request.request.body).toBeNull();
+          // Return different rows even when the version matches: this read must never replace the draft.
+          request.flush(excluded.sprint ? [result] : response(request.request, true), {
+            headers: { 'X-Results-Version': version! },
+          });
+        }
+        await fixture.whenStable();
+        render();
+        http.expectNone(() => true, 'publication must not write or make any additional requests');
+        if (instance instanceof AdminResultsComponent) {
+          const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+          if (version === 'stored-version') expect(alert).toBeNull();
+          else expect(alert?.textContent).toContain('Recarga los datos de la carrera antes de guardar.');
+        }
+        expect(fixture.componentInstance).toBe(instance);
+        expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('input:not([type="checkbox"]), textarea'))).toEqual(fields);
+        expect(fields.map(field => field.value)).toEqual(values);
+      }
     });
   });
 }
