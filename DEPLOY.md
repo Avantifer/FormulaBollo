@@ -161,8 +161,13 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
 - Contra un ataque repartido entre muchas IPs, a partir de 50 fallos sobre una cuenta (`login-account-total`) los
   intentos se espacian: 1 s, el doble con cada nuevo fallo, hasta 60 s. Mientras dura el ataque, cada turno lo gana
   quien llega primero, así que desde un sitio no reconocido es difícil entrar. No sufren ese retraso una IP con un
-  login correcto en esa cuenta (30 días como máximo, y se olvida en cada reinicio) ni un dispositivo recordado. El
-  nombre de usuario se cuenta igual que lo compara la base (`utf8mb4_general_ci`: mayúsculas, acentos y `ß`).
+  login correcto en esa cuenta (30 días como máximo, y se olvida en cada reinicio) ni un dispositivo recordado. Los
+  fallos se cuentan sobre la cuenta que resuelve la base (cualquier variante que `utf8mb4_general_ci` iguale); si no
+  existe, sobre el nombre recibido sin distinguir mayúsculas, acentos ni `ß`. Lo mismo para el correo en la
+  recuperación.
+- **Correos y reenvíos (requiere V007).** `POST /account/recoverPassword` responde `400` a un correo que el registro
+  no admitiría (p. ej. con acentos). Cada cuenta sin confirmar admite como máximo 5 reenvíos de confirmación en toda
+  su vida; el sexto responde `429`. No hay purga automática de cuentas sin confirmar.
 - Dispositivo recordado: un login o cambio de contraseña correcto devuelve la cabecera `X-Device-Token` (JWT firmado,
   90 días), que el navegador guarda y envía después. Sobrevive a reinicios y a cambios de IP; cambiar la contraseña
   invalida los anteriores y cerrar sesión no. Cada token puede saltarse el retraso `login-account` veces (10) por
@@ -276,7 +281,11 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
       ```
 
       `script-src` lleva `'unsafe-inline'` porque `index.html` y la compilación de Angular tienen scripts en línea;
-      cuando el informe salga limpio, cámbialo por los hashes `sha256-…` de esos scripts. El token de sesión dura
+      cuando el informe salga limpio, cámbialo por los hashes `sha256-…` de esos scripts, calculados sobre el
+      `index.html` **compilado** (`dist/formula-bollo/browser/index.html`) y otra vez si cambia algún script en línea.
+      La compilación no incrusta CSS crítico (`inlineCritical: false`) porque lo cargaba con un `onload=`, que un hash
+      no autoriza y dejaría la web sin hoja de estilos. `frame-ancestors` no se aplica en modo `Report-Only`: solo
+      protege cuando la cabecera pasa a ser `Content-Security-Policy`. El token de sesión dura
       15 días (`JwtConfig.JWT_TOKEN_VALIDITY`). Cerrar sesión (`POST /account/logout`) anula en el servidor todas las
       sesiones de la cuenta, en todos los dispositivos (requiere V006). Si la llamada falla (sin red), el navegador
       borra su sesión pero el token sigue valiendo hasta caducar. Los tokens de 30 días emitidos antes de las
@@ -337,12 +346,21 @@ alterar tablas).
          devolver una fila cada una.
       4. La primera vez, `SELECT COUNT(*) FROM account WHERE email_confirmed = 0;` debe dar 0: las cuentas
          existentes quedan confirmadas.
+      5. `SELECT id FROM account WHERE deleted_at IS NULL AND email LIKE '~%@deleted.invalid';` debe salir vacío: ese
+         formato lo usaba el borrado de cuentas y el registro lo admitía. Si sale alguna fila, revísala a mano.
+      6. `SELECT id FROM account WHERE deleted_at IS NULL AND email <> CONVERT(email USING ascii);` lista cuentas
+         con correo no ASCII: ya no podrán recuperar la contraseña desde la web; corrige su correo o avísales.
 - [ ] **V006: versión de token por cuenta (obligatoria antes de arrancar este backend).** Sin la columna
       `account.token_version` fallan el login y cualquier petición con sesión. Va después de V005 y no necesita
       permisos nuevos para `fb_app`:
       1. `mariadb-dump --single-transaction <bd> > antes_V006.sql`
       2. `mariadb <bd> < FormulaBolloApp/db/migration/V006__account_token_version.sql`
       3. `SHOW COLUMNS FROM account LIKE 'token_version';` debe devolver una fila.
+- [ ] **V007: contador de reenvíos de confirmación (obligatoria antes de arrancar este backend).** Sin la columna
+      `account.confirmation_resends` fallan el login y cualquier lectura de cuentas:
+      1. `mariadb-dump --single-transaction <bd> > antes_V007.sql`
+      2. `mariadb <bd> < FormulaBolloApp/db/migration/V007__confirmation_resends.sql`, sin `--force`.
+      3. `SHOW COLUMNS FROM account LIKE 'confirmation_resends';` debe devolver una fila.
 - [ ] **Contraseñas y login.** Registro y cambio de contraseña exigen 8 caracteres o más; el login sigue aceptando las
       cortas de cuentas existentes. Además de los límites por cuenta+IP y por IP hay un tope por cuenta desde cualquier
       IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido los intentos sobre
@@ -354,11 +372,14 @@ alterar tablas).
 
 ### Instalar y publicar (solo cuando todo lo anterior está hecho)
 
+- [ ] El perfil externo no puede volver a activar los hilos virtuales (cuelgan el servidor):
+      `grep -n 'spring.threads.virtual' /opt/formulabollo/config/application-pro.properties` no debe mostrar `true`.
 - [ ] Copia el jar nuevo (paso 1b) sobre `/opt/formulabollo/bollo-1.0.0.jar`. La copia `.jar.anterior` ya está hecha
       (paso 2a).
 - [ ] `systemctl daemon-reload` y `systemctl start formulabollo`.
 - [ ] Comprueba: `unzip -l /opt/formulabollo/bollo-1.0.0.jar | grep -E 'application-(dev|pro)|\.p12'` no devuelve
-      nada y el log de arranque dice `The following 1 profile is active: "pro"`. El cron que genera el `.p12` a las
+      nada y el log de arranque (`/opt/formulabollo/logs/log-<fecha>.txt`; con `pro` ya no sale por la salida
+      estándar ni por `journalctl`) dice `The following 1 profile is active: "pro"`. El cron que genera el `.p12` a las
       03:05 sigue valiendo sin cambios: `server.ssl.key-store` va en el perfil extraído.
 - [ ] Publica el frontend (paso 1b). Las sesiones abiertas siguen valiendo.
 - [ ] Vuelve a activar los reinicios del cron.
@@ -423,7 +444,7 @@ Pendientes de la auditoría global:
       `FANTASY_ELECTION_ENABLED` no sea `true` (ver 1 y 2b). Si se decide abandonarla, se elimina el endpoint con sus
       pruebas.
 - [ ] **CI ejecuta las migraciones.** El job `migrations` prueba sobre MariaDB 10.6.22, con datos de prueba, V002 a
-      V006 y sus vueltas atrás (`FormulaBolloApp/db/migration/test/run_*.sh`) y ejecuta `ProductionSchemaTest` sobre
+      V007 y sus vueltas atrás (`FormulaBolloApp/db/migration/test/run_*.sh`) y ejecuta `ProductionSchemaTest` sobre
       la estructura de producción. No sustituye probarlas sobre una copia de la base real antes de producción.
 
 ## 6. Vuelta atrás
@@ -444,11 +465,14 @@ Resto de scripts:
   confirmaciones y las fechas de eliminación, no deshace la anonimización y, al reaplicarla, las cuentas anonimizadas
   vuelven a contar como vivas. Las cuentas creadas con el backend antiguo mientras V005 está puesta quedan **sin
   confirmar** al volver a avanzar: tendrán que pedir el reenvío del correo para guardar equipo.
+- V007: el backend anterior funciona con la columna puesta; no la reviertas (`V007__rollback.sql` pierde los
+  contadores).
 - V004: `V004__rollback.sql` repone las filas retiradas.
 - V002: `V002__rollback.sql` quita las claves; no repone las filas que borrara `V002__dedupe_results.sql`.
   `archive/V001__rollback.sql` solo si hubieras aplicado V001 (no es el caso de producción; ver el README de
   migración para sus límites).
-- Como último recurso, restaura la copia previa. Se pierde lo escrito desde entonces.
+- Como último recurso, restaura la copia previa. Se pierde lo escrito desde entonces, y **antes de restaurar** hay que
+  apuntar las cuentas eliminadas para volver a borrarlas (ver «Repetir borrados tras restaurar» en `RETENCION.md`).
 
 El certificado PEM del paso 2a tiene su propia vuelta atrás.
 
