@@ -303,7 +303,8 @@ public class FantasyPriceService {
                 return row;
             }).toList());
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo");
+            log.warn("Conflict saving admin Fantasy prices race={}", raceId, ex);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo", ex);
         }
         return new ResponseEntity<>("Precios guardados para " + race.getName(), Constants.HEADERS_TEXT_PLAIN, HttpStatus.OK);
     }
@@ -401,8 +402,9 @@ public class FantasyPriceService {
             fantasyPriceDriverRepository.saveAllAndFlush(fantasyPricesDriver);
             fantasyPriceTeamRepository.saveAllAndFlush(fantasyPricesTeam);
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict calculating Fantasy prices race={}", raceId, ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo");
+                    "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo", ex);
         }
 
         return new ResponseEntity<>("Precios guardados correctamente. Se han conservado " + kept + " precios manuales.", Constants.HEADERS_TEXT_PLAIN,

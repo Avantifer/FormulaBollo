@@ -33,7 +33,9 @@ import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.RaceTime;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 public class FantasyElectionService {
     private final Clock clock;
@@ -120,8 +122,9 @@ public class FantasyElectionService {
             fantasyElection.setId(fantasyElectionPrevious.map(FantasyElection::getId).orElse(null));
             this.fantasyElectionRepository.saveAndFlush(fantasyElection);
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict saving Fantasy election race={}", race.getId(), ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Tu equipo ya se estaba guardando. Vuelve a intentarlo");
+                    "Tu equipo ya se estaba guardando. Vuelve a intentarlo", ex);
         }
 
         return new ResponseEntity<>("Tu equipo ha sido guardado correctamente", Constants.HEADERS_TEXT_PLAIN,

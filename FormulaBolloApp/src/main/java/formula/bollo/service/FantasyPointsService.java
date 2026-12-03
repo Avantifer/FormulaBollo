@@ -82,8 +82,9 @@ public class FantasyPointsService {
             fantasyPointsDriverRepository.saveAllAndFlush(fantasyPointsDriver);
             fantasyPointsTeamRepository.saveAllAndFlush(fantasyPointsTeams);
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict saving Fantasy points race={}", raceId, ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Otro guardado simultáneo ha modificado los puntos. Vuelve a intentarlo");
+                    "Otro guardado simultáneo ha modificado los puntos. Vuelve a intentarlo", ex);
         }
 
         return new ResponseEntity<>("Puntos guardados correctamente", Constants.HEADERS_TEXT_PLAIN,

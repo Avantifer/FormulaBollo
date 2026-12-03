@@ -27,7 +27,9 @@ import formula.bollo.repository.SprintPositionRepository;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultsVersion;
 import formula.bollo.utils.ResultBatchValidator;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 public class SprintService {
 
@@ -95,8 +97,9 @@ public class SprintService {
 
             sprintRepository.saveAllAndFlush(sprintsToSave);
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict saving sprints race={}", raceId, ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Otro guardado simultáneo ha modificado esta carrera. Vuelve a intentarlo");
+                    "Otro guardado simultáneo ha modificado esta carrera. Vuelve a intentarlo", ex);
         }
 
         return ResponseEntity.ok().headers(Constants.HEADERS_TEXT_PLAIN)
