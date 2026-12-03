@@ -99,8 +99,14 @@ export class AuthJWTService {
     const token = localStorage.getItem('auth');
     this.clearSession();
     // Sin sesión local ni withSession(), un 401 no provoca la redirección del interceptor.
-    if (token) this.accountApiService.logout(token).subscribe({ error: () => {} });
-    this.messageInfoService.showInfo("Has cerrado sesión correctamente");
+    if (token) {
+      this.accountApiService.logout(token).subscribe({
+        next: () => this.messageInfoService.showInfo('Has cerrado sesión correctamente'),
+        error: () => this.messageInfoService.showWarn('Solo se ha cerrado la sesión en este navegador. En otros dispositivos puede seguir abierta.')
+      });
+    } else {
+      this.messageInfoService.showInfo('Has cerrado sesión correctamente');
+    }
   }
 
   clearSession(): void {

@@ -100,6 +100,81 @@ describe('FantasyTeamComponent', () => {
   };
   const openDelete = async () => { const opener = button('Eliminar mi cuenta'); opener.focus(); press(opener); await ready(); return opener; };
 
+  for (const token of ['another-session', null]) {
+    it(`blocks saving and private election reads when the session changes to ${token}`, async () => {
+      await signedIn(); fillTeam();
+      const saveApi = TestBed.runInInjectionContext(() => new FantasyApiService());
+      api.saveFantasyElection.and.callFake(election => saveApi.saveFantasyElection(election));
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const warn = spyOn(TestBed.inject(MessageInfoService), 'showWarn');
+      const reads = api.getFantasyElection.calls.count();
+      if (token) localStorage.setItem('auth', token);
+      else localStorage.removeItem('auth');
+
+      component.saveTeam();
+      component.onRaceChange(previous as Race); await ready();
+      component.retryElection();
+
+      expect(api.saveFantasyElection).not.toHaveBeenCalled();
+      accountHttp().expectNone(`${environment.apiUrl}/fantasy/saveFantasyElection`);
+      expect(api.getFantasyElection.calls.count()).toBe(reads);
+      expect(warn).toHaveBeenCalledOnceWith('La sesión ha cambiado en otra pestaña. Vuelve a entrar en Fantasy.');
+      expect(navigate).toHaveBeenCalledOnceWith(['/fantasy']);
+      expect(localStorage.getItem('auth')).toBe(token);
+    });
+  }
+
+  for (const key of ['auth', null]) {
+    it(`leaves the stale view on a storage event for ${key} without waiting for a click`, async () => {
+      await signedIn();
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const warn = spyOn(TestBed.inject(MessageInfoService), 'showWarn');
+      if (key === null) localStorage.clear();
+      else localStorage.setItem('auth', 'another-session');
+
+      window.dispatchEvent(new StorageEvent('storage', { key, storageArea: localStorage }));
+
+      expect(warn).toHaveBeenCalledOnceWith('La sesión ha cambiado en otra pestaña. Vuelve a entrar en Fantasy.');
+      expect(navigate).toHaveBeenCalledOnceWith(['/fantasy']);
+    });
+  }
+
+  it('ignores unrelated storage events and auth events with the same session', async () => {
+    await signedIn();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const warn = spyOn(TestBed.inject(MessageInfoService), 'showWarn');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth', storageArea: localStorage }));
+    localStorage.setItem('auth', 'another-session');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'device', storageArea: localStorage }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth', storageArea: sessionStorage }));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('blocks account actions once the captured session changes', async () => {
+    await signedIn(false); await openDelete(); password('clave actual');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    localStorage.setItem('auth', 'another-session');
+    component.resendConfirmation();
+    component.deleteAccount();
+    accountHttp().expectNone(`${environment.apiUrl}/account/resendConfirmation`);
+    accountHttp().expectNone(req => req.method === 'DELETE');
+    expect(navigate).toHaveBeenCalledOnceWith(['/fantasy']);
+    expect(localStorage.getItem('auth')).toBe('another-session');
+  });
+
+  it('does not log out a replacement session when account deletion finishes late', async () => {
+    await signedIn(); await openDelete(); password('clave actual');
+    component.deleteAccount();
+    const request = accountHttp().expectOne(req => req.method === 'DELETE');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    localStorage.setItem('auth', 'another-session');
+    request.flush('Cuenta eliminada');
+    accountHttp().expectNone(`${environment.apiUrl}/account/logout`);
+    expect(localStorage.getItem('auth')).toBe('another-session');
+    expect(navigate).toHaveBeenCalledOnceWith(['/fantasy']);
+  });
+
   it('reports an availability error and blocks saving without claiming Fantasy is disabled', async () => {
     const error = new Error('availability unavailable');
     const log = spyOn(console, 'error');
