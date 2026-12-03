@@ -5,6 +5,8 @@ import { driverPointsFixture, provideComponentTesting } from '../../../../testin
 import { Penalty } from '../../../../shared/models/penalty';
 import { Race } from '../../../../shared/models/race';
 import { AdminPenaltiesComponent } from './admin-penalties.component';
+import { Subject } from 'rxjs';
+import { PenaltiesApiService } from '../../../../shared/services/api/penalties-api.service';
 
 describe('AdminPenaltiesComponent', () => {
   let component: AdminPenaltiesComponent;
@@ -23,6 +25,176 @@ describe('AdminPenaltiesComponent', () => {
 
   afterEach(() => {
     fixture?.destroy();
+  });
+
+  describe('selection load and save safety', () => {
+    const driver = driverPointsFixture.driver;
+    const race = new Race(11, 'Carrera A', '', '', new Date('2026-05-01'), driver.season, 1);
+    const severity = { id: 3, severity: 'Grave' };
+    let http: HttpTestingController;
+
+    const isLoad = (request: { url: string }) => request.url.endsWith('/penalties/perDriverPerRace');
+    const isSave = (request: { url: string; method: string }) =>
+      request.method === 'PUT' && request.url.endsWith('/penalties/save');
+    const saveButton = () => fixture.nativeElement.querySelector('p-button.savePenalties button') as HTMLButtonElement;
+    const textarea = () => fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    const stored = () => new Penalty(1, race, driver, 'Motivo existente.', severity, driver.season);
+
+    function selectGroup(): void {
+      component.onRaceChange(race);
+      component.onDriverChange(driver);
+      component.onPenaltySeverityChange(severity);
+    }
+
+    async function render(): Promise<void> {
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      http = TestBed.inject(HttpTestingController);
+      http.expectOne(request => request.url.endsWith('/penalties/totalPerDriver')).flush([]);
+      spyOn(console, 'error');
+    });
+
+    it('blocks saving until the current selection load succeeds', async () => {
+      selectGroup();
+      const load = http.expectOne(isLoad);
+      await render();
+
+      expect(saveButton().disabled).toBeTrue();
+      saveButton().click();
+      component.savePenalties();
+      http.expectNone(isSave);
+
+      load.flush([]);
+      await render();
+      expect(saveButton().disabled).toBeFalse();
+    });
+
+    it('sends no save request after a failed load, even for an empty textarea', async () => {
+      selectGroup();
+      http.expectOne(isLoad).flush('Load failed', { status: 500, statusText: 'Server Error' });
+      await render();
+
+      expect(textarea().value).toBe('');
+      expect(saveButton().disabled).toBeTrue();
+      saveButton().click();
+      component.savePenalties();
+      http.expectNone(isSave);
+    });
+
+    it('offers Reintentar after a failed load and enables saving only after retry succeeds', async () => {
+      selectGroup();
+      http.expectOne(isLoad).flush('Load failed', { status: 500, statusText: 'Server Error' });
+      await render();
+
+      const retry = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+        .find(button => button.textContent?.includes('Reintentar'));
+      expect(retry).withContext('A failed load needs a visible retry control').toBeDefined();
+      if (!retry) return;
+      retry.click();
+      const load = http.expectOne(isLoad);
+      expect(load.request.params.get('driverId')).toBe(String(driver.id));
+      expect(load.request.params.get('raceId')).toBe(String(race.id));
+      expect(load.request.params.get('severityId')).toBe(String(severity.id));
+      await render();
+      expect(saveButton().disabled).toBeTrue();
+      component.savePenalties();
+      http.expectNone(isSave);
+
+      load.flush([stored()]);
+      await render();
+      expect(textarea().value).toBe('Motivo existente.');
+      expect(saveButton().disabled).toBeFalse();
+      saveButton().click();
+      const save = http.expectOne(isSave);
+      expect(save.request.body.map((penalty: Penalty) => penalty.reason)).toEqual(['Motivo existente.']);
+      save.flush('Guardado');
+    });
+
+    for (const selection of ['driver', 'race', 'severity'] as const) {
+      function changeSelection(): void {
+        if (selection === 'driver') component.onDriverChange({ ...driver, id: 2 });
+        if (selection === 'race') component.onRaceChange({ ...race, id: 12 });
+        if (selection === 'severity') component.onPenaltySeverityChange({ id: 4, severity: 'Leve' });
+      }
+
+      it(`clears the textarea and blocks saving while a new ${selection} selection loads`, async () => {
+        selectGroup();
+        http.expectOne(isLoad).flush([stored()]);
+        await render();
+        expect(textarea().value).toBe('Motivo existente.');
+        expect(saveButton().disabled).toBeFalse();
+
+        changeSelection();
+        const load = http.expectOne(isLoad);
+        await render();
+        expect(textarea().value).toBe('');
+        expect(saveButton().disabled).toBeTrue();
+        component.savePenalties();
+        http.expectNone(isSave);
+
+        load.flush('Load failed', { status: 500, statusText: 'Server Error' });
+        await render();
+        expect(saveButton().disabled).toBeTrue();
+        component.savePenalties();
+        http.expectNone(isSave);
+      });
+
+      it(`ignores an older ${selection} response arriving last and saves only the current selection`, async () => {
+        // Subjects let the obsolete response arrive even when switchMap has unsubscribed from it.
+        const older = new Subject<Penalty[]>();
+        const current = new Subject<Penalty[]>();
+        spyOn(TestBed.inject(PenaltiesApiService), 'getPenaltiesPerDriverAndPerRace')
+          .and.returnValues(older, current);
+        selectGroup();
+        changeSelection();
+        const currentPenalty = new Penalty(2, component.raceSelected!, component.driverSelected!,
+          'Motivo actual.', component.penaltySeveritySelected!, driver.season);
+        current.next([currentPenalty]);
+        current.complete();
+        older.next([stored()]);
+        older.complete();
+        await render();
+
+        expect(textarea().value).toBe('Motivo actual.');
+        saveButton().click();
+        const save = http.expectOne(isSave);
+        expect(save.request.params.get('driverId')).toBe(selection === 'driver' ? '2' : String(driver.id));
+        expect(save.request.params.get('raceId')).toBe(selection === 'race' ? '12' : String(race.id));
+        expect(save.request.params.get('severityId')).toBe(selection === 'severity' ? '4' : String(severity.id));
+        expect(save.request.body).toEqual([
+          jasmine.objectContaining({ ...currentPenalty, id: 0, season: component.actualSeason }),
+        ]);
+        save.flush('Guardado');
+      });
+    }
+
+    for (const outcome of ['success', 'failure'] as const) {
+      it(`disables saving and ignores a second submission until the pending save ends in ${outcome}`, async () => {
+        selectGroup();
+        http.expectOne(isLoad).flush([stored()]);
+        await render();
+        saveButton().click();
+        const save = http.expectOne(isSave);
+        await render();
+
+        expect(saveButton().disabled).toBeTrue();
+        saveButton().click();
+        component.savePenalties();
+        http.expectNone(isSave);
+
+        if (outcome === 'success') save.flush('Guardado');
+        else save.flush('Save failed', { status: 500, statusText: 'Server Error' });
+        await render();
+        expect(saveButton().disabled).toBeFalse();
+        saveButton().click();
+        http.expectOne(isSave).flush('Guardado');
+      });
+    }
   });
 
   it('should create', () => {

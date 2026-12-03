@@ -16,6 +16,7 @@ import formula.bollo.entity.Penalty;
 import formula.bollo.mapper.PenaltyMapper;
 import formula.bollo.model.PenaltyDTO;
 import formula.bollo.repository.PenaltyRepository;
+import formula.bollo.repository.RaceRepository;
 
 @Service
 public class PenaltyService {
@@ -24,9 +25,13 @@ public class PenaltyService {
 
     private PenaltyMapper penaltyMapper;
 
-    public PenaltyService(PenaltyRepository penaltyRepository, PenaltyMapper penaltyMapper) {
+    private final RaceRepository raceRepository;
+
+    public PenaltyService(PenaltyRepository penaltyRepository, PenaltyMapper penaltyMapper,
+            RaceRepository raceRepository) {
         this.penaltyRepository = penaltyRepository;
         this.penaltyMapper = penaltyMapper;
+        this.raceRepository = raceRepository;
     }
 
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
@@ -36,15 +41,17 @@ public class PenaltyService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Las penalizaciones son obligatorias");
         }
         List<Penalty> penalties = preparePenalties(penaltyDTOs);
-        if (penaltyDTOs.isEmpty()) {
-            penaltyRepository.deleteAll(penaltyRepository.findByDriverAndRaceAndSeverity(driverId, raceId, severityId));
-            return;
-        }
         for (Penalty penalty : penalties) {
             if (penalty.getDriver().getId() != driverId || penalty.getRace().getId() != raceId
                     || penalty.getPenaltySeverity().getId() != severityId) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Piloto, carrera o severidad incoherentes");
             }
+        }
+        // Lock before any database read so concurrent replacements see the last committed group.
+        raceRepository.findByIdForUpdate(raceId);
+        if (penaltyDTOs.isEmpty()) {
+            penaltyRepository.deleteAll(penaltyRepository.findByDriverAndRaceAndSeverity(driverId, raceId, severityId));
+            return;
         }
         if (!penalties.isEmpty()) {
             replacePenalties(penalties);
