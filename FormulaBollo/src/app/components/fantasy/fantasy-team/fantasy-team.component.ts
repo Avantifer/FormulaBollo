@@ -434,7 +434,7 @@ export class FantasyTeamComponent implements OnDestroy {
         if (!this.checkSession()) return;
         this.deleteDialogOpen.set(false);
         this.currentPassword.reset('');
-        this.auth.logOut();
+        this.auth.clearSession();
         this.messageInfoService.showSuccess('Cuenta eliminada');
         void this.router.navigate(['/fantasy']);
       },

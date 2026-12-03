@@ -320,8 +320,9 @@ describe('FantasyTeamComponent', () => {
   it('borra una sola vez, cierra la sesión completa y vuelve a Fantasy', async () => {
     await signedIn();
     const auth = TestBed.inject(AuthJWTService); auth.isUserLogged = true;
-    const logout = spyOn(auth, 'logOut').and.callThrough();
+    const clearSession = spyOn(auth, 'clearSession').and.callThrough();
     const toast = spyOn(TestBed.inject(MessageInfoService), 'showSuccess');
+    const warn = spyOn(TestBed.inject(MessageInfoService), 'showWarn');
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     await openDelete(); password('clave actual'); press(button('Eliminar cuenta')); press(button('Eliminar cuenta'));
     const request = accountHttp().expectOne(`${environment.apiUrl}/account/me`);
@@ -331,12 +332,11 @@ describe('FantasyTeamComponent', () => {
     expect(button('Eliminar cuenta').disabled).toBeTrue();
     expect(button('Cancelar').disabled).toBeTrue();
     request.flush('Cuenta eliminada');
-    const logoutRequest = accountHttp().expectOne(`${environment.apiUrl}/account/logout`);
-    expect(logoutRequest.request.headers.get('Authorization')).toBe('Bearer session-token');
-    logoutRequest.flush('', { status: 401, statusText: 'Unauthorized' });
+    accountHttp().expectNone(`${environment.apiUrl}/account/logout`);
     await ready();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(logout).toHaveBeenCalledTimes(1);
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
     expect(localStorage.getItem('auth')).toBeNull(); expect(auth.isUserLogged).toBeFalse();
     expect(toast).toHaveBeenCalledOnceWith('Cuenta eliminada');
     expect(navigate).toHaveBeenCalledOnceWith(['/fantasy']);
