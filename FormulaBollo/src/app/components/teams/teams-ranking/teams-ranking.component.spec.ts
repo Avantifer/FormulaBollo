@@ -253,7 +253,7 @@ describe('TeamsRankingComponent', () => {
           for (const row of Array.from(doc.querySelectorAll<HTMLElement>('.ranking-row'))) {
             const rect = row.getBoundingClientRect();
             expect(row.scrollWidth).withContext(context + '/row overflow').toBeLessThanOrEqual(row.clientWidth);
-            expect(rect.height).withContext(context + '/row height').toBeGreaterThanOrEqual(width < 768 ? 176 : 120);
+            expect(rect.height).withContext(context + '/row height').toBeGreaterThanOrEqual(width < 1024 ? 176 : 120);
             const background = view.getComputedStyle(row).backgroundColor;
             for (const text of Array.from(row.querySelectorAll('.rank-position, .team-name, .driver-name, .driver-points, .points-score, .points-gap'))) {
               expect(contrast(view.getComputedStyle(text).color, background)).withContext(context + '/contrast').toBeGreaterThanOrEqual(4.5);
@@ -271,13 +271,17 @@ describe('TeamsRankingComponent', () => {
             const drivers = row.querySelector('.team-drivers')!.getBoundingClientRect();
             const rank = row.querySelector('.rank-position')!.getBoundingClientRect();
             const logo = row.querySelector('.team-badge')!.getBoundingClientRect();
+            const logoFilter = view.getComputedStyle(row.querySelector('.team-badge')!).filter;
+            if (dark) expect(logoFilter).withContext(context + '/logo filter').toBe('none');
+            else expect(logoFilter).withContext(context + '/logo outline').toContain('drop-shadow(');
             expect(name.width).withContext(context + '/visible team name').toBeGreaterThan(0);
             for (const driver of Array.from(row.querySelectorAll<HTMLElement>('.driver-name'))) {
               expect(driver.getBoundingClientRect().width).withContext(context + '/visible driver name').toBeGreaterThan(0);
+              if (width === 768) expect(driver.scrollWidth).withContext(context + '/complete driver name').toBeLessThanOrEqual(driver.clientWidth);
             }
             expect(rank.right).withContext(context + '/position before logo').toBeLessThanOrEqual(logo.left);
             expect(name.right).withContext(context + '/name before points').toBeLessThanOrEqual(points.left + 0.5);
-            if (width < 768) {
+            if (width < 1024) {
               expect(car.bottom).withContext(context + '/car above name').toBeLessThanOrEqual(name.top);
               expect(drivers.top).withContext(context + '/drivers below heading').toBeGreaterThanOrEqual(Math.max(name.bottom, points.bottom));
               const arrow = row.querySelector('.profile-indicator')!.getBoundingClientRect();

@@ -75,6 +75,9 @@ describe('TeamsFiltersComponent', () => {
         expect(style.borderTopColor).toBe(dark ? 'rgb(47, 53, 61)' : 'rgb(222, 225, 229)');
         expect(badge.getBoundingClientRect().width).toBe(44);
         expect(badge.getBoundingClientRect().height).toBe(44);
+        const filter = getComputedStyle(badge.querySelector('img')!).filter;
+        if (dark) expect(filter).toBe('none');
+        else expect(filter).toContain('drop-shadow(');
         click('Ferrari');
         expect(getComputedStyle(badge).borderTopColor).toBe(getComputedStyle(badge).color);
       }
