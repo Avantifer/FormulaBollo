@@ -19,6 +19,7 @@ import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -40,6 +41,7 @@ import formula.bollo.model.AccountDTO;
 import formula.bollo.repository.AccountRepository;
 
 @ExtendWith(MockitoExtension.class)
+@Isolated // OutputCaptureExtension sustituye streams globales: no compartirlos con otros tests.
 class AccountServiceTest {
 
     private AccountService accountService;
@@ -78,7 +80,7 @@ class AccountServiceTest {
     @Test
     void loginBadCredentials() {
         accountDTO = new AccountDTO(1L, "Avantifer", "123", 1, "email@mail.com", 0);
-        account = new Account(1L, "Avantifer", "111", 1, "email@mail.com", true, null, 0);
+        account = new Account(1L, "Avantifer", "111", 1, "email@mail.com", true, null, 0, 0);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
@@ -91,7 +93,7 @@ class AccountServiceTest {
     @Test
     void registrationNormalizesAZeroIdReturnedByTheMapper() {
         AccountDTO input = new AccountDTO(0L, "ana", "password", 0, "ana@example.com", 0);
-        Account mapped = new Account(0L, "ana", "password", 0, "ana@example.com", true, null, 0);
+        Account mapped = new Account(0L, "ana", "password", 0, "ana@example.com", true, null, 0, 0);
         when(accountMapper.accountDTOToAccount(input)).thenReturn(mapped);
 
         assertEquals(200, accountService.register(input, "192.0.2.1").getStatusCode().value());
@@ -105,7 +107,7 @@ class AccountServiceTest {
     @ValueSource(strings = {"password", "legacy-password", "áááááááááááááááááááááááááááááááááááááááá"})
     void registrationEncodesTheDtoPasswordBeforeSaving(String password) {
         AccountDTO input = new AccountDTO(null, "ana", password, 0, "ana@example.com", 0);
-        Account mapped = new Account(null, "ana", password, 0, "ana@example.com", true, null, 0);
+        Account mapped = new Account(null, "ana", password, 0, "ana@example.com", true, null, 0, 0);
         when(accountMapper.accountDTOToAccount(input)).thenReturn(mapped);
 
         assertEquals(200, accountService.register(input, "192.0.2.1").getStatusCode().value());
@@ -129,7 +131,7 @@ class AccountServiceTest {
     @Test
     void existingAccountCanStillLoginWithAThreeCharacterPassword() {
         accountDTO = new AccountDTO(1L, "Avantifer", "123", 1, "email@mail.com", 0);
-        account = new Account(1L, "Avantifer", realEncoder.encode("123"), 1, "email@mail.com", true, null, 0);
+        account = new Account(1L, "Avantifer", realEncoder.encode("123"), 1, "email@mail.com", true, null, 0, 0);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
@@ -149,7 +151,7 @@ class AccountServiceTest {
     @Test
     void registerUsernameExists() {
         accountDTO = new AccountDTO(1L, "Avantifer", "12345678", 1, "email@mail.com", 0);
-        account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null, 0);
+        account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null, 0, 0);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
 
@@ -162,7 +164,7 @@ class AccountServiceTest {
     @Test
     void registerEmailExists() {
         accountDTO = new AccountDTO(1L, "Avantifer", "12345678", 1, "email@mail.com", 0);
-        account = new Account(2L, "Bubapu", "123", 1, "email@mail.com", true, null, 0);
+        account = new Account(2L, "Bubapu", "123", 1, "email@mail.com", true, null, 0, 0);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Collections.emptyList());
         when(accountRepository.findByEmail(anyString())).thenReturn(Arrays.asList(account));
@@ -176,7 +178,7 @@ class AccountServiceTest {
     @Test
     void registerWithEightCharacterPasswordSucceeds() {
         accountDTO = new AccountDTO(1L, "Avantifer", "12345678", 1, "email@mail.com", 0);
-        account = new Account(2L, "Bubapu", "123", 1, "email2@mail.com", true, null, 0);
+        account = new Account(2L, "Bubapu", "123", 1, "email2@mail.com", true, null, 0, 0);
 
         when(accountRepository.findByUsername(anyString())).thenReturn(Collections.emptyList());
         when(accountRepository.findByEmail(anyString())).thenReturn(Collections.emptyList());
@@ -196,8 +198,8 @@ class AccountServiceTest {
 
         assertEquals(200, accountService.register(accountDTO, "192.0.2.1").getStatusCode().value());
 
-        account = new Account(1L, "ana", realEncoder.encode("old"), 0, "ana@example.com", true, null, 0);
-        when(accountRepository.findByUsername("ana")).thenReturn(Arrays.asList(account));
+        account = new Account(1L, "ana", realEncoder.encode("old"), 0, "ana@example.com", true, null, 0, 0);
+        when(accountRepository.findByUsernameForUpdate("ana")).thenReturn(Arrays.asList(account));
 
         assertEquals(200, accountService.changePassword(() -> "ana", password, "old", "session", "192.0.2.1", null).getStatusCode().value());
         assertEquals(true, realEncoder.matches(password, account.getPassword()));
@@ -222,8 +224,8 @@ class AccountServiceTest {
     @Test
     void registerTokenContainsPersistedUserId() {
         AccountDTO input = new AccountDTO(99L, "ana", "password", 1, "ana@example.com", 0);
-        Account pending = new Account(null, "ana", "hash", 0, "ana@example.com", true, null, 0);
-        Account persisted = new Account(42L, "ana", "hash", 0, "ana@example.com", true, null, 0);
+        Account pending = new Account(null, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
+        Account persisted = new Account(42L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
         AccountDTO persistedDTO = new AccountDTO(42L, "ana", "hash", 0, "ana@example.com", 0);
         JwtConfig realJwt = new JwtConfig();
         ReflectionTestUtils.setField(realJwt, "secret", "0123456789012345678901234567890123456789012345678901234567890123");
@@ -247,7 +249,7 @@ class AccountServiceTest {
 
     @Test
     void changePasswordUserNotFound() {
-        when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList());
+        when(accountRepository.findByUsernameForUpdate(anyString())).thenReturn(Arrays.asList());
 
         ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", null, "recovery", "192.0.2.1", null);
 
@@ -256,9 +258,9 @@ class AccountServiceTest {
 
     @Test
     void changePasswordGood() {
-        account = new Account(2L, "Bubapu", realEncoder.encode("123"), 1, "email2@mail.com", true, null, 0);
+        account = new Account(2L, "Bubapu", realEncoder.encode("123"), 1, "email2@mail.com", true, null, 0, 0);
 
-        when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
+        when(accountRepository.findByUsernameForUpdate(anyString())).thenReturn(Arrays.asList(account));
 
         ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", "123", "session", "192.0.2.1", null);
 
@@ -288,18 +290,17 @@ class AccountServiceTest {
     }
 
     @Test
-    void recoveryEmailLookupKeepsAccentsWhileTrimmingAndIgnoringCase() {
+    void recoveryRejectsAnAccentedEmailBeforeLookingUpTheAccount() {
         ResponseEntity<String> response = accountService.recoverPassword(" ÚSER@example.com ", "192.0.2.1");
 
-        assertEquals(200, response.getStatusCode().value());
-        verify(accountRepository).findByEmail("úser@example.com");
-        verifyNoInteractions(emailService);
+        assertEquals(400, response.getStatusCode().value());
+        verifyNoInteractions(accountRepository, emailService);
     }
 
     @Test
     void recoverPasswordGood() {
         accountDTO = new AccountDTO(1L, "Avantifer", "123", 1, "email@mail.com", 0);
-        account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null, 0);
+        account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null, 0, 0);
 
         when(accountRepository.findByEmail(anyString())).thenReturn(Arrays.asList(account));
         when(accountMapper.accountToAccountDTO(any())).thenReturn(accountDTO);
@@ -314,7 +315,7 @@ class AccountServiceTest {
     @Test
     void recoverPasswordLinkUsesTheConfiguredFrontendUrl() {
         accountDTO = new AccountDTO(1L, "Avantifer", "123", 1, "email@mail.com", 0);
-        account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null, 0);
+        account = new Account(1L, "Avantifer", "123", 1, "email@mail.com", true, null, 0, 0);
         ReflectionTestUtils.setField(accountService, "frontendUrl", "http://localhost:4200");
 
         when(accountRepository.findByEmail(anyString())).thenReturn(Arrays.asList(account));
@@ -390,7 +391,7 @@ class AccountServiceTest {
 
     private void failRecoveryEmail(String detail) {
         accountDTO = new AccountDTO(1L, "ana", "hash", 0, "ana@example.com", 0);
-        account = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0);
+        account = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
         when(accountRepository.findByEmail("ana@example.com")).thenReturn(Arrays.asList(account));
         when(accountMapper.accountToAccountDTO(account)).thenReturn(accountDTO);
         when(jwtConfig.generateRecoveryToken(accountDTO)).thenReturn("recovery-token");
@@ -461,7 +462,7 @@ class AccountServiceTest {
     @ExtendWith(OutputCaptureExtension.class)
     void recoveryResponseAndLimitsAreUniformAndEmailIsNotLogged(CapturedOutput output) {
         AccountDTO found = new AccountDTO(1L, "private@example.com", "hash", 0, "private@example.com", 0);
-        Account entity = new Account(1L, "private@example.com", "hash", 0, "private@example.com", true, null, 0);
+        Account entity = new Account(1L, "private@example.com", "hash", 0, "private@example.com", true, null, 0, 0);
         when(accountRepository.findByEmail("private@example.com")).thenReturn(Arrays.asList(entity));
         when(accountMapper.accountToAccountDTO(entity)).thenReturn(found);
         ResponseEntity<String> known = null;

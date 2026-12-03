@@ -22,6 +22,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import io.jsonwebtoken.JwtException;
 
 import formula.bollo.config.JwtConfig;
@@ -99,9 +101,11 @@ public class AccountService {
      */
     public ResponseEntity<String> login(AccountDTO accountDTO, String remoteAddress, String deviceToken) {
         String username = accountDTO == null ? null : accountDTO.getUsername();
-        ResponseEntity<String> response = attemptLimiter.login(username, remoteAddress, deviceToken,
-                () -> validDeviceForUsername(deviceToken, username),
-                () -> authenticate(accountDTO));
+        List<Account> accounts = username == null ? List.of() : accountRepository.findByUsername(username);
+        String accountKey = accounts.isEmpty() ? username : accounts.getFirst().getUsername();
+        ResponseEntity<String> response = attemptLimiter.login(accountKey, remoteAddress, deviceToken,
+                () -> !accounts.isEmpty() && validDevice(deviceToken, accounts.getFirst()),
+                () -> authenticate(accountDTO, accounts));
         if (response.getStatusCode().value() == 401 || response.getStatusCode().value() == 429) {
             String maskedUsername = username == null ? "***" : username.substring(0, Math.min(2, username.length())) + "***";
             log.warn("Login rechazado: estado={}, IP={}, usuario={}", response.getStatusCode().value(),
@@ -112,12 +116,6 @@ public class AccountService {
 
     private static String singleLine(String value) {
         return value == null ? "" : value.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ");
-    }
-
-    private boolean validDeviceForUsername(String token, String username) {
-        if (username == null || !jwtConfig.isValidDeviceToken(token)) return false;
-        List<Account> accounts = accountRepository.findByUsername(username);
-        return !accounts.isEmpty() && validDevice(token, accounts.getFirst());
     }
 
     private boolean validDevice(String token, Account account) {
@@ -132,12 +130,11 @@ public class AccountService {
         return response.body(body);
     }
 
-    private ResponseEntity<String> authenticate(AccountDTO accountDTO) {
+    private ResponseEntity<String> authenticate(AccountDTO accountDTO, List<Account> account) {
         if (accountDTO == null || accountDTO.getUsername() == null || !validPassword(accountDTO.getPassword())) {
             return ResponseEntity.status(401).body("Las credenciales no son válidas");
         }
-        List<Account> account = accountRepository.findByUsername(accountDTO.getUsername());
-        boolean goodCredentials = !account.isEmpty() && accountDTO.getPassword() != null
+        boolean goodCredentials = !account.isEmpty() && account.getFirst().getDeletedAt() == null
                 && passwordEncoder.matches(accountDTO.getPassword(), account.get(0).getPassword());
 
         if (!goodCredentials) {
@@ -168,8 +165,7 @@ public class AccountService {
                 || INVISIBLE_LETTERS.matcher(username).find()) {
             return ResponseEntity.badRequest().body("El usuario debe tener entre 3 y 25 caracteres: letras, números, espacios, puntos, guiones o guiones bajos");
         }
-        if (accountDTO.getEmail() == null || accountDTO.getEmail().isBlank() || accountDTO.getEmail().length() > 100
-                || !EMAIL.matcher(accountDTO.getEmail()).matches()) {
+        if (!validEmail(accountDTO.getEmail())) {
             return ResponseEntity.badRequest().body("El usuario o el correo no son validos");
         }
         accountDTO.setUsername(username);
@@ -260,21 +256,29 @@ public class AccountService {
         if (accounts.isEmpty()) return ResponseEntity.status(403).build();
         Account account = accounts.getFirst();
         if (account.getDeletedAt() != null) return ResponseEntity.ok("Cuenta eliminada");
-        ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account, remoteAddress, deviceToken);
+        ResponseEntity<String> checked = checkCurrentPassword(currentPassword, account, remoteAddress, deviceToken);
         if (!checked.getStatusCode().is2xxSuccessful()) return checked;
         if (account.getAdmin() == 1) {
             return ResponseEntity.status(403).body("Las cuentas de administrador no se pueden eliminar desde aquí");
         }
         boolean hasElections = fantasyElectionRepository.existsByAccountId(account.getId());
         account.setUsername("~" + account.getId());
-        account.setEmail("~" + account.getId() + "@deleted.invalid");
+        account.setEmail("~" + account.getId() + "@deleted_account.invalid");
         account.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         account.setAdmin(0);
         account.setEmailConfirmed(false);
         account.setDeletedAt(LocalDateTime.now(clock));
         accountRepository.save(account);
         if (hasElections) cacheNotifier.publish();
-        log.info("Cuenta eliminada: id={}", account.getId());
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            Long accountId = account.getId();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    log.info("Cuenta eliminada: id={}", accountId);
+                }
+            });
+        }
         return ResponseEntity.ok("Cuenta eliminada");
     }
 
@@ -286,6 +290,9 @@ public class AccountService {
         if (!account.isEmailConfirmed()) {
             ResponseEntity<String> limited = attemptLimiter.recovery(account.getEmail(), remoteAddress);
             if (limited != null) return limited;
+            if (accountRepository.claimConfirmationResend(account.getId()) != 1) {
+                return ResponseEntity.status(429).body("Has alcanzado el límite de reenvíos de confirmación");
+            }
             scheduleEmail(accountMapper.accountToAccountDTO(account), true);
         }
         return ResponseEntity.ok("Te hemos enviado el correo de confirmación");
@@ -302,6 +309,7 @@ public class AccountService {
      * @return ResponseEntity<String> a response entity with a success messageor
      *         failed.
      */
+    @Transactional
     public ResponseEntity<String> changePassword(Principal principal, String password, String currentPassword,
             String purpose, String remoteAddress, String deviceToken) {
         if (!validNewPassword(password)) {
@@ -312,15 +320,16 @@ public class AccountService {
             return ResponseEntity.badRequest().body("La contraseña actual es obligatoria");
         }
         String username = principal.getName();
-        List<Account> account = accountRepository.findByUsername(username);
+        List<Account> account = accountRepository.findByUsernameForUpdate(username);
 
         if (account.isEmpty()) {
             log.warn("No se ha podido encontrar el usuario");
             return new ResponseEntity<>("No se ha podido encontrar el usuario", HttpStatusCode.valueOf(500));
         }
+        if (account.getFirst().getDeletedAt() != null) return ResponseEntity.status(403).build();
 
         if (!recovery) {
-            ResponseEntity<String> checked = checkCurrentPassword(username, currentPassword, account.get(0), remoteAddress, deviceToken);
+            ResponseEntity<String> checked = checkCurrentPassword(currentPassword, account.get(0), remoteAddress, deviceToken);
             if (!checked.getStatusCode().is2xxSuccessful()) return checked;
         }
 
@@ -338,15 +347,18 @@ public class AccountService {
      * @return ResponseEntity<String> with the status of the operation.
      */
     public ResponseEntity<String> recoverPassword(String email, String remoteAddress) {
-        ResponseEntity<String> limited = attemptLimiter.recovery(email, remoteAddress);
+        // Conservar la normalización de espacios y mayúsculas, pero validar antes de consultar.
+        email = email == null ? null : email.strip();
+        if (!validEmail(email)) return ResponseEntity.badRequest().body("El usuario o el correo no son validos");
+        email = AccountAttemptLimiter.normalize(email);
+        List<Account> account = accountRepository.findByEmail(email);
+        String accountKey = account.isEmpty() ? email : account.getFirst().getEmail();
+        ResponseEntity<String> limited = attemptLimiter.recovery(accountKey, remoteAddress);
         if (limited != null) {
             log.warn("Recuperacion bloqueada: IP={}", singleLine(remoteAddress));
             return limited;
         }
-        email = AccountAttemptLimiter.normalize(email);
-        List<Account> account = accountRepository.findByEmail(email);
-
-        if (account.isEmpty()) {
+        if (account.isEmpty() || account.getFirst().getDeletedAt() != null) {
             log.info("Solicitud de recuperacion de contraseña procesada");
         } else {
             AccountDTO accountDTO = this.accountMapper.accountToAccountDTO(account.get(0));
@@ -373,9 +385,13 @@ public class AccountService {
         return password != null && !password.isEmpty();
     }
 
-    private ResponseEntity<String> checkCurrentPassword(String username, String password, Account account, String remoteAddress,
+    private boolean validEmail(String email) {
+        return email != null && email.length() <= 100 && EMAIL.matcher(email).matches();
+    }
+
+    private ResponseEntity<String> checkCurrentPassword(String password, Account account, String remoteAddress,
             String deviceToken) {
-        ResponseEntity<String> checked = attemptLimiter.login(username, remoteAddress, deviceToken,
+        ResponseEntity<String> checked = attemptLimiter.login(account.getUsername(), remoteAddress, deviceToken,
                 () -> validDevice(deviceToken, account),
                 () -> passwordEncoder.matches(password, account.getPassword())
                         ? ResponseEntity.ok("")

@@ -101,7 +101,7 @@ class AccountDeletionJpaTest {
             }
             em.persist(new Cache("general_cache", 41));
             Account account = persist(new Account(null, "NombrePrivado", encoder.encode("old-password"), 0,
-                    "privado@example.test", true, null, 0));
+                    "privado@example.test", true, null, 0, 0));
             accountId = account.getId();
             Season season = persist(new Season(null, "Season", 3, 2026));
             Team first = persist(new Team(null, "First", "", "", season));
@@ -142,7 +142,7 @@ class AccountDeletionJpaTest {
         });
         Account deleted = accounts.findById(accountId).orElseThrow();
         assertThat(deleted.getUsername()).isEqualTo("~" + accountId);
-        assertThat(deleted.getEmail()).isEqualTo("~" + accountId + "@deleted.invalid");
+        assertThat(deleted.getEmail()).isEqualTo("~" + accountId + "@deleted_account.invalid");
         assertThat(deleted.getDeletedAt()).isEqualTo(LocalDateTime.of(2026, 12, 1, 12, 0));
         assertThat(deleted.isEmailConfirmed()).isFalse();
         assertThat(encoder.matches("old-password", deleted.getPassword())).isFalse();

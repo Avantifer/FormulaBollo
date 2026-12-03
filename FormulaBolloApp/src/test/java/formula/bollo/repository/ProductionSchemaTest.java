@@ -21,7 +21,7 @@ import formula.bollo.entity.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.EntityType;
 
-/** Requiere MariaDB desechable con production_schema.sql, V002, V003, V005 y V006. */
+/** Requiere MariaDB desechable con production_schema.sql, V002, V003, V005, V006 y V007. */
 @EnabledIfEnvironmentVariable(named = "PRODUCTION_SCHEMA_JDBC_URL", matches = ".+")
 @DataJpaTest(properties = {
         "spring.datasource.url=${PRODUCTION_SCHEMA_JDBC_URL}",
@@ -62,7 +62,7 @@ class ProductionSchemaTest {
         Season season = new Season(null, "Schema test", 1, 2026);
         Cache cache = new Cache(token.substring(0, 20), 123);
         Account account = new Account(null, token.substring(0, 25), "hash", 1,
-                token + "@example.test", true, null, 0);
+                token + "@example.test", true, null, 0, 0);
         em.persist(season);
         em.persist(cache);
         em.persist(account);
@@ -100,12 +100,12 @@ class ProductionSchemaTest {
     void duplicateAccountEmailIsRejected() {
         String token = UUID.randomUUID().toString().replace("-", "");
         String email = token + "@example.test";
-        accounts.saveAndFlush(new Account(null, "a" + token.substring(0, 24), "hash", 0, email, true, null, 0));
+        accounts.saveAndFlush(new Account(null, "a" + token.substring(0, 24), "hash", 0, email, true, null, 0, 0));
 
         // A different username and generated id rule out other unique constraints.
         assertThrows(DataIntegrityViolationException.class,
                 () -> accounts.saveAndFlush(new Account(null, "b" + token.substring(0, 24),
-                        "hash", 0, email, true, null, 0)));
+                        "hash", 0, email, true, null, 0, 0)));
     }
 
     @Test
@@ -113,12 +113,12 @@ class ProductionSchemaTest {
         String token = UUID.randomUUID().toString().replace("-", "");
         String email = "Case" + token + "@example.test";
         accounts.saveAndFlush(new Account(null, "a" + token.substring(0, 24),
-                "hash", 0, email, true, null, 0));
+                "hash", 0, email, true, null, 0, 0));
 
         // Distinct username: only the case-insensitive email key can conflict.
         assertThrows(DataIntegrityViolationException.class,
                 () -> accounts.saveAndFlush(new Account(null, "b" + token.substring(0, 24),
-                        "hash", 0, email.toUpperCase(Locale.ROOT), true, null, 0)));
+                        "hash", 0, email.toUpperCase(Locale.ROOT), true, null, 0, 0)));
     }
 
     @Test
@@ -126,12 +126,12 @@ class ProductionSchemaTest {
         String token = UUID.randomUUID().toString().replace("-", "");
         String username = "Case" + token.substring(0, 21);
         accounts.saveAndFlush(new Account(null, username, "hash", 0,
-                "a" + token + "@example.test", true, null, 0));
+                "a" + token + "@example.test", true, null, 0, 0));
 
         // Distinct email: only the case-insensitive username key can conflict.
         assertThrows(DataIntegrityViolationException.class,
                 () -> accounts.saveAndFlush(new Account(null, username.toUpperCase(Locale.ROOT),
-                        "hash", 0, "b" + token + "@example.test", true, null, 0)));
+                        "hash", 0, "b" + token + "@example.test", true, null, 0, 0)));
     }
 
     @Test
@@ -181,7 +181,7 @@ class ProductionSchemaTest {
     void fantasyElectionRoundTrip() {
         String token = UUID.randomUUID().toString().replace("-", "");
         Account account = new Account(null, token.substring(0, 25), "hash", 0,
-                token + "@example.test", true, null, 0);
+                token + "@example.test", true, null, 0, 0);
         Race race = new Race(null, token, "flag.png", "circuit.png",
                 LocalDateTime.of(2026, 1, 1, 12, 0), null, 0);
         Team teamOne = new Team(null, "One " + token, "car-one.png", "logo-one.png", null);

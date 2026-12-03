@@ -71,7 +71,7 @@ class AccountRecoveryHttpTest {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var completed = new CountDownLatch(1);
-        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null, 0);
+        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null, 0, 0);
         AccountDTO dto = new AccountDTO(1L, "ana", "hash", 0, EMAIL, 0);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
         when(mapper.accountToAccountDTO(account)).thenReturn(dto);
@@ -113,7 +113,7 @@ class AccountRecoveryHttpTest {
     void fullQueueStillReturnsTheSameResponseWithoutLoggingTheEmail(CapturedOutput output) throws Exception {
         var entered = new CountDownLatch(2);
         var release = new CountDownLatch(1);
-        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null, 0);
+        Account account = new Account(1L, "ana", "hash", 0, EMAIL, true, null, 0, 0);
         when(repository.findByEmail(EMAIL)).thenReturn(List.of(account));
         when(mapper.accountToAccountDTO(account)).thenReturn(new AccountDTO(1L, "ana", "hash", 0, EMAIL, 0));
         try {

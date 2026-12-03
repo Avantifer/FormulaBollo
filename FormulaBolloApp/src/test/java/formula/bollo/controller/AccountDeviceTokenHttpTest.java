@@ -37,7 +37,7 @@ class AccountDeviceTokenHttpTest {
         AccountRepository repository = mock(AccountRepository.class);
         PasswordEncoder encoder = SecurityConfigurer.passwordEncoder();
         Account account = new Account(1L, "ana", encoder.encode("correct-password"), 0,
-                "ana@example.com", true, null, 0);
+                "ana@example.com", true, null, 0, 0);
         when(repository.findByUsername("ana")).thenReturn(List.of(account));
 
         JwtConfig jwtConfig = new JwtConfig();

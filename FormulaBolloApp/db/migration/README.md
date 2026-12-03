@@ -202,6 +202,14 @@ sin puertos publicados. Comprueba cuentas previas confirmadas, nuevas pendientes
 `run_production.sh` también comprueba V005 sobre el esquema de producción y `run_v004.sh` la aplica
 antes de comprobar la limpieza de resultados. Preparar con V005 y V006 la base desechable que use `ProductionSchemaTest`.
 
+## V007: reenvíos de confirmación
+
+Con todas las escrituras paradas y copia previa (`mariadb-dump --single-transaction <base> > antes_V007.sql`),
+aplicar a mano `V007__confirmation_resends.sql` con un usuario administrador, sin `--force`. Añade
+`account.confirmation_resends INT NOT NULL DEFAULT 0` (máximo 5 reenvíos por cuenta). Aplicarla antes de arrancar el
+backend nuevo. Repetirla conserva los contadores. `V007__rollback.sql` quita columna y marca. La prueban
+`run_production.sh` y la CI antes de `ProductionSchemaTest`.
+
 ## V006: versión de token por cuenta
 
 Con todas las escrituras paradas y copia previa (`mariadb-dump --single-transaction <base> > antes_V006.sql`),

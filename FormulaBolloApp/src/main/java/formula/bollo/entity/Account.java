@@ -50,4 +50,9 @@ public class Account {
     @JsonIgnore
     @Column(name = "token_version", nullable = false, updatable = false)
     private int tokenVersion;
+
+    // Solo el incremento condicional del repositorio consume los reenvíos.
+    @JsonIgnore
+    @Column(name = "confirmation_resends", nullable = false, updatable = false, columnDefinition = "INT DEFAULT 0")
+    private int confirmationResends;
 }

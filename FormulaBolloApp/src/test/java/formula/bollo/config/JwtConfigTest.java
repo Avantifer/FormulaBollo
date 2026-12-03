@@ -46,7 +46,7 @@ class JwtConfigTest {
         account.setTokenVersion(1);
         assertTrue(jwt.isValidDeviceToken(token, account));
         assertFalse(jwt.validateToken(token, new AccountUserDetails(
-                new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 1), java.util.List.of())));
+                new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 1, 0), java.util.List.of())));
         account.setPassword("nuevo hash");
         assertFalse(jwt.isValidDeviceToken(token, account));
     }
@@ -135,7 +135,7 @@ class JwtConfigTest {
         String token = jwt.generateToken(account(), 43200);
 
         assertTrue(jwt.validateToken(token, new AccountUserDetails(
-                new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0), java.util.List.of())));
+                new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0), java.util.List.of())));
     }
 
     @Test
