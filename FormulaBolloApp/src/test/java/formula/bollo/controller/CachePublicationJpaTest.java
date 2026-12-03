@@ -109,7 +109,7 @@ class CachePublicationJpaTest {
         assertThat(cacheManager).isInstanceOf(TransactionAwareCacheManagerProxy.class);
         assertThat(cacheManager.getCache(Constants.CACHE_STATS).getNativeCache())
                 .isInstanceOf(com.github.benmanes.caffeine.cache.Cache.class);
-        assertThat(AopUtils.isAopProxy(statistics)).isTrue();
+        assertThat(AopUtils.isAopProxy(statistics)).isFalse();
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var calls = new AtomicInteger();

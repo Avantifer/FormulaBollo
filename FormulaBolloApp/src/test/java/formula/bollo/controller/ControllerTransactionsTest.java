@@ -231,6 +231,10 @@ class ControllerTransactionsTest {
         if (controller instanceof Advised advised) {
             assertThat(Arrays.stream(advised.getAdvisors()).map(advisor -> advisor.getAdvice()))
                     .noneMatch(CacheInterceptor.class::isInstance);
+            if (controller instanceof StatisticsController) {
+                assertThat(Arrays.stream(advised.getAdvisors()).map(advisor -> advisor.getAdvice()))
+                        .noneMatch(TransactionInterceptor.class::isInstance);
+            }
         }
     }
 
