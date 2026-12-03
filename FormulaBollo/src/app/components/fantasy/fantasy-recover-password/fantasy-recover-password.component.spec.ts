@@ -37,7 +37,7 @@ describe('FantasyRecoverPasswordComponent', () => {
     expect(fixture.nativeElement.querySelector('#password1-error').textContent).toContain('La contraseña debe tener al menos 8 caracteres');
     expect(fixture.nativeElement.querySelector('[type="submit"]').disabled).toBeTrue();
     input('password1', 'é'.repeat(36)); input('password2', 'different');
-    expect(fixture.nativeElement.querySelector('#password2-error').textContent).toContain('La contraseña debe ser igual a la anterior');
+    expect(fixture.nativeElement.querySelector('#password2-error').textContent).toContain('Las dos contraseñas no coinciden');
     input('password2', 'é'.repeat(36));
     expect(fixture.nativeElement.querySelectorAll('[data-satisfied="true"]').length).toBe(2);
     input('password1', '');

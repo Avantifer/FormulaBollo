@@ -575,7 +575,8 @@ describe('ResultsComponent', () => {
       if (type === 'Equipos') select(1);
       expect(notify).toHaveBeenCalledWith(ERROR_RESULT_FETCH, error);
       expect(log).toHaveBeenCalledWith(error);
-      expect(query(type === 'Pilotos' ? '#results-panel-0' : '#results-panel-1').textContent).toContain('No hay resultados disponibles');
+      expect(query(type === 'Pilotos' ? '#results-panel-0' : '#results-panel-1').textContent).not.toContain('No hay resultados disponibles');
+      expect(query(type === 'Pilotos' ? '#results-panel-0 [role="alert"]' : '#results-panel-1 [role="alert"]')).not.toBeNull();
       if (type === 'Pilotos') results.getAllResultsPerRacePilots.and.returnValue(of([result]));
       else results.getAllResultsPerRaceTeams.and.returnValue(of([teamResult]));
       component.onRaceChange(otherRace);
@@ -594,7 +595,8 @@ describe('ResultsComponent', () => {
     expect(log).toHaveBeenCalledWith(error);
     expect(query('.result-row').textContent).toContain(driver.name);
     select(2);
-    expect(query('.clean-state')).not.toBeNull();
+    expect(query('.clean-state')).toBeNull();
+    expect(query('#results-panel-2 [role="alert"]')).not.toBeNull();
     penalties.getPenaltiesByRace.and.returnValue(of([penalty]));
     component.onRaceChange(otherRace);
     fixture.detectChanges();
@@ -615,6 +617,86 @@ describe('ResultsComponent', () => {
     teamsRequest.next([]);
     fixture.detectChanges();
     expect(query('#results-panel-1 .empty-state')).not.toBeNull();
+  });
+
+  for (const index of [0, 1, 2]) {
+    it('waits for the race and then a successful empty response in block ' + index, async () => {
+      const raceRequest = new Subject<Race[]>();
+      const driversRequest = new Subject<Result[]>();
+      const teamsRequest = new Subject<ResultTeam[]>();
+      const penaltiesRequest = new Subject<Penalty[]>();
+      races.getAllRaces.and.returnValue(raceRequest);
+      results.getAllResultsPerRacePilots.and.returnValue(driversRequest);
+      results.getAllResultsPerRaceTeams.and.returnValue(teamsRequest);
+      penalties.getPenaltiesByRace.and.returnValue(penaltiesRequest);
+      render();
+      select(index);
+      const panel = query('#results-panel-' + index);
+      const expectPending = (): void => {
+        expect(panel.querySelector('[role="status"]')).not.toBeNull();
+        expect(panel.querySelector('.empty-state, .clean-state')).toBeNull();
+        expect(panel.textContent).not.toContain('No hay resultados disponibles');
+      };
+      expectPending();
+      raceRequest.next([race]);
+      await fixture.whenStable();
+      render();
+      expectPending();
+      driversRequest.next([]);
+      teamsRequest.next([]);
+      penaltiesRequest.next([]);
+      render();
+      expect(panel.querySelector('[role="status"], [role="alert"]')).toBeNull();
+      expect(panel.querySelector(index === 2 ? '.clean-state' : '.empty-state')).not.toBeNull();
+    });
+
+    it('shows an error and re-requests on retry in block ' + index, () => {
+      const error = new Error('offline');
+      spyOn(console, 'error');
+      if (index === 0) results.getAllResultsPerRacePilots.and.returnValue(throwError(() => error));
+      if (index === 1) results.getAllResultsPerRaceTeams.and.returnValue(throwError(() => error));
+      if (index === 2) penalties.getPenaltiesByRace.and.returnValue(throwError(() => error));
+      render();
+      select(index);
+      const panel = query('#results-panel-' + index);
+      expect(panel.querySelector('.empty-state, .clean-state')).toBeNull();
+      expect(panel.textContent).not.toContain('No hay resultados disponibles');
+      expect(panel.querySelector('[role="alert"]')!.textContent).toContain('No se pudieron cargar');
+      const request = index === 0 ? results.getAllResultsPerRacePilots
+        : index === 1 ? results.getAllResultsPerRaceTeams : penalties.getPenaltiesByRace;
+      const calls = request.calls.count();
+      results.getAllResultsPerRacePilots.and.returnValue(of([]));
+      results.getAllResultsPerRaceTeams.and.returnValue(of([]));
+      penalties.getPenaltiesByRace.and.returnValue(of([]));
+      const retry = panel.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+      expect(retry.textContent).toBe('Reintentar');
+      retry.click();
+      render();
+      expect(request.calls.count()).toBe(calls + 1);
+      expect(request.calls.mostRecent().args).toEqual([race.id]);
+      expect(panel.querySelector('[role="alert"]')).toBeNull();
+      expect(panel.querySelector(index === 2 ? '.clean-state' : '.empty-state')).not.toBeNull();
+    });
+  }
+
+  it('shows race-list errors in every block and retries the race request', async () => {
+    spyOn(console, 'error');
+    races.getAllRaces.and.returnValue(throwError(() => new Error('offline')));
+    render();
+    for (const index of [0, 1, 2]) {
+      select(index);
+      expect(query('#results-panel-' + index + ' [role="alert"]')).not.toBeNull();
+      expect(query('#results-panel-' + index).querySelector('.empty-state, .clean-state')).toBeNull();
+    }
+    const calls = races.getAllRaces.calls.count();
+    races.getAllRaces.and.returnValue(of([race]));
+    query<HTMLButtonElement>('#results-panel-2 [role="alert"] button').click();
+    await fixture.whenStable();
+    render();
+    expect(races.getAllRaces.calls.count()).toBe(calls + 1);
+    expect(races.getAllRaces.calls.mostRecent().args).toEqual([season.number]);
+    expect(query('#results-panel-2 [role="alert"]')).toBeNull();
+    expect(query('.penalties-table')).not.toBeNull();
   });
 
   it('keeps previous results while loading and ignores stale responses after changing race', () => {

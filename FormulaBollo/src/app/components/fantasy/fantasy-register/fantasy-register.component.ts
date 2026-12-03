@@ -52,7 +52,7 @@ export class FantasyRegisterComponent {
   repeatedError(): string {
     const control = this.registerForm.controls.passwordRepeated;
     if (!(control.dirty || control.touched)) return '';
-    return this.registerForm.hasError('passwordMismatch') ? 'La contraseña debe ser igual a la anterior' : control.invalid ? 'Necesitas poner la contraseña' : '';
+    return this.registerForm.hasError('passwordMismatch') ? 'Las dos contraseñas no coinciden' : control.invalid ? 'Necesitas poner la contraseña' : '';
   }
 
   register(): void {

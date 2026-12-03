@@ -57,9 +57,12 @@
 			}
 		</div>
 
-		<section id="results-panel-0" role="tabpanel" aria-labelledby="results-tab-0" [hidden]="activeTab() !== 'Pilotos'" [attr.aria-busy]="loading()">
+		<section id="results-panel-0" role="tabpanel" aria-labelledby="results-tab-0" [hidden]="activeTab() !== 'Pilotos'" [attr.aria-busy]="raceLoading() || loading()">
 			<h2 class="sr-only">Pilotos</h2>
-			@if (loading() && !resultsDrivers().length) {
+			@if (loading() && resultsDrivers().length) { <span role="status" class="sr-only">Cargando resultados</span> }
+			@if (raceError() || driversError()) {
+				<ng-container [ngTemplateOutlet]="loadError" [ngTemplateOutletContext]="{ $implicit: 'Pilotos' }" />
+			} @else if (raceLoading() || (loading() && !resultsDrivers().length)) {
 				<ng-container [ngTemplateOutlet]="skeleton" />
 			} @else if (resultsDrivers().length) {
 				<div class="result-head font-display text-xs font-semibold uppercase text-ink-soft" aria-hidden="true">
@@ -92,9 +95,12 @@
 			} @else { <ng-container [ngTemplateOutlet]="empty" /> }
 		</section>
 
-		<section id="results-panel-1" role="tabpanel" aria-labelledby="results-tab-1" [hidden]="activeTab() !== 'Equipos'" [attr.aria-busy]="teamsLoading()">
+		<section id="results-panel-1" role="tabpanel" aria-labelledby="results-tab-1" [hidden]="activeTab() !== 'Equipos'" [attr.aria-busy]="raceLoading() || teamsLoading()">
 			<h2 class="sr-only">Equipos</h2>
-			@if ((loading() && !resultsDrivers().length) || (teamsLoading() && !resultsTeams().length)) {
+			@if (teamsLoading() && resultsTeams().length) { <span role="status" class="sr-only">Cargando resultados</span> }
+			@if (raceError() || teamsError()) {
+				<ng-container [ngTemplateOutlet]="loadError" [ngTemplateOutletContext]="{ $implicit: 'Equipos' }" />
+			} @else if (raceLoading() || ((loading() && !resultsDrivers().length) || (teamsLoading() && !resultsTeams().length))) {
 				<ng-container [ngTemplateOutlet]="skeleton" />
 			} @else if (resultsTeams().length) {
 				<div class="result-head team-result font-display text-xs font-semibold uppercase text-ink-soft" aria-hidden="true">
@@ -129,13 +135,16 @@
 			} @else { <ng-container [ngTemplateOutlet]="empty" /> }
 		</section>
 
-		<section id="results-panel-2" role="tabpanel" aria-labelledby="results-tab-2" [hidden]="activeTab() !== 'Penalizaciones'" [attr.aria-busy]="penaltiesLoading()">
+		<section id="results-panel-2" role="tabpanel" aria-labelledby="results-tab-2" [hidden]="activeTab() !== 'Penalizaciones'" [attr.aria-busy]="raceLoading() || penaltiesLoading()">
+			@if (penaltiesLoading() && penalties().length) { <span role="status" class="sr-only">Cargando penalizaciones</span> }
 			<div class="penalties-panel min-w-0 rounded-panel border border-rule bg-panel p-4 md:p-5">
 				<h2 class="mb-5 flex items-center gap-2 font-display text-2xl font-bold uppercase">
 					<ng-container [ngTemplateOutlet]="severityIcon" [ngTemplateOutletContext]="{ $implicit: 'Grave' }" />Penalizaciones
 					<span class="count rounded-row bg-pit px-1.5 text-sm tabular-nums text-on-pit">{{ penalties().length }}</span>
 				</h2>
-				@if (penaltiesLoading() && !penalties().length) {
+				@if (raceError() || penaltiesError()) {
+					<ng-container [ngTemplateOutlet]="loadError" [ngTemplateOutletContext]="{ $implicit: 'Penalizaciones' }" />
+				} @else if (raceLoading() || (penaltiesLoading() && !penalties().length)) {
 					<ng-container [ngTemplateOutlet]="skeleton" />
 				} @else {
 					<div class="legend mb-4 flex flex-wrap gap-x-5 gap-y-3 text-xs text-ink-soft">
@@ -222,10 +231,16 @@
 		@for (item of [0, 1, 2, 3, 4, 5]; track item) {<p-skeleton width="100%" height="52px" aria-hidden="true" />}
 	</div>
 </ng-template>
+<ng-template #loadError let-tab>
+	<div role="alert" class="p-4 text-ink-soft">
+		No se pudieron cargar {{ tab === 'Penalizaciones' ? 'las penalizaciones' : 'los resultados' }}.
+		<button type="button" class="min-h-11 underline" (click)="retry(tab)">Reintentar</button>
+	</div>
+</ng-template>
 <ng-template #empty>
 	<div class="empty-state rounded-panel border border-dashed border-rule bg-panel px-4 py-16 text-center">
 		<i class="pi pi-calendar mb-5 text-3xl text-ink-soft" aria-hidden="true"></i>
 		<h3 class="mb-3 font-display text-2xl font-bold uppercase">No hay resultados disponibles</h3>
-		<p class="mx-auto max-w-lg text-sm leading-relaxed text-ink-soft">No se encontraron resultados para la carrera de {{ raceSelected?.name }} en la {{ seasonSelected.name }}. Por favor, selecciona otra temporada o vuelve más tarde.</p>
+		<p class="mx-auto max-w-lg text-sm leading-relaxed text-ink-soft">No se encontraron resultados{{ raceSelected ? ' para la carrera de ' + raceSelected.name : '' }} en la {{ seasonSelected.name }}. Por favor, selecciona otra temporada o vuelve más tarde.</p>
 	</div>
 </ng-template>

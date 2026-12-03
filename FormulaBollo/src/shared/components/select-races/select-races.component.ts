@@ -30,6 +30,8 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
   @Input() fantasyTeam: boolean = false;
 
   readonly refreshOnPublish = input(true);
+  readonly loading = signal(true);
+  readonly loadError = signal(false);
   private loadSubscription?: Subscription;
   private selectionSubscription?: Subscription;
 
@@ -90,11 +92,15 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
 
   obtainAllRaces(): void {
     this.loadSubscription?.unsubscribe();
+    this.loading.set(true);
+    this.loadError.set(false);
     const season = this.season().number;
     const request = () => this.raceService.getAllRaces(season);
     this.loadSubscription = (this.refreshOnPublish() ? this.cache.refreshOnPublish(request) : request())
     .pipe(
       catchError((error) => {
+        this.loading.set(false);
+        this.loadError.set(true);
         return this.utilsService.handleError<Race[]>(ERROR_RACE_FETCH, error)
       })
     )
@@ -109,6 +115,8 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
   }
 
   private setRaceOptions(races: Race[]): void {
+    this.loading.set(false);
+    this.loadError.set(false);
     const total = new Race(0, 'Total', '', '', new Date(), this.season(), 0);
     const options = this.fantasy ? [total, ...races.filter(race => race.id !== 0)] : races;
     this.races.set(options);
