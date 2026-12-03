@@ -65,19 +65,23 @@ public class RaceService {
             if (raceDTO.getId() == null) {
                 Race raceToSave = this.raceMapper.raceDTOToRace(raceDTO);
                 raceToSave.setSeason(season);
+                raceToSave.setFinished(0);
                 this.raceRepository.saveAndFlush(raceToSave);
 
                 return new ResponseEntity<>("La carrera se ha creado correctamente", HttpStatusCode.valueOf(200));
             }
 
-            Race raceToUpdate = this.raceRepository.findById(raceDTO.getId()).orElseThrow(
+            Race raceToUpdate = this.raceRepository.findByIdForUpdate(raceDTO.getId()).orElseThrow(
                     () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se ha encontrado la carrera"));
+            if (raceDTO.getFinished() != raceToUpdate.getFinished()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "El estado de la carrera solo se puede cambiar al cerrar o reabrir la carrera");
+            }
             raceToUpdate.setName(raceDTO.getName());
             raceToUpdate.setFlagImage(raceDTO.getFlagImage());
             raceToUpdate.setCircuitImage(raceDTO.getCircuitImage());
             raceToUpdate.setDateStart(raceDTO.getDateStart());
             raceToUpdate.setSeason(season);
-            raceToUpdate.setFinished(raceDTO.getFinished());
             this.raceRepository.saveAndFlush(raceToUpdate);
 
             return new ResponseEntity<>("La carrera se ha actualizado correctamente", HttpStatusCode.valueOf(200));

@@ -117,6 +117,23 @@ describe('Admin results protection over HTTP and visible controls', () => {
   for (const sprint of [false, true]) {
     const kind = sprint ? 'sprints' : 'results';
 
+    it(`keeps edited ${kind} and the version after a server validation error`, async () => {
+      await load(sprint);
+      await editWinner();
+      saveButton().click();
+      const message = sprint ? 'El lote de sprints no es valido' : 'El lote de resultados no es valido';
+      pendingSave(sprint).flush(message, { status: 400, statusText: 'Bad Request' });
+      await settle();
+      expect(fixture.nativeElement.querySelector('p-toast')?.textContent).toContain(message);
+      expect(winnerText()).toContain('Bea');
+      expect(saveButton().disabled).toBeFalse();
+      expect(component.isSaving()).toBeFalse();
+      saveButton().click();
+      const retry = pendingSave(sprint);
+      assertVersion(retry, 'race-81-v1');
+      retry.flush('Guardado', { headers: { [VERSION]: 'race-81-v2' } });
+    });
+
     it(`sends the loaded ${kind} version and shows the server success message including kept manual prices`, async () => {
       await load(sprint);
       saveButton().click();

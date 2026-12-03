@@ -61,6 +61,7 @@ import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.PositionRepository;
 import formula.bollo.repository.AccountRepository;
 import formula.bollo.repository.FantasyElectionRepository;
 import formula.bollo.repository.FantasyPointsDriverRepository;
@@ -105,8 +106,15 @@ class StatsCacheTest {
         }
 
         @Bean
-        ResultService resultService(ResultRepository results, SprintRepository sprints) {
-            return new ResultService(results, sprints, mock(ResultMapper.class), mock(DriverMapper.class));
+        ResultService resultService(ResultRepository results, SprintRepository sprints,
+                RaceRepository races, DriverRepository drivers, PositionRepository positions) {
+            return new ResultService(results, sprints, mock(ResultMapper.class), mock(DriverMapper.class),
+                    races, drivers, positions);
+        }
+
+        @Bean
+        PositionRepository positionRepository() {
+            return mock(PositionRepository.class);
         }
 
         @Bean

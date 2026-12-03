@@ -8,11 +8,15 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.any;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,9 +43,32 @@ import formula.bollo.model.SprintDTO;
 import formula.bollo.model.SprintPositionDTO;
 import formula.bollo.model.TeamDTO;
 import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.SprintPositionRepository;
 
 @ExtendWith(MockitoExtension.class)
 class SprintServiceTest {
+
+    @Mock
+    private RaceRepository raceRepository;
+
+    @Mock
+    private DriverRepository driverRepository;
+
+    @Mock
+    private SprintPositionRepository sprintPositionRepository;
+
+    @BeforeEach
+    void serverReferences() {
+        Season season = new Season(2L, "Season", 2, 2026);
+        lenient().when(raceRepository.findById(any()))
+                .thenAnswer(call -> Optional.of(new Race(call.getArgument(0), "GP", "", "", LocalDateTime.now(), season, 0)));
+        lenient().when(driverRepository.findById(any()))
+                .thenAnswer(call -> Optional.of(new Driver(call.getArgument(0), "Ana", 1, "", season, null)));
+        lenient().when(sprintPositionRepository.findById(any()))
+                .thenAnswer(call -> Optional.of(new SprintPosition(call.getArgument(0), 1, 8)));
+    }
 
     @InjectMocks
     private SprintService sprintService;

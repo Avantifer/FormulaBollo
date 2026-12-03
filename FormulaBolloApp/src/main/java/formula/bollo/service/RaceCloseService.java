@@ -7,8 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Race;
+import formula.bollo.entity.Season;
 import formula.bollo.model.RaceCloseDTO;
 import formula.bollo.model.RaceDTO;
+import formula.bollo.model.SeasonDTO;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultsVersion;
 import formula.bollo.utils.ResultBatchValidator;
@@ -46,7 +48,11 @@ public class RaceCloseService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El lote de resultados no es valido");
         }
         completeStep(resultService.saveResults(request.results()));
+        Race storedRace = entityManager.find(Race.class, race.getId());
+        Season season = storedRace.getSeason();
+        race.setSeason(new SeasonDTO(season.getId(), season.getName(), season.getNumber(), Integer.toString(season.getYear())));
         race.setFinished(1);
+        storedRace.setFinished(1);
         completeStep(raceService.saveRace(race));
         completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue()));
         ResponseEntity<String> prices = fantasyPriceService.saveDriverTeamPrices(race.getId().intValue());

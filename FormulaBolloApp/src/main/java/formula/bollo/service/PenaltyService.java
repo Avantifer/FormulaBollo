@@ -13,13 +13,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Penalty;
+import formula.bollo.entity.Driver;
+import formula.bollo.entity.Race;
 import formula.bollo.mapper.PenaltyMapper;
 import formula.bollo.model.PenaltyDTO;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.DriverRepository;
 
 @Service
 public class PenaltyService {
+
+    private final DriverRepository driverRepository;
 
     private PenaltyRepository penaltyRepository;
 
@@ -28,10 +33,11 @@ public class PenaltyService {
     private final RaceRepository raceRepository;
 
     public PenaltyService(PenaltyRepository penaltyRepository, PenaltyMapper penaltyMapper,
-            RaceRepository raceRepository) {
+            RaceRepository raceRepository, DriverRepository driverRepository) {
         this.penaltyRepository = penaltyRepository;
         this.penaltyMapper = penaltyMapper;
         this.raceRepository = raceRepository;
+        this.driverRepository = driverRepository;
     }
 
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
@@ -48,9 +54,24 @@ public class PenaltyService {
             }
         }
         // Lock before any database read so concurrent replacements see the last committed group.
-        raceRepository.findByIdForUpdate(raceId);
+        Race race = raceRepository.findByIdForUpdate(raceId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se ha encontrado la carrera"));
+        Driver driver = driverRepository.findById((long) driverId).orElse(null);
+        if (race.getSeason() == null || driver == null || driver.getSeason() == null
+                || !Objects.equals(race.getSeason().getId(), driver.getSeason().getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El piloto no pertenece a la temporada de la carrera");
+        }
+        for (Penalty penalty : penalties) {
+            if (!Objects.equals(penalty.getSeason().getId(), race.getSeason().getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La temporada no coincide con la carrera");
+            }
+            penalty.setRace(race);
+            penalty.setDriver(driver);
+            penalty.setSeason(race.getSeason());
+        }
         if (penaltyDTOs.isEmpty()) {
-            penaltyRepository.deleteAll(penaltyRepository.findByDriverAndRaceAndSeverity(driverId, raceId, severityId));
+            penaltyRepository.deleteAll(penaltyRepository.findByDriverAndRaceAndSeverity(
+                    driverId, raceId, severityId, race.getSeason().getNumber()));
             return;
         }
         if (!penalties.isEmpty()) {
