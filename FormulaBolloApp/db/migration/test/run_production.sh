@@ -95,7 +95,7 @@ unique_snapshot() {
         FROM information_schema.statistics
         WHERE TABLE_SCHEMA = '$database' AND NON_UNIQUE = 0
           AND INDEX_NAME <> 'PRIMARY' AND TABLE_NAME <> 'schema_migration'
-        GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME;"
+        GROUP BY TABLE_NAME, INDEX_NAME ORDER BY BINARY TABLE_NAME, BINARY INDEX_NAME;"
 }
 
 migration_versions() {

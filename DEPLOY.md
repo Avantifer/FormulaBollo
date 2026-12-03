@@ -376,6 +376,19 @@ alterar tablas).
          `SHOW COLUMNS FROM fantasy_price_team LIKE 'manual';` deben devolver una fila cada una.
       4. Los precios ya guardados quedan como automáticos. Si alguno se había fijado a mano y debe protegerse, vuelve
          a guardarlo cambiado desde «Precios» después del despliegue.
+- [ ] **V009: precios de escuderías colgados de una carrera de la temporada 1.** Mueve de la carrera 3 a la 51
+      (primera de la temporada 3) las filas de `fantasy_price_team` cuya escudería es de la temporada 3 (decisión del
+      2026-12-03). Va después de V008, con la aplicación parada (al arrancar, la caché de precios nace vacía). Los ids
+      van fijados en el script (`@wrong_race = 3`, `@right_race = 51`) y salen de la copia local:
+      1. Compruébalos en producción: `SELECT p.race_id, s.number AS temporada_carrera, ts.number AS temporada_escuderia,
+         COUNT(*) FROM fantasy_price_team p JOIN race r ON r.id = p.race_id JOIN season s ON s.id = r.season_id
+         JOIN team t ON t.id = p.team_id JOIN season ts ON ts.id = t.season_id WHERE p.race_id IN (3, 51)
+         GROUP BY p.race_id, s.number, ts.number;` En la copia salen 10 filas (carrera 3, temporadas 1 y 3) y ninguna de
+         la 51. Si la 51 ya tiene precios de esas escuderías, el script aborta sin cambiar nada.
+      2. `mariadb-dump --single-transaction <bd> > antes_V009.sql`
+      3. `mariadb <bd> < FormulaBolloApp/db/migration/V009__move_misplaced_team_prices.sql`, sin `--force`.
+      4. Repite la consulta del punto 1: las filas de la temporada 3 deben estar en la 51.
+      Vuelta atrás: `V009__rollback.sql`, con la aplicación parada. No es necesaria para volver al backend anterior.
 - [ ] **Contraseñas y login.** Registro y cambio de contraseña exigen 8 caracteres o más; el login sigue aceptando las
       cortas de cuentas existentes. Además de los límites por cuenta+IP y por IP hay un tope por cuenta desde cualquier
       IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido los intentos sobre
@@ -459,7 +472,7 @@ Pendientes de la auditoría global:
       `FANTASY_ELECTION_ENABLED` no sea `true` (ver 1 y 2b). Si se decide abandonarla, se elimina el endpoint con sus
       pruebas.
 - [ ] **CI ejecuta las migraciones.** El job `migrations` prueba sobre MariaDB 10.6.22, con datos de prueba, V002 a
-      V008 y sus vueltas atrás (`FormulaBolloApp/db/migration/test/run_*.sh`) y ejecuta `ProductionSchemaTest` sobre
+      V009 y sus vueltas atrás (`FormulaBolloApp/db/migration/test/run_*.sh`) y ejecuta `ProductionSchemaTest` sobre
       la estructura de producción. No sustituye probarlas sobre una copia de la base real antes de producción.
 
 ## 6. Vuelta atrás
@@ -477,8 +490,8 @@ Resto de scripts:
 - V006: el backend anterior funciona con la columna puesta; no hace falta revertirla. `V006__rollback.sql` la quita
   y los tokens cerrados que no hayan caducado vuelven a valer.
 - V005: el backend anterior funciona con las columnas puestas; **no la reviertas**. `V005__rollback.sql` pierde las
-  confirmaciones y las fechas de eliminación, no deshace la anonimización y, al reaplicarla, las cuentas anonimizadas
-  vuelven a contar como vivas. Las cuentas creadas con el backend antiguo mientras V005 está puesta quedan **sin
+  confirmaciones y las fechas de eliminación y no deshace la anonimización; al reaplicarla, las cuentas anonimizadas
+  vuelven a quedar marcadas como eliminadas, con la fecha de la reaplicación. Las cuentas creadas con el backend antiguo mientras V005 está puesta quedan **sin
   confirmar** al volver a avanzar: tendrán que pedir el reenvío del correo para guardar equipo.
 - V008: el backend anterior funciona con las columnas puestas; no hace falta revertirla, pero al cerrar una carrera
   regenera también los precios manuales y no conserva las marcas. `V008__rollback.sql` quita las marcas y conserva
@@ -486,6 +499,7 @@ Resto de scripts:
 - V007: el backend anterior funciona con la columna puesta; no la reviertas (`V007__rollback.sql` pierde los
   contadores).
 - V004: `V004__rollback.sql` repone las filas retiradas.
+- V009: `V009__rollback.sql` devuelve los precios movidos a la carrera 3.
 - V002: `V002__rollback.sql` quita las claves; no repone las filas que borrara `V002__dedupe_results.sql`.
   `archive/V001__rollback.sql` solo si hubieras aplicado V001 (no es el caso de producción; ver el README de
   migración para sus límites).
