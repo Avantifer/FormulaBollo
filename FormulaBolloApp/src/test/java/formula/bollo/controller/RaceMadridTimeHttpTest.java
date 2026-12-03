@@ -51,7 +51,7 @@ class RaceMadridTimeHttpTest {
         Season season = new Season(null, "Season", 1, 2025);
         em.persist(season);
         race = new Race(null, "GP", "flag", "circuit",
-                LocalDateTime.of(2025, 1, 1, 21, 0), season, 0);
+                LocalDateTime.of(2025, 1, 1, 21, 0), season, 1);
         em.persist(race);
         em.flush();
     }

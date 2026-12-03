@@ -161,7 +161,8 @@ class TeamServiceTest {
             ResultMapper resultMapper = Mappers.getMapper(ResultMapper.class);
             DriverService driverCalculator = new DriverService(resultsRepository, championships, penalties,
                     sprintsRepository, driverMapper, resultMapper,
-                    new ResultService(resultsRepository, sprintsRepository, resultMapper, driverMapper));
+                    new ResultService(resultsRepository, sprintsRepository, resultMapper, driverMapper,
+                            mock(RaceRepository.class), driversRepository, mock(PositionRepository.class)));
             service = new TeamService(resultsRepository, sprintsRepository, driversRepository, constructors,
                     teamsRepository, teamMapper, driverMapper, resultMapper, driverCalculator);
             for (int seasonNumber = 1; seasonNumber <= 3; seasonNumber++) {

@@ -37,6 +37,9 @@ import formula.bollo.model.ResultTeamDTO;
 import formula.bollo.model.TeamDTO;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.PositionRepository;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultBatchValidator;
 import formula.bollo.utils.ResultPoints;
@@ -46,6 +49,10 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class ResultService {
+
+    private final RaceRepository raceRepository;
+    private final DriverRepository driverRepository;
+    private final PositionRepository positionRepository;
 
     private ResultRepository resultRepository;
     private SprintRepository sprintRepository;
@@ -57,11 +64,17 @@ public class ResultService {
             ResultRepository resultRepository,
             SprintRepository sprintRepository,
             ResultMapper resultMapper,
-            DriverMapper driverMapper) {
+            DriverMapper driverMapper,
+            RaceRepository raceRepository,
+            DriverRepository driverRepository,
+            PositionRepository positionRepository) {
         this.resultRepository = resultRepository;
         this.sprintRepository = sprintRepository;
         this.resultMapper = resultMapper;
         this.driverMapper = driverMapper;
+        this.raceRepository = raceRepository;
+        this.driverRepository = driverRepository;
+        this.positionRepository = positionRepository;
     }
 
     /**
@@ -332,6 +345,12 @@ public class ResultService {
         }
 
         List<Result> resultsToSave = this.resultMapper.convertResultsDTOToResults(resultDTOs);
+        Race race = raceRepository.findById(resultDTOs.getFirst().getRace().getId()).orElse(null);
+        if (!ResultBatchValidator.resolveResults(resultDTOs, resultsToSave, race,
+                id -> driverRepository.findById(id).orElse(null),
+                id -> positionRepository.findById(id).orElse(null))) {
+            return ResponseEntity.badRequest().body("El lote de resultados no es valido");
+        }
         resultsToSave.forEach(result -> result.setId(null));
 
         try {

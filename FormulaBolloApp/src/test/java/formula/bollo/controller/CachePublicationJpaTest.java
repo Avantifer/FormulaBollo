@@ -43,6 +43,9 @@ import formula.bollo.model.StatisticsHeadToHeadDTO;
 import formula.bollo.repository.CacheRepository;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.PositionRepository;
 import formula.bollo.service.CacheNotifier;
 import formula.bollo.service.CacheService;
 import formula.bollo.service.ResultService;
@@ -72,9 +75,9 @@ class CachePublicationJpaTest {
             return validator;
         }
         @Bean CacheWebSocketHandler socket() { return mock(CacheWebSocketHandler.class); }
-        @Bean ResultService resultService() {
+        @Bean ResultService resultService(RaceRepository races, DriverRepository drivers, PositionRepository positions) {
             return new ResultService(mock(ResultRepository.class), mock(SprintRepository.class),
-                    mock(ResultMapper.class), mock(DriverMapper.class));
+                    mock(ResultMapper.class), mock(DriverMapper.class), races, drivers, positions);
         }
     }
 

@@ -48,6 +48,8 @@ class TeamInfoBatchQueriesTest {
     @Autowired ConstructorRepository constructors;
     @Autowired ResultRepository results;
     @Autowired SprintRepository sprints;
+    @Autowired RaceRepository races;
+    @Autowired PositionRepository positions;
     @Autowired PenaltyRepository penalties;
     @Autowired ChampionshipRepository championships;
 
@@ -61,7 +63,7 @@ class TeamInfoBatchQueriesTest {
         ResultMapper resultMapper = Mappers.getMapper(ResultMapper.class);
         DriverService driverService = new DriverService(results, championships, penalties, sprints,
                 driverMapper, resultMapper,
-                new ResultService(results, sprints, resultMapper, driverMapper));
+                new ResultService(results, sprints, resultMapper, driverMapper, races, drivers, positions));
         service = new TeamService(results, sprints, drivers, constructors, teams, teamMapper,
                 driverMapper, resultMapper, driverService);
     }

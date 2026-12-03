@@ -17,9 +17,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Sprint;
+import formula.bollo.entity.Race;
 import formula.bollo.mapper.SprintMapper;
 import formula.bollo.model.SprintDTO;
 import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.RaceRepository;
+import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.SprintPositionRepository;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultsVersion;
 import formula.bollo.utils.ResultBatchValidator;
@@ -27,14 +31,22 @@ import formula.bollo.utils.ResultBatchValidator;
 @Service
 public class SprintService {
 
+    private final RaceRepository raceRepository;
+    private final DriverRepository driverRepository;
+    private final SprintPositionRepository sprintPositionRepository;
+
     private SprintRepository sprintRepository;
     private SprintMapper sprintMapper;
     private final ResultsVersionService versions;
 
-    public SprintService(SprintRepository sprintRepository, SprintMapper sprintMapper, ResultsVersionService versions) {
+    public SprintService(SprintRepository sprintRepository, SprintMapper sprintMapper, ResultsVersionService versions,
+            RaceRepository raceRepository, DriverRepository driverRepository, SprintPositionRepository sprintPositionRepository) {
         this.sprintRepository = sprintRepository;
         this.sprintMapper = sprintMapper;
         this.versions = versions;
+        this.raceRepository = raceRepository;
+        this.driverRepository = driverRepository;
+        this.sprintPositionRepository = sprintPositionRepository;
     }
 
     /**
@@ -64,6 +76,12 @@ public class SprintService {
         int raceId = sprintDTOs.getFirst().getRace().getId().intValue();
         versions.requireCurrent(raceId, version, true);
         List<Sprint> sprintsToSave = this.sprintMapper.convertSprintsDTOToSprints(sprintDTOs);
+        Race race = raceRepository.findById(sprintDTOs.getFirst().getRace().getId()).orElse(null);
+        if (!ResultBatchValidator.resolveSprints(sprintDTOs, sprintsToSave, race,
+                id -> driverRepository.findById(id).orElse(null),
+                id -> sprintPositionRepository.findById(id).orElse(null))) {
+            return ResponseEntity.badRequest().body("El lote de sprints no es valido");
+        }
         sprintsToSave.forEach(sprint -> sprint.setId(null));
         try {
             List<Sprint> existingSprints = this.sprintRepository
