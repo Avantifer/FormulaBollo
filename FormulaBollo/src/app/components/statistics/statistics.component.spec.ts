@@ -165,7 +165,7 @@ describe('StatisticsComponent', () => {
               }
             }
             const grid = doc.querySelector<HTMLElement>('.dashboard-grid')!;
-            expect(view.getComputedStyle(grid).gridTemplateColumns.split(' ').length).toBe(width >= 1024 ? 12 : 1);
+            expect(view.getComputedStyle(grid).gridTemplateColumns.split(' ').length).toBe(width >= 1024 ? 12 : width >= 768 ? 2 : 1);
           } finally { frame.remove(); }
         }
       }
