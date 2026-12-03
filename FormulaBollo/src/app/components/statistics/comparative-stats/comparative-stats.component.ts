@@ -11,7 +11,7 @@ import { StatisticsApiService } from '../../../../shared/services/api/statistics
 import { ImageService } from '../../../../shared/services/image.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
 import { environment } from '../../../../environments/environment';
-import { colorsMappings } from '../../../constants';
+import { teamMarkColors } from '../../../constants';
 import { raceCodes } from '../evolution-stats/evolution-stats.charts';
 import { isVacant } from '../general-stats/general-stats.charts';
 import { buildComparisonChart, comparisonMetricLabel, comparisonMetrics, comparisonColors, ComparisonPalette, MUTED_TEAM_WEIGHT, Contender, duelHeadline, teamHeadToHead } from './comparative-stats.helpers';
@@ -68,7 +68,7 @@ export class ComparativeStatsComponent implements OnChanges {
       return {
         id: entity.id, name: entity.name, team: team.name, image: image ? this.images.getImageUrl(image) : '',
         initials: entity.name.split(/\s+/).map(word => word[0]).join('').slice(0, 2).toUpperCase(),
-        rank: 0, color: colorsMappings[team.name] ?? this.palette().soft, stats, cumulative: series?.cumulative ?? []
+        rank: 0, color: teamMarkColors(this.theme.isDarkTheme())[team.name] ?? this.palette().soft, stats, cumulative: series?.cumulative ?? []
       };
     }).filter(entry => !isVacant(entry.name))
       .sort((a, b) => b.stats.totalPoints - a.stats.totalPoints)

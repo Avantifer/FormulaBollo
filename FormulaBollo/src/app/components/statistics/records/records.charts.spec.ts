@@ -2,7 +2,7 @@ import Chart from 'chart.js/auto';
 import { ChartConfiguration, ScriptableContext, TooltipItem } from 'chart.js';
 import { Context } from 'chartjs-plugin-datalabels';
 import { recordsFixture } from '../statistics.fixture';
-import { colorsMappings } from '../../../constants';
+import { teamMarkColors } from '../../../constants';
 import { buildRecordsChart, RECORD_MARKERS, RecordsPalette } from './records.charts';
 
 describe('records charts', () => {
@@ -26,7 +26,7 @@ describe('records charts', () => {
       expect(radius({ dataIndex: 68 } as ScriptableContext<'line'>)).toBe(0);
       expect(radius({ dataIndex: 0 } as ScriptableContext<'line'>)).toBe(0);
     });
-    expect(chart.data.datasets[2].borderColor).toBe(colorsMappings['Ferrari']);
+    expect(chart.data.datasets[2].borderColor).toBe(teamMarkColors(false)['Ferrari']);
     expect(chart.data.datasets[2].borderColor).toBe(chart.data.datasets[3].borderColor);
     expect(new Set(chart.data.datasets.map(dataset => dataset.pointStyle)).size).toBe(5);
     expect(chart.options.animation).toBeFalse();

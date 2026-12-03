@@ -8,7 +8,7 @@ import { StatisticsOverview } from '../../../../shared/models/statistics';
 import { StatisticsApiService } from '../../../../shared/services/api/statistics-api.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
 import { environment } from '../../../../environments/environment';
-import { colorsMappings } from '../../../constants';
+import { teamMarkColors } from '../../../constants';
 import { LINE_DASHES } from '../chart-labels';
 import { isVacant } from '../general-stats/general-stats.charts';
 import { buildEvolutionChart, EvolutionPalette } from './evolution-stats.charts';
@@ -50,7 +50,7 @@ export class EvolutionStatsComponent implements OnChanges {
   protected readonly series = computed(() => this.source()?.series.map(entry => {
     const entity = 'driver' in entry ? entry.driver : entry.team;
     const team = 'driver' in entry ? entry.driver.team.name : entry.team.name;
-    return { id: entity.id, name: entity.name, color: colorsMappings[team] ?? this.palette().soft, cumulative: entry.cumulative };
+    return { id: entity.id, name: entity.name, color: teamMarkColors(this.theme.isDarkTheme())[team] ?? this.palette().soft, cumulative: entry.cumulative };
   }) ?? []);
   protected readonly participants = computed(() => this.series().filter(entry => !isVacant(entry.name))
     .sort((a, b) => (b.cumulative.at(-1) ?? 0) - (a.cumulative.at(-1) ?? 0)));

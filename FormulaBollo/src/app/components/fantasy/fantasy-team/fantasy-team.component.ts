@@ -7,7 +7,7 @@ import { ButtonModule } from 'primeng/button';
 import { ChartModule } from 'primeng/chart';
 import { DialogModule } from 'primeng/dialog';
 import { catchError, defaultIfEmpty, finalize, forkJoin, lastValueFrom, map, Observable, of, Subject, Subscription, takeUntil } from 'rxjs';
-import { colorsMappings, ERROR_PRICE_FETCH, ERROR_RACE_FETCH, getLineChartOptions } from '../../../constants';
+import { teamMarkColors, ERROR_PRICE_FETCH, ERROR_RACE_FETCH, getLineChartOptions } from '../../../constants';
 import { environment } from '../../../../environments/environment';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { FantasyElection } from '../../../../shared/models/fantasyElection';
@@ -589,7 +589,7 @@ export class FantasyTeamComponent implements OnDestroy {
     this.chart.set({ item, tab: 'points', loading: true, points: null, prices: null, best: 0, average: 0, start: 0, max: 0 });
     const points$: Observable<SeriesEntry[]> = isDriver(item) ? this.fantasyApiService.getDriverPoints(item.driver.id) : this.fantasyApiService.getTeamPoints(item.team.id);
     const prices$: Observable<SeriesEntry[]> = isDriver(item) ? this.fantasyApiService.getDriverPrices(item.driver.id) : this.fantasyApiService.getTeamPrices(item.team.id);
-    const color = colorsMappings[this.teamNameOf(item)] || '#888888';
+    const color = teamMarkColors(this.themeService.isDarkTheme())[this.teamNameOf(item)] || '#888888';
     const build = (entries: SeriesEntry[], value: (entry: SeriesEntry) => number): ChartData<'line'> => ({
       labels: entries.map(entry => entry.race.name),
       datasets: [{

@@ -48,6 +48,8 @@
 }
 
 :root {
+  --bottom-nav-height: 60px;
+  --bottom-nav-offset: calc(8px + env(safe-area-inset-bottom, 0px));
   --canvas: #EEF0F2;
   --panel: #FFFFFF;
   --panel-alt: #F6F7F8;
@@ -71,6 +73,12 @@
   --sector-flat: #646D79;
   --warn: #92400E;
   --focus: #E10600;
+}
+
+@media (width < 768px) {
+  html {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + var(--bottom-nav-offset) + 8px);
+  }
 }
 
 .dark {

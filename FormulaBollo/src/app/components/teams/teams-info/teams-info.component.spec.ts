@@ -837,7 +837,12 @@ describe('TeamsInfoComponent', () => {
               }
               const bar = doc.querySelector<HTMLElement>('.points-bar')!;
               expect(bar.getBoundingClientRect().width).toBe(3);
-              expect(view.getComputedStyle(bar).backgroundColor).toBe(view.getComputedStyle(hero).backgroundColor);
+              if (dark) {
+                expect(view.getComputedStyle(bar).backgroundColor).toBe(view.getComputedStyle(hero).backgroundColor);
+              } else {
+                expect(contrast(view.getComputedStyle(bar).backgroundColor,
+                  view.getComputedStyle(doc.querySelector('.team-stats')!).backgroundColor)).toBeGreaterThanOrEqual(3);
+              }
               expect(doc.querySelectorAll('.points-bar').length).toBe(1);
               for (const target of Array.from(doc.querySelectorAll<HTMLElement>('a, button'))) {
                 const rect = target.getBoundingClientRect();

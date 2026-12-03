@@ -40,6 +40,16 @@ export const colorsMappings: { [key: string]: string } = {
   "Kick Sauber": "#52e252"
 };
 
+// Match the 60% brand / 40% black panel marks in teamsColors.scss.
+const lightTeamMarkColors = Object.fromEntries(Object.entries(colorsMappings).map(([team, color]) => [
+  team, '#' + [1, 3, 5].map(offset => Math.round(parseInt(color.slice(offset, offset + 2), 16) * 0.6)
+    .toString(16).padStart(2, '0')).join('')
+]));
+
+export function teamMarkColors(isDarkMode: boolean): { [key: string]: string } {
+  return isDarkMode ? colorsMappings : lightTeamMarkColors;
+}
+
 const CHART_LABEL_COLORS = { light: '#4A525C', dark: '#C3C8CF' };
 const CHART_GRID_COLORS = { light: '#DEE1E5', dark: '#2F353D' };
 

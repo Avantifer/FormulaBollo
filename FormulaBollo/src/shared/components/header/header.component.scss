@@ -93,8 +93,8 @@ button:focus-visible {
   box-sizing: border-box;
   left: 8px;
   right: 8px;
-  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  height: 60px;
+  bottom: var(--bottom-nav-offset);
+  height: var(--bottom-nav-height);
   padding-block: 3px;
   background: var(--pit);
   border: 1px solid rgb(255 255 255 / 0.18);
@@ -143,7 +143,7 @@ button:focus-visible {
     transition: transform 200ms ease-out;
 
     &.header-bottom--hidden {
-      transform: translateY(calc(100% + 8px + env(safe-area-inset-bottom, 0px)));
+      transform: translateY(calc(100% + var(--bottom-nav-offset)));
     }
   }
 

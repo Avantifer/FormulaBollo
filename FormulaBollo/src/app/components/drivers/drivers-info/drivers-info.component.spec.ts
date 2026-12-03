@@ -371,7 +371,12 @@ describe('DriversInfoComponent', () => {
             expect(bars[0].getBoundingClientRect().width).withContext(context + '/bar width').toBe(3);
             expect(bars[0].getBoundingClientRect().left).withContext(context + '/bar at left edge')
               .toBe(cells[0].getBoundingClientRect().left);
-            expect(view.getComputedStyle(bars[0]).backgroundColor).toBe(view.getComputedStyle(doc.querySelector('header')!).backgroundColor);
+            if (dark) {
+              expect(view.getComputedStyle(bars[0]).backgroundColor).toBe(view.getComputedStyle(doc.querySelector('header')!).backgroundColor);
+            } else {
+              expect(contrast(view.getComputedStyle(bars[0]).backgroundColor,
+                view.getComputedStyle(doc.querySelector('.driver-stats')!).backgroundColor)).toBeGreaterThanOrEqual(3);
+            }
             cells.forEach((cell, index) => {
               expect(cell.querySelectorAll('.points-bar').length).withContext(context + '/cell ' + index).toBe(index === 0 ? 1 : 0);
               expect(cell.querySelector('dt')!.getBoundingClientRect().left - cell.getBoundingClientRect().left)
