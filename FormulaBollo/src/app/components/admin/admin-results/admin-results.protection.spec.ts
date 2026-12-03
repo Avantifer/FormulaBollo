@@ -253,7 +253,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       await settle();
       http.expectNone(request => request.method === 'DELETE');
       const confirm = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
-        .find(button => button.textContent?.includes('Borrar todo'));
+        .find(button => button.textContent?.includes('Borrar resultados de'));
       expect(confirm).toBeDefined();
       confirm!.click();
       const deletion = http.expectOne(request => request.method === 'DELETE'

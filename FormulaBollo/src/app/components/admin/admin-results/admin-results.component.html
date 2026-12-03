@@ -8,7 +8,7 @@
 		</div>
 		<div>
 			<label for="race-date" class="block text-sm font-medium mb-2 text-ink-soft">Fecha y Hora de la carrera</label>
-			<p-datepicker [invalid]="submitted() && !raceDate" [pt]="{ pcInputText: { root: { 'aria-invalid': submitted() && !raceDate ? 'true' : undefined, 'aria-describedby': submitted() && !raceDate ? 'result-date-error' : undefined } } }" [(ngModel)]="raceDate" [showTime]="true" showIcon inputId="race-date" class="w-full" />
+			<p-datepicker dateFormat="dd/mm/yy" [invalid]="submitted() && !raceDate" [pt]="{ pcInputText: { root: { 'aria-invalid': submitted() && !raceDate ? 'true' : undefined, 'aria-describedby': submitted() && !raceDate ? 'result-date-error' : undefined } } }" [(ngModel)]="raceDate" [showTime]="true" showIcon inputId="race-date" class="w-full" />
 			@if (submitted() && !raceDate) { <p id="result-date-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner la fecha de la carrera</p> }
 		</div>
 		@if (!isSprint) {
@@ -84,11 +84,11 @@
 				</div>
 			</div>
 		</ng-template>
-		<span class="text-ink-soft block mb-8">¿Estás seguro de que quieres borrar todos los resultados?</span>
+		<span class="text-ink-soft block mb-8">¿Estás seguro de que quieres borrar los resultados de {{ deleteTarget }}?</span>
 		<p-divider />
 		<ng-template #footer>
 			<p-button label="Cancelar" (click)="visible.set(false)" class="flex-1 min-w-0" />
-			<p-button label="Borrar todo" icon="pi pi-trash" (click)="deleteResults()" class="deleteResults flex-1 min-w-0" />
+			<p-button [label]="'Borrar resultados de ' + deleteTarget" icon="pi pi-trash" (click)="deleteResults()" class="deleteResults flex-1 min-w-0" />
 		</ng-template>
 	</p-dialog>
 </div>

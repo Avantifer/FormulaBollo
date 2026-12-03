@@ -78,6 +78,13 @@ describe('AdminResultsComponent', () => {
     expect(input).not.toBeNull();
   });
 
+  it('paints the race date as day/month/year with its time', async () => {
+    component.onRaceChange({ ...race, dateStart: new Date(2025, 2, 16, 14, 30) });
+    await settle();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input#race-date')!;
+    expect(input.value).toBe('16/03/2025 14:30');
+  });
+
   afterEach(() => fixture?.destroy());
 
   async function settle(): Promise<void> {
@@ -348,6 +355,7 @@ describe('AdminResultsComponent', () => {
       expect(fixture.nativeElement.querySelector('p-button.deleteResults')).toBeNull();
       expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
 
+      race.season = { ...race.season, name: 'Temporada de prueba', year: '2025' };
       selectLoadedRace(sprint);
       await settle();
       const deleteButton: HTMLButtonElement = fixture.nativeElement.querySelector('p-button.deleteResults button');
@@ -361,7 +369,10 @@ describe('AdminResultsComponent', () => {
       expect(component.visible()).toBeTrue();
       expect(dialog).not.toBeNull();
       expect(dialog.textContent).toContain('Confirmar Borrado');
-      expect(dialog.textContent).toContain('¿Estás seguro de que quieres borrar todos los resultados?');
+      const target = `la ${sprint ? 'prueba sprint' : 'carrera'} de Carrera A (Temporada de prueba · 2025)`;
+      expect(dialog.textContent).toContain(`¿Estás seguro de que quieres borrar los resultados de ${target}?`);
+      const confirm = dialog.querySelector<HTMLButtonElement>('p-button.deleteResults button')!;
+      expect(confirm.textContent?.trim()).toBe(`Borrar resultados de ${target}`);
     });
   }
 
@@ -682,7 +693,7 @@ describe('AdminResultsComponent', () => {
       const date = root.querySelector<HTMLInputElement>('input#race-date')!;
       expect(date.getAttribute('aria-invalid')).toBe('true');
       date.dispatchEvent(new KeyboardEvent('keydown', { key: '0' }));
-      date.value = '06/02/2026 14:30'; date.dispatchEvent(new Event('input')); date.dispatchEvent(new Event('blur')); await settle();
+      date.value = '02/06/2026 14:30'; date.dispatchEvent(new Event('input')); date.dispatchEvent(new Event('blur')); await settle();
       expect(date.getAttribute('aria-invalid')).not.toBe('true');
       expect(root.textContent).not.toContain('Necesitas poner la fecha de la carrera');
       expect(messages.showWarn).not.toHaveBeenCalled();

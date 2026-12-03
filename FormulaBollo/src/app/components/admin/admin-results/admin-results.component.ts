@@ -66,6 +66,11 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
     this.raceDateToSave = value ?? undefined;
   }
   raceSelected: Race | undefined;
+  get deleteTarget(): string {
+    const season = this.raceSelected?.season;
+    return `la ${this.isSprint ? 'prueba sprint' : 'carrera'} de ${this.raceSelected?.name} (${season?.name}${season?.year ? ' · ' + season.year : ''})`;
+  }
+
   readonly results: WritableSignal<Result[]> = signal<Result[]>([]);
   readonly sprints: WritableSignal<Sprint[]> = signal<Sprint[]>([]);
   driversSelected: (Driver | null)[] = new Array(20).fill(null);

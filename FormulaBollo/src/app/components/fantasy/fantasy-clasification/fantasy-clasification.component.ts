@@ -27,11 +27,12 @@ export class FantasyClasificationComponent {
   private readonly api = inject(FantasyApiService);
   private readonly utils = inject(UtilsService);
   private readonly document = inject(DOCUMENT);
+  private readonly loadAttempt = signal(0);
   private trigger?: HTMLButtonElement;
   readonly seasonSelected = signal<Season | undefined>(undefined);
   readonly raceSelected = signal<Race | undefined>(undefined);
   readonly data = signal<FantasyClasificationDTO | null>(null);
-  readonly loading = signal(false);
+  readonly loading = signal(true);
   readonly failed = signal(false);
   readonly errorMessage = ERROR_FANTASY_POINTS;
   readonly selectedId = signal<number | null | undefined>(undefined);
@@ -75,6 +76,7 @@ export class FantasyClasificationComponent {
     }
     effect(onCleanup => {
       const season = this.seasonSelected();
+      this.loadAttempt();
       if (!season) return;
       this.loading.set(true);
       this.failed.set(false);
@@ -106,6 +108,10 @@ export class FantasyClasificationComponent {
     this.selectedId.set(undefined);
     this.sheetOpen.set(false);
     this.seasonSelected.set(season);
+  }
+
+  retry(): void {
+    this.loadAttempt.update(attempt => attempt + 1);
   }
 
   onRaceChange(race: Race): void {
