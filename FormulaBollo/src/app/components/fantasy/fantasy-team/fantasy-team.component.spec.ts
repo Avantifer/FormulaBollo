@@ -120,10 +120,48 @@ describe('FantasyTeamComponent', () => {
     const request = accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`);
     expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
     expect(resend.disabled).toBeTrue();
-    request.flush('Correo enviado'); await ready();
-    expect(banner?.textContent).toContain('Te hemos enviado un nuevo enlace de confirmación.');
+    expect(request.request.responseType).toBe('text');
+    request.flush('Se enviará el correo de confirmación');
+    accountHttp().expectOne(`${environment.apiUrl}/account/me`).flush({ username: 'ana', emailConfirmed: false });
+    await ready();
+    expect(banner?.textContent).toContain('Se enviará el correo de confirmación');
     expect(resend.disabled).toBeFalse();
     expect(saveButton().disabled).toBeTrue();
+  });
+
+  it('muestra el texto de cuenta confirmada y oculta el aviso al refrescar la cuenta', async () => {
+    await signedIn(false);
+    press(button('Reenviar correo'));
+    accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`).flush('Tu correo ya está confirmado');
+    expect(component.resendMessage()).toBe('Tu correo ya está confirmado');
+    accountHttp().expectOne(`${environment.apiUrl}/account/me`).flush({ username: 'ana', emailConfirmed: true });
+    await ready();
+    expect(root().textContent).not.toContain('Confirma tu correo para poder guardar tu equipo.');
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('Tu correo ya está confirmado');
+    fillTeam();
+    expect(saveButton().disabled).toBeFalse();
+  });
+
+  it('conserva el aviso si falla el refresco tras el reenvío', async () => {
+    await signedIn(false);
+    press(button('Reenviar correo'));
+    accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`).flush('Se enviará el correo de confirmación');
+    accountHttp().expectOne(`${environment.apiUrl}/account/me`).flush('Fallo', { status: 500, statusText: 'Error' });
+    await ready();
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('Se enviará el correo de confirmación');
+    expect(component.emailConfirmed()).toBeFalse();
+  });
+
+  it('muestra el mensaje del servidor en un 503 y permite reintentar', async () => {
+    await signedIn(false);
+    press(button('Reenviar correo'));
+    const message = 'No se ha podido programar el correo. Inténtalo más tarde';
+    accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`)
+      .flush(message, { status: 503, statusText: 'Service Unavailable' });
+    await ready();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(button('Reenviar correo').disabled).toBeFalse();
+    expect(component.emailConfirmed()).toBeFalse();
   });
 
   for (const status of [429, 500]) {

@@ -141,6 +141,9 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   cuentas que existían al aplicar V005 quedan confirmadas.
 - **Eliminar la cuenta (requiere V005).** `DELETE /account/me` recibe `{"currentPassword": "..."}` con la sesión y
   anonimiza la cuenta (ver `RETENCION.md`). Las cuentas de administrador no se pueden eliminar así.
+- **Reenvío de confirmación.** `POST /account/resendConfirmation` responde `200` «Se enviará el correo de
+  confirmación», `200` «Tu correo ya está confirmado» o `503` si la cola de correo está llena (no gasta reenvío). El
+  frontend muestra el texto del servidor: despliega backend y frontend a la vez.
 - El frontend pide la temporada actual a `GET /seasons/actual` al arrancar. Si la petición falla o la temporada
   configurada no existe en `season`, usa el valor de reserva de `src/environments/environment*.ts`.
 
