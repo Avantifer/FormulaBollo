@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Race;
@@ -15,8 +17,10 @@ import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultsVersion;
 import formula.bollo.utils.ResultBatchValidator;
 import jakarta.persistence.EntityManager;
+import lombok.extern.log4j.Log4j2;
 
 @Service
+@Log4j2
 public class RaceCloseService {
     private final ResultService resultService;
     private final RaceService raceService;
@@ -57,9 +61,20 @@ public class RaceCloseService {
         completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue()));
         ResponseEntity<String> prices = fantasyPriceService.saveDriverTeamPrices(race.getId().intValue());
         completeStep(prices);
-        return ResponseEntity.ok().headers(Constants.HEADERS_TEXT_PLAIN)
+        ResponseEntity<String> response = ResponseEntity.ok().headers(Constants.HEADERS_TEXT_PLAIN)
                 .header(ResultsVersion.HEADER, versions.current(race.getId().intValue(), false))
                 .body("Carrera cerrada correctamente. " + prices.getBody());
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            Long raceId = race.getId();
+            int resultCount = request.results().size();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    log.info("Carrera cerrada: raceId={}, resultados={}", raceId, resultCount);
+                }
+            });
+        }
+        return response;
     }
 
     @Transactional

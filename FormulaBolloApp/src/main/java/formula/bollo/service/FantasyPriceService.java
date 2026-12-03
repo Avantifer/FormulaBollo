@@ -303,7 +303,8 @@ public class FantasyPriceService {
                 return row;
             }).toList());
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo");
+            log.warn("Conflict saving admin Fantasy prices race={}", raceId, ex);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo", ex);
         }
         return new ResponseEntity<>("Precios guardados para " + race.getName(), Constants.HEADERS_TEXT_PLAIN, HttpStatus.OK);
     }
@@ -363,7 +364,7 @@ public class FantasyPriceService {
         List<FantasyPriceDriver> fantasyDriversPrevious = this.fantasyPriceDriverRepository.findByRaceId(nextRaceId);
         List<FantasyPriceDriver> fantasyPricesDriver = this.createDriversPrices(results, nextRace.get());
         if (fantasyPricesDriver.isEmpty()) {
-            log.error("Hubo un problema con los precios");
+            log.error("Hubo un problema con los precios para la carrera {}", raceId);
             return new ResponseEntity<>("Debes guardar resultados y puntos antes de calcular precios para la carrera " + race.getName(),
                     Constants.HEADERS_TEXT_PLAIN, HttpStatusCode.valueOf(422));
         }
@@ -401,8 +402,9 @@ public class FantasyPriceService {
             fantasyPriceDriverRepository.saveAllAndFlush(fantasyPricesDriver);
             fantasyPriceTeamRepository.saveAllAndFlush(fantasyPricesTeam);
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict calculating Fantasy prices race={}", raceId, ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo");
+                    "Otro guardado simultáneo ha modificado los precios. Vuelve a intentarlo", ex);
         }
 
         return new ResponseEntity<>("Precios guardados correctamente. Se han conservado " + kept + " precios manuales.", Constants.HEADERS_TEXT_PLAIN,

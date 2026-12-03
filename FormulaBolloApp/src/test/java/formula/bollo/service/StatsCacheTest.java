@@ -23,6 +23,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -296,6 +298,26 @@ class StatsCacheTest {
         assertSame(records, statisticsController.getRecords());
         verifyNoInteractions(transactionManager, resultRepository, raceRepository, driverRepository,
                 penaltyRepository, sprintRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"overview", "headToHead"})
+    void statisticsCacheMissStartsOneReadOnlyTransactionAndHitStartsNone(String endpoint) {
+        cacheNotifier.publish();
+        clearInvocations(transactionManager, resultRepository);
+
+        java.util.function.Supplier<Object> read = endpoint.equals("overview")
+                ? () -> statisticsController.getOverview(51)
+                : () -> statisticsController.getHeadToHead(51, "Ana", "Bea");
+        Object response = read.get();
+        var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        verify(transactionManager).getTransaction(definition.capture());
+        assertTrue(definition.getValue().isReadOnly());
+        verify(resultRepository).findForStatistics(51);
+
+        clearInvocations(transactionManager, resultRepository);
+        assertSame(response, read.get());
+        verifyNoInteractions(transactionManager, resultRepository);
     }
 
     @Test

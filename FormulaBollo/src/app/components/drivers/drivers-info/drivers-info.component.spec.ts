@@ -75,6 +75,34 @@ describe('DriversInfoComponent', () => {
     fixture.detectChanges();
   }
 
+  it('reports standings errors, recovers on publication and clears the notice on season change', () => {
+    const error = new Error('standings unavailable');
+    const log = spyOn(console, 'error');
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    const request = spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(throwError(() => error));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const season = new Season(3, 'Temporada', 3);
+    component['onSeasonChange'](season);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('No se pudo cargar el puesto en el campeonato');
+    expect(log).toHaveBeenCalledWith(error);
+    request.and.returnValue(of([driverPointsFixture]));
+    TestBed.inject(CacheService).retryRefresh();
+    fixture.detectChanges();
+    expect(component['championshipPosition']()?.position).toBe(1);
+    expect(fixture.nativeElement.textContent).not.toContain('No se pudo cargar el puesto en el campeonato');
+    request.and.returnValue(throwError(() => error));
+    component['onSeasonChange'](season);
+    component['onSeasonChange'](new Season(0, 'Total', 0));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('No se pudo cargar el puesto en el campeonato');
+    request.and.returnValue(of([]));
+    component['onSeasonChange'](season);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('No se pudo cargar el puesto en el campeonato');
+  });
+
   it('renders absent best and average positions as dashes', () => {
     render({ ...info, bestPosition: null, averagePosition: null, racesFinished: 0 });
     const stats = Array.from(fixture.nativeElement.querySelectorAll('.secondary-stats .stat') as NodeListOf<HTMLElement>);
@@ -840,12 +868,14 @@ describe('DriversInfoComponent team history and classification', () => {
     });
   }
 
-  it('silently omits the classification cell after a standings failure', () => {
+  it('keeps the profile and explains a standings failure', () => {
+    handleError.and.callThrough();
     points.and.returnValue(throwError(() => 'offline'));
     select(season1);
     expect(fixture.nativeElement.querySelector('.classification-stat')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.key-stats > .stat').length).toBe(4);
-    expect(handleError).not.toHaveBeenCalled();
+    expect(handleError).toHaveBeenCalledWith('No se pudo cargar el puesto en el campeonato', 'offline');
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('No se pudo cargar el puesto en el campeonato');
     expect(fixture.nativeElement.querySelectorAll('.key-stats .points-bar').length).toBe(1);
     expect(fixture.nativeElement.querySelector('.key-stats').firstElementChild.querySelector('.points-bar')).not.toBeNull();
     expect(teamLinks().length).toBe(1);

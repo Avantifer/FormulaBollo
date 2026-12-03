@@ -91,6 +91,43 @@ class AccountServiceTest {
     }
 
     @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void rejectedConfirmationLogsOnlyTheAccountId(CapturedOutput output) {
+        account = new Account(179L, "ana", "hash", 0, "private@example.com", false, null, 0, 0);
+        when(accountRepository.findByUsername("ana")).thenReturn(java.util.List.of(account));
+        when(accountRepository.claimConfirmationResend(179L)).thenReturn(1);
+        ReflectionTestUtils.setField(accountService, "recoveryMailExecutor", (java.util.concurrent.Executor) task -> {
+            throw new java.util.concurrent.RejectedExecutionException("private@example.com http://localhost/secret");
+        });
+        accountService.resendConfirmation(() -> "ana", "session", "192.0.2.1");
+        assertTrue(output.getAll().contains("Cola de confirmacion llena; no se ha programado el correo: cuenta=179"), output.getAll());
+        assertFalse(output.getAll().contains("private@example.com"), output.getAll());
+        assertFalse(output.getAll().contains("http://localhost/secret"), output.getAll());
+        verifyNoInteractions(jwtConfig, emailService);
+    }
+
+    @Test
+    void executorRejectionPreservesRegistrationAndRecoveryResponses() {
+        ReflectionTestUtils.setField(accountService, "recoveryMailExecutor", (java.util.concurrent.Executor) task -> {
+            throw new java.util.concurrent.RejectedExecutionException("queue full");
+        });
+        when(jwtConfig.generateToken(any())).thenReturn("session-token");
+        var registration = accountService.register(
+                new AccountDTO(null, "ana", "password", 0, "private@example.com", 0), "192.0.2.1");
+        assertEquals(200, registration.getStatusCode().value());
+        assertEquals("session-token", registration.getBody());
+
+        account = new Account(179L, "ana", "hash", 0, "private@example.com", false, null, 0, 0);
+        when(accountRepository.findByEmail("private@example.com")).thenReturn(java.util.List.of(account));
+        var existing = accountService.recoverPassword("private@example.com", "192.0.2.2");
+        var unknown = accountService.recoverPassword("unknown@example.com", "192.0.2.2");
+        assertEquals(200, existing.getStatusCode().value());
+        assertEquals("Si el correo está registrado, recibirás un mensaje con el enlace para recuperar la contraseña", existing.getBody());
+        assertEquals(existing, unknown);
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
     void registrationNormalizesAZeroIdReturnedByTheMapper() {
         AccountDTO input = new AccountDTO(0L, "ana", "password", 0, "ana@example.com", 0);
         Account mapped = new Account(0L, "ana", "password", 0, "ana@example.com", true, null, 0, 0);

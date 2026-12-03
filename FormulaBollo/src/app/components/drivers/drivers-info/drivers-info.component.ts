@@ -5,7 +5,7 @@ import { SelectSeasonsComponent } from "../../../../shared/components/select-sea
 import { Season } from '../../../../shared/models/season';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
-import { catchError, distinctUntilChanged, map, of, Subject, Subscription, takeUntil } from 'rxjs';
+import { catchError, distinctUntilChanged, map, repeat, Subject, Subscription, takeUntil } from 'rxjs';
 import { DriverInfo } from '../../../../shared/models/driverInfo';
 import { ERROR_DRIVER_INFO_FETCH } from '../../../constants';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
@@ -48,6 +48,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
   protected driverInfo: WritableSignal<DriverInfo | undefined> = signal<DriverInfo | undefined>(undefined);
   private readonly teamHistory = signal<DriverTeamHistoryEntry[]>([]);
   private readonly standings = signal<DriverPoints[]>([]);
+  protected readonly standingsError = signal(false);
   protected readonly headerTeams = computed(() => {
     const currentTeam = this.driverInfo()?.driver.team;
     const season = this.selectedSeasonNumber();
@@ -108,9 +109,17 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
     ).subscribe(history => this.teamHistory.set(history));
     if (seasonNumber !== 0) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.resultApiService.getAllDriverPoints(seasonNumber)).pipe(
-        takeUntil(this.destroy$),
-        catchError(() => of([]))
-      ).subscribe(standings => this.standings.set(standings));
+        catchError(error => {
+          this.standingsError.set(true);
+          return this.utilsService.handleError<DriverPoints[]>('No se pudo cargar el puesto en el campeonato', error);
+        }),
+        // A first-load failure must still allow the next publication to reload the view.
+        repeat({ delay: () => this.cache.screenDataOutdated$ }),
+        takeUntil(this.destroy$)
+      ).subscribe(standings => {
+        this.standingsError.set(false);
+        this.standings.set(standings);
+      });
     }
     void this.router.navigate([], {
       relativeTo: this.activatedRoute,
@@ -125,6 +134,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
     this.standingsSubscription?.unsubscribe();
     if (clearHistory) this.teamHistory.set([]);
     this.standings.set([]);
+    this.standingsError.set(false);
   }
 
   private _getInfoByDriverName(seasonNumber: number): void {

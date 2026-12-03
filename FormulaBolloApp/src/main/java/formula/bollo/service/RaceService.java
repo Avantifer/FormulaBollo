@@ -54,6 +54,10 @@ public class RaceService {
         if (raceDTO.getName() == null || raceDTO.getName().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre de la carrera es obligatorio");
         }
+        if (raceDTO.getName().length() > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El nombre de la carrera no puede superar los 50 caracteres");
+        }
         Season season = this.seasonRepository.findByNumber(raceDTO.getSeason().getNumber());
 
         if (season == null) {
@@ -86,8 +90,9 @@ public class RaceService {
 
             return new ResponseEntity<>("La carrera se ha actualizado correctamente", HttpStatusCode.valueOf(200));
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict saving race={}", raceDTO.getId(), ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ya existe una carrera con ese nombre en la temporada o hay otro guardado simultáneo");
+                    "Ya existe una carrera con ese nombre en la temporada o hay otro guardado simultáneo", ex);
         }
     }
 }

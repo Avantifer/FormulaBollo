@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core';
-import { catchError, defer, EMPTY, finalize, Observable, of, race, shareReplay, startWith, Subject, switchMap, throwError, take, tap, timer } from 'rxjs';
+import { Injectable, signal } from '@angular/core';
+import { catchError, defer, EMPTY, finalize, Observable, of, race, retry, shareReplay, startWith, Subject, switchMap, throwError, take, tap, timer } from 'rxjs';
 
 const CACHE_SCHEMA = 2;
 
@@ -11,6 +11,9 @@ export class CacheService {
   private readonly persistedKeys = new Set<string>();
   private readonly screenDataOutdated = new Subject<void>();
   readonly screenDataOutdated$ = this.screenDataOutdated.asObservable();
+  private readonly failedViews = new Set<symbol>();
+  private readonly stale = signal(false);
+  readonly dataStale = this.stale.asReadonly();
   private versionCheckSettled = false;
   private readonly versionCheckFinished = new Subject<void>();
   private readonly inFlight = new Map<string, Observable<unknown>>();
@@ -88,15 +91,36 @@ export class CacheService {
   refreshOnPublish<T>(request: (refresh: boolean) => Observable<T>): Observable<T> {
     return defer(() => {
       let loaded = false;
+      const view = Symbol();
+      const clearFailure = () => {
+        this.failedViews.delete(view);
+        this.stale.set(this.failedViews.size > 0);
+      };
       return this.screenDataOutdated$.pipe(
         startWith(undefined),
         switchMap(() => defer(() => request(loaded)).pipe(
-          tap(() => loaded = true),
+          tap({
+            next: () => { loaded = true; clearFailure(); },
+            error: error => { if (loaded) console.error(error); }
+          }),
+          retry({ count: 3, delay: (error, attempt) => loaded
+            ? timer(1000 * 2 ** attempt)
+            : throwError(() => error) }),
           // Until data arrives, preserve first-load error handling even after a publication.
-          catchError(error => loaded ? EMPTY : throwError(() => error))
-        ))
+          catchError(error => {
+            if (!loaded) return throwError(() => error);
+            this.failedViews.add(view);
+            this.stale.set(true);
+            return EMPTY;
+          })
+        )),
+        finalize(clearFailure)
       );
     });
+  }
+
+  retryRefresh(): void {
+    this.screenDataOutdated.next();
   }
 
   getOrLoad<T>(key: string, request: () => Observable<T>): Observable<T> {

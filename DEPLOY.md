@@ -141,6 +141,9 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   cuentas que existían al aplicar V005 quedan confirmadas.
 - **Eliminar la cuenta (requiere V005).** `DELETE /account/me` recibe `{"currentPassword": "..."}` con la sesión y
   anonimiza la cuenta (ver `RETENCION.md`). Las cuentas de administrador no se pueden eliminar así.
+- **Reenvío de confirmación.** `POST /account/resendConfirmation` responde `200` «Se enviará el correo de
+  confirmación», `200` «Tu correo ya está confirmado» o `503` si la cola de correo está llena (no gasta reenvío). El
+  frontend muestra el texto del servidor: despliega backend y frontend a la vez.
 - El frontend pide la temporada actual a `GET /seasons/actual` al arrancar. Si la petición falla o la temporada
   configurada no existe en `season`, usa el valor de reserva de `src/environments/environment*.ts`.
 
@@ -402,6 +405,13 @@ alterar tablas).
 - [ ] **`jwt.secret` de 32 bytes o más.** La aplicación ya no arranca con un secreto más corto (antes arrancaba y
       cada login daba 500).
 - [ ] **Logs.** Se conservan 30 días (antes 5) y los saltos de línea de los mensajes se sustituyen por un espacio.
+- [ ] **Publica una versión de caché nueva** (lo último de este paso, con la aplicación todavía parada). Hazlo en cada
+      despliegue y tras cualquier SQL a mano: los navegadores solo vacían su caché cuando cambia este número, y sin
+      subirlo siguen pintando las cifras antiguas.
+      `mariadb <bd> -e "INSERT INTO cache (name, version) VALUES ('general_cache', 1) ON DUPLICATE KEY UPDATE version = version + 1; SELECT name, version FROM cache;"`
+      La aplicación lee el número al arrancar. No necesita token de administrador.
+- [ ] **Espera de conexión a la base.** El valor por defecto baja de 30 s a 5 s (`DB_CONNECTION_TIMEOUT_MS`). Si el
+      servidor ya define esa variable o `spring.datasource.hikari.connection-timeout`, manda el valor del servidor.
 
 ### Instalar y publicar (solo cuando todo lo anterior está hecho)
 
@@ -489,6 +499,10 @@ Con la aplicación parada y los reinicios del cron desactivados (paso 3):
 3. **Jar y unidad:** copia `bollo-1.0.0.jar.anterior` sobre `bollo-1.0.0.jar`, restaura la línea `ExecStart`
    anterior, `systemctl daemon-reload` y arranca (ese jar lleva el perfil dentro).
 4. Vuelve a activar los reinicios del cron.
+
+Si la vuelta atrás cambia datos (scripts de abajo o una copia restaurada), sube la versión de caché como en el paso 3
+antes de arrancar. Tras restaurar una copia el número puede coincidir con uno que los navegadores ya tienen: súbelo por
+encima del que había antes de restaurar.
 
 Resto de scripts:
 

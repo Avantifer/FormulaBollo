@@ -65,7 +65,7 @@ public class FantasyPointsService {
         List<FantasyPointsDriver> fantasyPointsDriver = this.createDriversPoints(results);
 
         if (fantasyPointsDriver.isEmpty()) {
-            log.error("Hubo un problema con los puntos");
+            log.error("Hubo un problema con los puntos para la carrera {}", raceId);
             return new ResponseEntity<>("Hubo un problema con los puntos. Contacte con el administrador",
                     Constants.HEADERS_TEXT_PLAIN, HttpStatusCode.valueOf(422));
         }
@@ -82,8 +82,9 @@ public class FantasyPointsService {
             fantasyPointsDriverRepository.saveAllAndFlush(fantasyPointsDriver);
             fantasyPointsTeamRepository.saveAllAndFlush(fantasyPointsTeams);
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict saving Fantasy points race={}", raceId, ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Otro guardado simultáneo ha modificado los puntos. Vuelve a intentarlo");
+                    "Otro guardado simultáneo ha modificado los puntos. Vuelve a intentarlo", ex);
         }
 
         return new ResponseEntity<>("Puntos guardados correctamente", Constants.HEADERS_TEXT_PLAIN,

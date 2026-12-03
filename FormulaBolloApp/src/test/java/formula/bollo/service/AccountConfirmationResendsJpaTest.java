@@ -11,6 +11,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -177,6 +178,52 @@ class AccountConfirmationResendsJpaTest {
 
     private int persistedResends() {
         return jdbc.queryForObject("SELECT confirmation_resends FROM account WHERE username = 'ana'", Integer.class);
+    }
+
+    @Test
+    void confirmedAccountReturnsItsStatusWithoutSchedulingOrConsumingAResend() {
+        jdbc.update("UPDATE account SET email_confirmed = 1 WHERE username = 'ana'");
+        var response = service.resendConfirmation(() -> "ana", "session", "192.0.2.1");
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody()).isEqualTo("Tu correo ya está confirmado");
+        assertThat(persistedResends()).isZero();
+        verifyNoInteractions(mail);
+    }
+
+    @Test
+    void acceptedResendOnlyPromisesScheduling() {
+        var response = service.resendConfirmation(() -> "ana", "session", "192.0.2.1");
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody()).isEqualTo("Se enviará el correo de confirmación");
+        assertThat(persistedResends()).isEqualTo(1);
+    }
+
+    @Test
+    void executorRejectionReturnsUnavailable() {
+        rejectMail();
+        var response = service.resendConfirmation(() -> "ana", "session", "192.0.2.1");
+        assertThat(response.getStatusCode().value()).isEqualTo(503);
+        assertThat(response.getBody()).isEqualTo("No se ha podido programar el correo. Inténtalo más tarde");
+        verifyNoInteractions(mail);
+    }
+
+    @Test
+    void executorRejectionRestoresTheLastResendSoItCanBeRetried() {
+        jdbc.update("UPDATE account SET confirmation_resends = 4 WHERE username = 'ana'");
+        rejectMail();
+        service.resendConfirmation(() -> "ana", "session", "192.0.2.1");
+        assertThat(persistedResends()).isEqualTo(4);
+        service = freshService();
+        assertThat(service.resendConfirmation(() -> "ana", "session", "192.0.2.2")
+                .getStatusCode().value()).isEqualTo(200);
+        assertThat(persistedResends()).isEqualTo(5);
+        verify(mail).sendSimpleMessage(eq("ana@example.com"), anyString(), anyString());
+    }
+
+    private void rejectMail() {
+        ReflectionTestUtils.setField(service, "recoveryMailExecutor", (Executor) task -> {
+            throw new RejectedExecutionException("queue full");
+        });
     }
 
     private AccountService freshService() {

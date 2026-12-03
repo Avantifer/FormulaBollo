@@ -12,6 +12,9 @@
 				<li class="flex items-center gap-4"><span class="step grid h-8 w-8 shrink-0 place-items-center rounded-row border border-rule font-display text-lg font-semibold">03</span><p>Suma los <strong>puntos reales de cada carrera</strong></p></li>
 			</ol>
 		</section>
+		@if (podiumError()) {
+			<p role="status" class="mt-auto text-sm">No se pudo cargar el podio</p>
+		}
 		@if (podium().length) {
 			<section class="podium mt-auto hidden overflow-hidden rounded-panel border border-rule bg-panel-alt md:block" aria-labelledby="auth-podium">
 				<h3 id="auth-podium" class="px-[18px] py-4 font-display text-xl font-semibold uppercase">Podio · Temporada {{ season()?.data?.season }}</h3>

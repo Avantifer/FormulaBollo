@@ -28,6 +28,12 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
             + "WHERE a.id = :id AND a.confirmationResends < 5 AND a.emailConfirmed = false AND a.deletedAt IS NULL")
     int claimConfirmationResend(Long id);
 
+    @Modifying
+    @Transactional
+    @Query("UPDATE Account a SET a.confirmationResends = a.confirmationResends - 1 "
+            + "WHERE a.id = :id AND a.confirmationResends > 0")
+    int releaseConfirmationResend(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a WHERE a.username = :username")
     List<Account> findByUsernameForUpdate(String username);

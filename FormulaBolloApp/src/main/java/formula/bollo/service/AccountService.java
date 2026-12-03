@@ -287,15 +287,17 @@ public class AccountService {
         List<Account> accounts = accountRepository.findByUsername(principal.getName());
         if (accounts.isEmpty() || accounts.getFirst().getDeletedAt() != null) return ResponseEntity.status(403).build();
         Account account = accounts.getFirst();
-        if (!account.isEmailConfirmed()) {
-            ResponseEntity<String> limited = attemptLimiter.recovery(account.getEmail(), remoteAddress);
-            if (limited != null) return limited;
-            if (accountRepository.claimConfirmationResend(account.getId()) != 1) {
-                return ResponseEntity.status(429).body("Has alcanzado el límite de reenvíos de confirmación");
-            }
-            scheduleEmail(accountMapper.accountToAccountDTO(account), true);
+        if (account.isEmailConfirmed()) return ResponseEntity.ok("Tu correo ya está confirmado");
+        ResponseEntity<String> limited = attemptLimiter.recovery(account.getEmail(), remoteAddress);
+        if (limited != null) return limited;
+        if (accountRepository.claimConfirmationResend(account.getId()) != 1) {
+            return ResponseEntity.status(429).body("Has alcanzado el límite de reenvíos de confirmación");
         }
-        return ResponseEntity.ok("Te hemos enviado el correo de confirmación");
+        if (!scheduleEmail(accountMapper.accountToAccountDTO(account), true)) {
+            accountRepository.releaseConfirmationResend(account.getId());
+            return ResponseEntity.status(503).body("No se ha podido programar el correo. Inténtalo más tarde");
+        }
+        return ResponseEntity.ok("Se enviará el correo de confirmación");
     }
 
     /**
@@ -403,11 +405,14 @@ public class AccountService {
         return validPassword(password) && !password.isBlank() && password.length() >= 8;
     }
 
-    private void scheduleEmail(AccountDTO accountDTO, boolean confirmation) {
+    private boolean scheduleEmail(AccountDTO accountDTO, boolean confirmation) {
         try {
             recoveryMailExecutor.execute(() -> sendEmail(accountDTO, confirmation));
+            return true;
         } catch (RejectedExecutionException exception) {
-            log.warn("Cola de {} llena; no se ha programado el correo", confirmation ? "confirmacion" : "recuperacion");
+            log.warn("Cola de {} llena; no se ha programado el correo: cuenta={}",
+                    confirmation ? "confirmacion" : "recuperacion", accountDTO.getId());
+            return false;
         }
     }
 

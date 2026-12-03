@@ -118,7 +118,11 @@ public class WebSocketConfig implements WebSocketConfigurer {
     public void handleTransportError(@NonNull WebSocketSession session, @NonNull Throwable exception) {
       ClientSession client = sessions.remove(session.getId());
       if (client != null) executor.execute(() -> close(client, CloseStatus.SERVER_ERROR));
-      log.error("Error de transporte en la sesión", exception);
+      if (exception instanceof IOException) {
+        if (client != null) log.debug("Cliente desconectado de la sesión WebSocket");
+      } else {
+        log.error("Error de transporte en la sesión", exception);
+      }
     }
 
     @Override

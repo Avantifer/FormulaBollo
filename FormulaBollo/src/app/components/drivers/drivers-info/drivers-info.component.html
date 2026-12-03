@@ -42,6 +42,9 @@
 				}
 			</header>
 			<section class="driver-stats overflow-hidden rounded-b-panel border border-rule bg-panel text-ink" aria-label="Estadísticas del piloto">
+				@if (standingsError()) {
+					<p role="status" class="p-4 text-sm">No se pudo cargar el puesto en el campeonato</p>
+				}
 				<dl class="key-stats m-0 grid grid-cols-2 md:grid-cols-4" [class.has-classification]="!!championshipPosition()">
 					@if (championshipPosition(); as ranking) {
 						<div class="stat classification-stat relative min-w-0 p-4 sm:p-6">

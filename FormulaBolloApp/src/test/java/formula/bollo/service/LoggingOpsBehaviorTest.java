@@ -226,18 +226,112 @@ class LoggingOpsBehaviorTest {
         var handler = new WebSocketConfig.CacheWebSocketHandler(cache);
         WebSocketSession session = mock(WebSocketSession.class);
         when(session.getId()).thenReturn("transport-session");
-        IOException failure = new IOException();
+        RuntimeException failure = new IllegalStateException();
 
         handler.handleTransportError(session, failure);
 
         assertTrue(events.list.stream().anyMatch(event -> event.getLevel() == Level.ERROR
                 && event.getThrowableProxy() != null
-                && event.getThrowableProxy().getClassName().equals(IOException.class.getName())
+                && event.getThrowableProxy().getClassName().equals(IllegalStateException.class.getName())
                 && event.getThrowableProxy().getMessage() == null
                 && java.util.Arrays.equals(failure.getStackTrace(),
                         java.util.Arrays.stream(event.getThrowableProxy().getStackTraceElementProxyArray())
                                 .map(ch.qos.logback.classic.spi.StackTraceElementProxy::getStackTraceElement)
                                 .toArray(StackTraceElement[]::new))), renderedLogs());
+    }
+
+    @Test
+    void clientDisconnectLogsDebugOnlyOnceWhileSessionIsTracked() throws Exception {
+        logger.setLevel(Level.DEBUG);
+        CacheService cache = mock(CacheService.class);
+        when(cache.getCurrentVersion()).thenReturn(1);
+        var handler = new WebSocketConfig.CacheWebSocketHandler(cache, Runnable::run,
+                java.time.Clock.systemUTC(), 20);
+        WebSocketSession session = mock(WebSocketSession.class);
+        when(session.getId()).thenReturn("transport-session");
+        when(session.isOpen()).thenReturn(true);
+        handler.afterConnectionEstablished(session);
+        events.list.clear();
+
+        handler.handleTransportError(session, new IOException());
+        handler.handleTransportError(session, new IOException());
+
+        assertEquals(1, events.list.size(), renderedLogs());
+        assertEquals(Level.DEBUG, events.list.getFirst().getLevel());
+        assertNull(events.list.getFirst().getThrowableProxy());
+        verify(session, times(1)).close(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void closeLogsSummaryOnlyAfterCommit(boolean rollback) {
+        var service = closeService(200);
+        closeTransaction().executeWithoutResult(status -> {
+            assertEquals(200, service.closeRace(closeRequest(), "version").getStatusCode().value());
+            assertTrue(events.list.isEmpty(), "No close log before commit");
+            if (rollback) status.setRollbackOnly();
+        });
+        if (rollback) {
+            assertTrue(events.list.isEmpty(), renderedLogs());
+        } else {
+            assertEquals(1, events.list.size(), renderedLogs());
+            assertEquals(Level.INFO, events.list.getFirst().getLevel());
+            assertBatchSummary("ResultDTO", "8601", "8602");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 409, 500})
+    void failedCloseDoesNotLogSuccess(int status) {
+        var service = closeService(status);
+        var error = assertThrows(ResponseStatusException.class, () -> closeTransaction().executeWithoutResult(
+                transaction -> service.closeRace(closeRequest(), "version")));
+        assertEquals(status, error.getStatusCode().value());
+        assertTrue(events.list.isEmpty(), renderedLogs());
+    }
+
+    private org.springframework.transaction.support.TransactionTemplate closeTransaction() {
+        return new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
+                    @Override
+                    protected Object doGetTransaction() { return new Object(); }
+                    @Override
+                    protected void doBegin(Object transaction, org.springframework.transaction.TransactionDefinition definition) { }
+                    @Override
+                    protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) { }
+                    @Override
+                    protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) { }
+                });
+    }
+
+    private RaceCloseDTO closeRequest() {
+        RaceDTO race = race();
+        var season = new SeasonDTO(1L, "Season", 1, "2042");
+        race.setSeason(season);
+        DriverDTO first = driver();
+        first.setId(1L);
+        first.setSeason(season);
+        DriverDTO second = driver();
+        second.setId(2L);
+        second.setSeason(season);
+        return new RaceCloseDTO(race, List.of(new ResultDTO(8601L, race, first, null, 0, 0),
+                new ResultDTO(8602L, race, second, null, 0, 0)));
+    }
+
+    private RaceCloseService closeService(int priceStatus) {
+        var results = mock(ResultService.class);
+        var races = mock(RaceService.class);
+        var points = mock(FantasyPointsService.class);
+        var prices = mock(FantasyPriceService.class);
+        var entityManager = mock(jakarta.persistence.EntityManager.class);
+        var storedRace = new formula.bollo.entity.Race();
+        storedRace.setSeason(new formula.bollo.entity.Season(1L, "Season", 1, 2042));
+        when(entityManager.find(formula.bollo.entity.Race.class, 7341L)).thenReturn(storedRace);
+        when(results.saveResults(any())).thenReturn(ResponseEntity.ok("saved"));
+        when(races.saveRace(any())).thenReturn(ResponseEntity.ok("saved"));
+        when(points.saveDriverTeamPoints(7341)).thenReturn(ResponseEntity.ok("saved"));
+        when(prices.saveDriverTeamPrices(7341)).thenReturn(ResponseEntity.status(priceStatus).body("prices"));
+        return new RaceCloseService(results, races, points, prices, entityManager, mock(ResultsVersionService.class));
     }
 
     @Test

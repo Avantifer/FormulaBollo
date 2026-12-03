@@ -1,7 +1,6 @@
 package formula.bollo.controller;
 
 import org.springframework.http.MediaType;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,7 +35,6 @@ public class StatisticsController {
     }
 
     @Operation(summary = Constants.STATISTICS_HEAD_TO_HEAD_SUMMARY, tags = Constants.TAG_STATISTICS)
-    @Transactional(readOnly = true)
     @GetMapping(path = "/headToHead", produces = MediaType.APPLICATION_JSON_VALUE)
     public StatisticsHeadToHeadDTO getHeadToHead(@RequestParam Integer season,
             @RequestParam String a, @RequestParam String b) {
@@ -47,7 +45,6 @@ public class StatisticsController {
     }
 
     @Operation(summary = Constants.STATISTICS_OVERVIEW_SUMMARY, tags = Constants.TAG_STATISTICS)
-    @Transactional(readOnly = true)
     @GetMapping(path = "/overview", produces = MediaType.APPLICATION_JSON_VALUE)
     public StatisticsOverviewDTO getOverview(@RequestParam Integer season) {
         validator.validateSeason(season);

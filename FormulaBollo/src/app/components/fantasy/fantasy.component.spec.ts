@@ -293,18 +293,75 @@ describe('FantasyComponent', () => {
     });
   }
 
-  it('S40 failed publication refresh keeps the existing classification and calendar', () => {
-    create(); const cache = TestBed.inject(CacheService); cache.updateVersion(10); load();
-    const before = root().querySelector('table')?.textContent;
-    const calendar = root().querySelector('ol[aria-label="Próximas carreras"]')?.textContent;
-    cache.updateVersion(11);
-    http.expectOne(r => r.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
-    http.expectOne(r => r.url.endsWith('/fantasy/clasification')).flush('offline', { status: 503, statusText: 'Unavailable' });
-    http.expectOne(r => r.url.endsWith('/races/all')).flush('offline', { status: 503, statusText: 'Unavailable' });
-    fixture.detectChanges();
-    expect(root().querySelector('table')?.textContent).toBe(before);
-    expect(root().querySelector('ol[aria-label="Próximas carreras"]')?.textContent).toBe(calendar);
-    expect(root().querySelector('[role="alert"]')).toBeNull();
+  for (const failed of ['seasons', 'classification', 'races']) {
+    it(`refreshes again on publication after exhausting ${failed} retries`, () => {
+      jasmine.clock().install();
+      spyOn(console, 'error');
+      try {
+        create();
+        const cache = TestBed.inject(CacheService);
+        cache.updateVersion(10);
+        load();
+        const before = root().querySelector('table')!.textContent;
+        cache.updateVersion(11);
+        const fail = (first = false) => {
+          const unavailable = { status: 503, statusText: 'Unavailable' };
+          if (first || failed === 'seasons') {
+            http.expectOne(r => r.url.endsWith('/seasons/fantasy'))
+              .flush(failed === 'seasons' ? 'offline' : [{ number: 2 }], failed === 'seasons' ? unavailable : undefined);
+          }
+          if (failed === 'seasons') return;
+          if (first || failed === 'classification') {
+            http.expectOne(r => r.url.endsWith('/fantasy/clasification'))
+              .flush(failed === 'classification' ? 'offline' : fantasyFixture(), failed === 'classification' ? unavailable : undefined);
+          }
+          if (first || failed === 'races') {
+            http.expectOne(r => r.url.endsWith('/races/all'))
+              .flush(failed === 'races' ? 'offline' : [], failed === 'races' ? unavailable : undefined);
+          }
+        };
+        fail(true);
+        for (const delay of [2000, 4000, 8000]) {
+          jasmine.clock().tick(delay);
+          fail();
+        }
+        expect(cache.dataStale()).toBeTrue();
+        fixture.detectChanges();
+        expect(root().querySelector('table')!.textContent).toBe(before);
+        cache.updateVersion(12);
+        load();
+        expect(cache.dataStale()).toBeFalse();
+        expect(root().querySelector('[role="alert"]')).toBeNull();
+      } finally { jasmine.clock().uninstall(); }
+    });
+  }
+
+  it('S40 failed publication refresh keeps the existing classification and calendar until retry succeeds', () => {
+    jasmine.clock().install();
+    spyOn(console, 'error');
+    try {
+      create(); const cache = TestBed.inject(CacheService); cache.updateVersion(10); load();
+      const before = root().querySelector('table')?.textContent;
+      const calendar = root().querySelector('ol[aria-label="Próximas carreras"]')?.textContent;
+      cache.updateVersion(11);
+      http.expectOne(r => r.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
+      http.expectOne(r => r.url.endsWith('/fantasy/clasification')).flush('offline', { status: 503, statusText: 'Unavailable' });
+      http.expectOne(r => r.url.endsWith('/races/all')).flush('offline', { status: 503, statusText: 'Unavailable' });
+      fixture.detectChanges();
+      expect(root().querySelector('table')?.textContent).toBe(before);
+      expect(root().querySelector('ol[aria-label="Próximas carreras"]')?.textContent).toBe(calendar);
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+      jasmine.clock().tick(1999);
+      http.expectNone(() => true);
+      jasmine.clock().tick(1);
+      const fresh = fantasyFixture();
+      fresh.entries[0].points += 10;
+      http.expectOne(r => r.url.endsWith('/fantasy/clasification')).flush(fresh);
+      http.expectOne(r => r.url.endsWith('/races/all')).flush([{ id: 28, name: 'Monza', dateStart: '2024-09-01T18:00:00' }]);
+      fixture.detectChanges();
+      expect(root().querySelector('table')?.textContent).not.toBe(before);
+      expect(root().querySelector('ol[aria-label="Próximas carreras"]')?.textContent).toContain('18:00');
+    } finally { jasmine.clock().uninstall(); }
   });
 
 });

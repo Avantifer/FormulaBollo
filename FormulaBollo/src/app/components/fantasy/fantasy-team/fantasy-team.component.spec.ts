@@ -99,6 +99,44 @@ describe('FantasyTeamComponent', () => {
     await ready();
   };
   const openDelete = async () => { const opener = button('Eliminar mi cuenta'); opener.focus(); press(opener); await ready(); return opener; };
+
+  it('reports an availability error and blocks saving without claiming Fantasy is disabled', async () => {
+    const error = new Error('availability unavailable');
+    const log = spyOn(console, 'error');
+    api.getElectionStatus.and.returnValue(throwError(() => error));
+    create(); await ready(); fillTeam();
+    expect(root().textContent).not.toContain('Fantasy no habilitado');
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('No se pudo comprobar si Fantasy está disponible');
+    expect(text('#save-reason')).toContain('No se pudo comprobar si Fantasy está disponible');
+    expect(log).toHaveBeenCalledWith(error);
+    expect(saveButton().disabled).toBeTrue();
+    component.saveTeam();
+    expect(api.saveFantasyElection).not.toHaveBeenCalled();
+  });
+
+  it('blocks saving with a truthful reason while availability is pending, then permits it on success', async () => {
+    const status = new Subject<{ enabled: boolean }>();
+    api.getElectionStatus.and.returnValue(status);
+    create(); await ready(); fillTeam();
+    expect(text('#save-reason')).toContain('Comprobando si Fantasy está disponible');
+    expect(saveButton().disabled).toBeTrue();
+    component.saveTeam();
+    expect(api.saveFantasyElection).not.toHaveBeenCalled();
+    status.next({ enabled: true }); await ready();
+    expect(saveButton().disabled).toBeFalse();
+    expect(text('#save-reason')).toContain('Equipo completo y válido');
+  });
+
+  it('reports the initial account error without adding a save restriction', async () => {
+    const log = spyOn(console, 'error');
+    await signedIn(500); fillTeam();
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('No se pudo comprobar si tu correo está confirmado');
+    expect(log).toHaveBeenCalledWith(jasmine.objectContaining({ status: 500 }));
+    expect(saveButton().disabled).toBeFalse();
+    api.saveFantasyElection.and.returnValue(of('Guardado'));
+    press(saveButton());
+    expect(api.saveFantasyElection).toHaveBeenCalledTimes(1);
+  });
   const password = (value: string) => {
     const field = document.querySelector<HTMLInputElement>('#delete-account-password')!;
     field.value = value; field.dispatchEvent(new Event('input')); fixture.detectChanges();
@@ -120,10 +158,48 @@ describe('FantasyTeamComponent', () => {
     const request = accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`);
     expect(request.request.headers.get('Authorization')).toBe('Bearer session-token');
     expect(resend.disabled).toBeTrue();
-    request.flush('Correo enviado'); await ready();
-    expect(banner?.textContent).toContain('Te hemos enviado un nuevo enlace de confirmación.');
+    expect(request.request.responseType).toBe('text');
+    request.flush('Se enviará el correo de confirmación');
+    accountHttp().expectOne(`${environment.apiUrl}/account/me`).flush({ username: 'ana', emailConfirmed: false });
+    await ready();
+    expect(banner?.textContent).toContain('Se enviará el correo de confirmación');
     expect(resend.disabled).toBeFalse();
     expect(saveButton().disabled).toBeTrue();
+  });
+
+  it('muestra el texto de cuenta confirmada y oculta el aviso al refrescar la cuenta', async () => {
+    await signedIn(false);
+    press(button('Reenviar correo'));
+    accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`).flush('Tu correo ya está confirmado');
+    expect(component.resendMessage()).toBe('Tu correo ya está confirmado');
+    accountHttp().expectOne(`${environment.apiUrl}/account/me`).flush({ username: 'ana', emailConfirmed: true });
+    await ready();
+    expect(root().textContent).not.toContain('Confirma tu correo para poder guardar tu equipo.');
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('Tu correo ya está confirmado');
+    fillTeam();
+    expect(saveButton().disabled).toBeFalse();
+  });
+
+  it('conserva el aviso si falla el refresco tras el reenvío', async () => {
+    await signedIn(false);
+    press(button('Reenviar correo'));
+    accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`).flush('Se enviará el correo de confirmación');
+    accountHttp().expectOne(`${environment.apiUrl}/account/me`).flush('Fallo', { status: 500, statusText: 'Error' });
+    await ready();
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('Se enviará el correo de confirmación');
+    expect(component.emailConfirmed()).toBeFalse();
+  });
+
+  it('muestra el mensaje del servidor en un 503 y permite reintentar', async () => {
+    await signedIn(false);
+    press(button('Reenviar correo'));
+    const message = 'No se ha podido programar el correo. Inténtalo más tarde';
+    accountHttp().expectOne(`${environment.apiUrl}/account/resendConfirmation`)
+      .flush(message, { status: 503, statusText: 'Service Unavailable' });
+    await ready();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(button('Reenviar correo').disabled).toBeFalse();
+    expect(component.emailConfirmed()).toBeFalse();
   });
 
   for (const status of [429, 500]) {
@@ -233,7 +309,8 @@ describe('FantasyTeamComponent', () => {
       await ready();
       fillTeam();
       expect(saveButton().disabled).toBeTrue();
-      expect(root().textContent).toContain('Fantasy no habilitado para esta temporada');
+      expect(root().textContent).not.toContain('Fantasy no habilitado para esta temporada');
+      expect(text('#save-reason')).toContain('No se pudo comprobar si Fantasy está disponible');
     });
   }
 

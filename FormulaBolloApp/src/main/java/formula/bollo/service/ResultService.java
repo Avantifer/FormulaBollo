@@ -365,8 +365,9 @@ public class ResultService {
 
             resultRepository.saveAllAndFlush(resultsToSave);
         } catch (DataIntegrityViolationException | ConcurrencyFailureException ex) {
+            log.warn("Conflict saving results race={}", race.getId(), ex);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Otro guardado simultáneo ha modificado esta carrera. Vuelve a intentarlo");
+                    "Otro guardado simultáneo ha modificado esta carrera. Vuelve a intentarlo", ex);
         }
 
         return new ResponseEntity<>("Resultados guardados correctamente", Constants.HEADERS_TEXT_PLAIN,

@@ -51,6 +51,51 @@ describe('Season confirmation recovery', () => {
 });
 
 describe('Cache version synchronization', () => {
+  it('shows exhausted refreshes in a banner and retries live views without changing version', () => {
+    jasmine.clock().install();
+    spyOn(console, 'error');
+    TestBed.configureTestingModule({ providers: [
+      ...provideComponentTesting(),
+      { provide: CacheApiService, useValue: { getCache: () => of(1) } },
+      { provide: WebSocketService, useValue: {
+        connected$: new Subject<void>(), getMessages: () => new Subject<number>(), closeConnection: () => {}
+      } }
+    ] });
+    const cache = TestBed.inject(CacheService);
+    cache.updateVersion(1);
+    const request = jasmine.createSpy('live request').and.returnValue(of('old'));
+    const next = jasmine.createSpy('next');
+    const subscription = cache.refreshOnPublish(request).subscribe(next);
+    const fixture = TestBed.createComponent(AppComponent);
+    try {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[aria-label="Estado de los datos"]')).toBeNull();
+      request.and.returnValue(throwError(() => new Error('offline')));
+      cache.updateVersion(2);
+      jasmine.clock().tick(14000);
+      fixture.detectChanges();
+      const banner: HTMLElement | null = fixture.nativeElement.querySelector('[aria-label="Estado de los datos"]');
+      expect(banner?.getAttribute('role')).toBe('status');
+      expect(banner?.textContent).toContain('No se han podido actualizar los datos. Pueden estar desactualizados.');
+      request.and.returnValue(of('fresh'));
+      cache.getCache().set('sentinel', 'keep');
+      const update = spyOn(cache, 'updateVersion').and.callThrough();
+      const button = banner?.querySelector('button');
+      expect(button?.textContent?.trim()).toBe('Reintentar');
+      button?.click();
+      fixture.detectChanges();
+      expect(next).toHaveBeenCalledWith('fresh');
+      expect(fixture.nativeElement.querySelector('[aria-label="Estado de los datos"]')).toBeNull();
+      expect(update).not.toHaveBeenCalled();
+      expect(cache.getCache().get('sentinel')).toBe('keep');
+    } finally {
+      subscription.unsubscribe();
+      fixture.destroy();
+      cache.clearCache();
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('reserves space for routed content before it loads', () => {
     TestBed.configureTestingModule({ providers: provideComponentTesting() });
     const fixture = TestBed.createComponent(AppComponent);

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { catchError, defer, EMPTY, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
+import { catchError, defer, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
 import { ImageService } from '../../../shared/services/image.service';
 import { AuthJWTService } from '../../../shared/services/authJWT.service';
 import { FantasyApiService } from '../../../shared/services/api/fantasy-api.service';
@@ -57,7 +57,7 @@ export class FantasyComponent {
     switchMap(() => this.seasonNumber$.pipe(
       switchMap(number => number ? this.fantasyApi.getFantasyClasification(number).pipe(map(buildFantasySeason)) : of(null)),
       tap(() => this.seasonError.set(false)),
-      catchError(() => { if (refresh && !this.seasonError()) return EMPTY; this.seasonError.set(true); return of(null); })
+      catchError(error => { if (refresh && !this.seasonError()) throw error; this.seasonError.set(true); return of(null); })
     ))
   )), { initialValue: undefined });
   readonly loading = computed(() => this.season() === undefined);
@@ -67,7 +67,7 @@ export class FantasyComponent {
     switchMap(() => this.seasonNumber$.pipe(
       switchMap(number => number ? this.raceApi.getAllRaces(number) : of([] as Race[])),
       tap(() => this.racesError.set(false)),
-      catchError(() => { if (refresh && !this.racesError()) return EMPTY; this.racesError.set(true); return of([] as Race[]); })
+      catchError(error => { if (refresh && !this.racesError()) throw error; this.racesError.set(true); return of([] as Race[]); })
     ))
   )), { initialValue: [] as Race[] });
 
