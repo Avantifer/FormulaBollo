@@ -99,6 +99,44 @@ describe('FantasyTeamComponent', () => {
     await ready();
   };
   const openDelete = async () => { const opener = button('Eliminar mi cuenta'); opener.focus(); press(opener); await ready(); return opener; };
+
+  it('reports an availability error and blocks saving without claiming Fantasy is disabled', async () => {
+    const error = new Error('availability unavailable');
+    const log = spyOn(console, 'error');
+    api.getElectionStatus.and.returnValue(throwError(() => error));
+    create(); await ready(); fillTeam();
+    expect(root().textContent).not.toContain('Fantasy no habilitado');
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('No se pudo comprobar si Fantasy está disponible');
+    expect(text('#save-reason')).toContain('No se pudo comprobar si Fantasy está disponible');
+    expect(log).toHaveBeenCalledWith(error);
+    expect(saveButton().disabled).toBeTrue();
+    component.saveTeam();
+    expect(api.saveFantasyElection).not.toHaveBeenCalled();
+  });
+
+  it('blocks saving with a truthful reason while availability is pending, then permits it on success', async () => {
+    const status = new Subject<{ enabled: boolean }>();
+    api.getElectionStatus.and.returnValue(status);
+    create(); await ready(); fillTeam();
+    expect(text('#save-reason')).toContain('Comprobando si Fantasy está disponible');
+    expect(saveButton().disabled).toBeTrue();
+    component.saveTeam();
+    expect(api.saveFantasyElection).not.toHaveBeenCalled();
+    status.next({ enabled: true }); await ready();
+    expect(saveButton().disabled).toBeFalse();
+    expect(text('#save-reason')).toContain('Equipo completo y válido');
+  });
+
+  it('reports the initial account error without adding a save restriction', async () => {
+    const log = spyOn(console, 'error');
+    await signedIn(500); fillTeam();
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('No se pudo comprobar si tu correo está confirmado');
+    expect(log).toHaveBeenCalledWith(jasmine.objectContaining({ status: 500 }));
+    expect(saveButton().disabled).toBeFalse();
+    api.saveFantasyElection.and.returnValue(of('Guardado'));
+    press(saveButton());
+    expect(api.saveFantasyElection).toHaveBeenCalledTimes(1);
+  });
   const password = (value: string) => {
     const field = document.querySelector<HTMLInputElement>('#delete-account-password')!;
     field.value = value; field.dispatchEvent(new Event('input')); fixture.detectChanges();
@@ -271,7 +309,8 @@ describe('FantasyTeamComponent', () => {
       await ready();
       fillTeam();
       expect(saveButton().disabled).toBeTrue();
-      expect(root().textContent).toContain('Fantasy no habilitado para esta temporada');
+      expect(root().textContent).not.toContain('Fantasy no habilitado para esta temporada');
+      expect(text('#save-reason')).toContain('No se pudo comprobar si Fantasy está disponible');
     });
   }
 

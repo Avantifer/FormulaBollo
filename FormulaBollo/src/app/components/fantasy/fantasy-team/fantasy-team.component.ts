@@ -116,6 +116,7 @@ export class FantasyTeamComponent implements OnDestroy {
   private readonly sessionToken = localStorage.getItem('auth');
   readonly canDeleteAccount = !!this.sessionToken && !this.auth.checkAdmin(this.sessionToken);
   readonly emailConfirmed = signal<boolean | null>(null);
+  readonly accountLoadError = signal(false);
   readonly resendPending = signal(false);
   readonly resendMessage = signal('');
   readonly resendError = signal('');
@@ -129,9 +130,13 @@ export class FantasyTeamComponent implements OnDestroy {
   readonly currentPasswordValue = toSignal(this.currentPassword.valueChanges, { initialValue: '' });
   private deleteOpener: HTMLElement | null = null;
 
+  readonly electionStatusError = signal(false);
   readonly electionEnabled = toSignal(this.fantasyApiService.getElectionStatus().pipe(
     map(status => status?.enabled === true),
-    catchError(() => of(false)),
+    catchError(error => {
+      this.electionStatusError.set(true);
+      return this.utilsService.handleError<boolean | null>('No se pudo comprobar si Fantasy está disponible', error, null);
+    }),
     defaultIfEmpty(false)
   ), { initialValue: null });
   readonly saving = signal(false);
@@ -196,8 +201,15 @@ export class FantasyTeamComponent implements OnDestroy {
     const names = this.missing().map(slot => this.slotLabel(slot));
     return names.length ? 'Faltan ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' y ' + names.at(-1) : names[0]) + '.' : '';
   });
-  readonly block = computed(() => saveBlock(this.electionEnabled() === true, this.team(), this.raceSelected?.dateStart, new Date()));
-  readonly blockMessage = computed(() => this.block() ? SAVE_BLOCK_MESSAGE[this.block()!] : null);
+  readonly block = computed(() => this.electionEnabled() === null
+    ? this.electionStatusError() ? 'unavailable' : 'checking'
+    : saveBlock(this.electionEnabled() === true, this.team(), this.raceSelected?.dateStart, new Date()));
+  readonly blockMessage = computed(() => {
+    const block = this.block();
+    if (block === 'unavailable') return 'No se pudo comprobar si Fantasy está disponible';
+    if (block === 'checking') return 'Comprobando si Fantasy está disponible';
+    return block ? SAVE_BLOCK_MESSAGE[block] : null;
+  });
   readonly departure = computed(() => this.raceSelected?.dateStart ? formatDeparture(this.raceSelected.dateStart) : '');
 
   readonly slots = computed<TeamSlotView[]>(() => {
@@ -280,7 +292,10 @@ export class FantasyTeamComponent implements OnDestroy {
   constructor() {
     if (this.sessionToken) {
       this.accountApi.me(this.sessionToken).pipe(
-        takeUntil(this.destroy$), catchError(() => of(null))
+        takeUntil(this.destroy$), catchError(error => {
+          this.accountLoadError.set(true);
+          return this.utilsService.handleError<null>('No se pudo comprobar si tu correo está confirmado', error, null);
+        })
       ).subscribe(profile => this.emailConfirmed.set(typeof profile?.emailConfirmed === 'boolean' ? profile.emailConfirmed : null));
     }
     effect(() => {

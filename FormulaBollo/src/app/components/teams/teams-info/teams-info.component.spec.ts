@@ -91,6 +91,26 @@ describe('TeamsInfoComponent', () => {
     fixture.detectChanges();
   }
 
+  it('reports standings errors, recovers on publication and clears the notice on season change', () => {
+    const error = new Error('standings unavailable');
+    const log = spyOn(console, 'error');
+    standingsRequest.and.returnValue(throwError(() => error));
+    create(); select();
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('No se pudo cargar el puesto en el campeonato');
+    expect(log).toHaveBeenCalledWith(error);
+    standingsRequest.and.returnValue(of([standing(team.id, team.name, 414)]));
+    TestBed.inject(CacheService).retryRefresh();
+    fixture.detectChanges();
+    expect(component['championshipPosition']()?.position).toBe(1);
+    expect(fixture.nativeElement.textContent).not.toContain('No se pudo cargar el puesto en el campeonato');
+    standingsRequest.and.returnValue(throwError(() => error));
+    select(); select(total);
+    expect(fixture.nativeElement.textContent).not.toContain('No se pudo cargar el puesto en el campeonato');
+    standingsRequest.and.returnValue(of([]));
+    select();
+    expect(fixture.nativeElement.textContent).not.toContain('No se pudo cargar el puesto en el campeonato');
+  });
+
   it('uses the API race total and finds a winner in the third row', () => {
     const recent = info.last5Results[0];
     create();
@@ -366,12 +386,13 @@ describe('TeamsInfoComponent', () => {
   it('keeps the complete profile when classification fails', () => {
     create();
     standingsRequest.and.returnValue(throwError(() => 'offline'));
-    const error = spyOn(TestBed.inject(UtilsService), 'handleError');
+    const error = spyOn(TestBed.inject(UtilsService), 'handleError').and.callThrough();
     select();
     expect(fixture.nativeElement.querySelector('.classification-stat, .hero-number')).toBeNull();
     expect(fixture.nativeElement.querySelector('h1').textContent).toBe('McLaren');
     expect(fixture.nativeElement.querySelectorAll('.race-row').length).toBe(5);
-    expect(error).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith('No se pudo cargar el puesto en el campeonato', 'offline');
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('No se pudo cargar el puesto en el campeonato');
   });
 
   it('renders four main and six secondary stats with comma decimals and tabular numbers', () => {

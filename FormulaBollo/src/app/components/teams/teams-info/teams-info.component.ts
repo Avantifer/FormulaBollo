@@ -4,7 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { catchError, distinctUntilChanged, map, of, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { catchError, distinctUntilChanged, map, of, repeat, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { SelectSeasonsComponent } from '../../../../shared/components/select-seasons/select-seasons.component';
 import { Season } from '../../../../shared/models/season';
 import { TeamInfo } from '../../../../shared/models/teamInfo';
@@ -58,6 +58,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     }));
   });
   private readonly standings = signal<TeamWithDrivers[]>([]);
+  protected readonly standingsError = signal(false);
   protected readonly championshipPosition = computed(() => {
     const team = this.teamInfo()?.team;
     const standings = this.standings();
@@ -92,6 +93,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       this.teamInfo.set(undefined);
       this.drivers.set([]);
       this.standings.set([]);
+      this.standingsError.set(false);
     });
   }
 
@@ -102,6 +104,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     this.standingsSubscription?.unsubscribe();
     this.selectedSeasonNumber.set(seasonNumber);
     this.standings.set([]);
+    this.standingsError.set(false);
     this.title.setTitle(teamSeasonTitle(this.teamName, seasonNumber));
     this.infoSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getInfoTeamByName(this.teamName, seasonNumber)).pipe(
       takeUntil(this.destroy$),
@@ -122,9 +125,17 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     ).subscribe(drivers => this.drivers.set(drivers));
     if (seasonNumber) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getllTeamsWithDrivers(seasonNumber)).pipe(
-        takeUntil(this.destroy$),
-        catchError(() => of([]))
-      ).subscribe(standings => this.standings.set(standings));
+        catchError(error => {
+          this.standingsError.set(true);
+          return this.utilsService.handleError<TeamWithDrivers[]>('No se pudo cargar el puesto en el campeonato', error);
+        }),
+        // A first-load failure must still allow the next publication to reload the view.
+        repeat({ delay: () => this.cache.screenDataOutdated$ }),
+        takeUntil(this.destroy$)
+      ).subscribe(standings => {
+        this.standingsError.set(false);
+        this.standings.set(standings);
+      });
     }
     void this.router.navigate([], {
       relativeTo: this.activatedRoute,

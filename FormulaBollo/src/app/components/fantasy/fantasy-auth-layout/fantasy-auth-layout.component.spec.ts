@@ -30,20 +30,26 @@ describe('FantasyAuthLayoutComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('3 usuarios · 3 de 4 carreras con elecciones');
   });
 
-  it('renders the welcome immediately and degrades silently on a season error', () => {
+  it('renders the welcome and reports a season error', () => {
+    const log = spyOn(console, 'error');
     expect(fixture.nativeElement.textContent).toContain('Así se juega');
     http.expectOne(req => req.url.endsWith('/seasons/fantasy')).flush('failed', { status: 500, statusText: 'Error' });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.podium')).toBeNull();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('No se pudo cargar el podio');
+    expect(log).toHaveBeenCalledWith(jasmine.objectContaining({ status: 500 }));
   });
 
-  it('degrades silently when classification fails', () => {
+  it('reports a classification error without losing the welcome', () => {
+    const log = spyOn(console, 'error');
     http.expectOne(req => req.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
     http.expectOne(req => req.url.endsWith('/fantasy/clasification')).flush('failed', { status: 503, statusText: 'Error' });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.podium')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Así se juega');
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('No se pudo cargar el podio');
+    expect(log).toHaveBeenCalledWith(jasmine.objectContaining({ status: 503 }));
   });
 
   it('does not request classification without Fantasy seasons', () => {
@@ -57,5 +63,6 @@ describe('FantasyAuthLayoutComponent', () => {
     http.expectOne(req => req.url.endsWith('/fantasy/clasification')).flush({ ...fantasyFixture(), entries: [] });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.podium')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
   });
 });
