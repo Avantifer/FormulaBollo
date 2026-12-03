@@ -1,5 +1,6 @@
 <form [formGroup]="penaltySeveritiesForm">
 	<p-select
+    [ariaLabel]="ariaLabel"
     [invalid]="invalid"
     [pt]="{ label: { 'aria-invalid': invalid ? 'true' : undefined, 'aria-describedby': describedBy } }"
 		formControlName="penaltySeverity"

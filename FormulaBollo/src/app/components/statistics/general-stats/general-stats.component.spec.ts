@@ -93,6 +93,31 @@ describe('GeneralStatsComponent', () => {
     document.documentElement.classList.toggle('dark', originalDark);
   });
 
+  it('announces loading and success in the same persistent status, without announcing success on error', () => {
+    render();
+    const status = root().querySelector('p.sr-only[role="status"]')!;
+    expect(status).not.toBeNull();
+    expect(status?.textContent?.trim()).toBe('Cargando estadísticas');
+    http.expectOne(request => request.url.endsWith('/statistics/overview')).flush(statisticsFixture());
+    render();
+    expect(status?.textContent?.trim()).toBe('Estadísticas actualizadas');
+    fixture.componentRef.setInput('seasonSelected', new Season(2, 'Temporada 2', 2));
+    render();
+    expect(root().querySelector('p.sr-only[role="status"]')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('Cargando estadísticas');
+    http.expectOne(request => request.params.get('season') === '2').flush({}, { status: 500, statusText: 'Error' });
+    render();
+    expect(status?.textContent).not.toContain('Estadísticas actualizadas');
+    expect(status?.textContent).not.toContain('Cargando estadísticas');
+    root().querySelector<HTMLButtonElement>('.retry-button')!.click();
+    render();
+    expect(status?.textContent?.trim()).toBe('Cargando estadísticas');
+    http.expectOne(request => request.params.get('season') === '2').flush(statisticsFixture(2));
+    render();
+    expect(root().querySelector('p.sr-only[role="status"]')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('Estadísticas actualizadas');
+  });
+
   it('requests once per season, shares drivers/teams and does not reload an equivalent season', () => {
     load();
     selectTeams();
@@ -330,7 +355,7 @@ describe('GeneralStatsComponent', () => {
     empty.summary.finishedRaces = 0;
     http.expectOne(request => request.url.endsWith('/statistics/overview')).flush(empty);
     render();
-    expect(root().querySelector('[role="status"]')!.textContent).toContain('No hay estadísticas');
+    expect(root().querySelector('.state-panel[role="status"]')!.textContent).toContain('No hay estadísticas');
     expect(root().querySelector('article')).toBeNull();
   });
 

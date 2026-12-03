@@ -1,3 +1,4 @@
+<p class="sr-only" role="status">{{ loading() ? 'Cargando estadísticas' : loadError() ? '' : overview() ? 'Estadísticas actualizadas' : '' }}</p>
 @if (loadError()) {
 	<div role="alert" class="state-panel">
 		<p>No se pudieron cargar las estadísticas.</p>

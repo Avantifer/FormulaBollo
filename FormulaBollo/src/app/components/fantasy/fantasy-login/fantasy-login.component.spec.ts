@@ -56,6 +56,27 @@ describe('FantasyLoginComponent', () => {
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/fantasy']);
   });
 
+  it('keeps keyboard focus after a failed login and ignores another submit while pending', async () => {
+    input('fantasy-login-username', 'user'); input('fantasy-login-password', 'abc');
+    const submit = button('Iniciar sesión');
+    submit.focus();
+    expect(document.activeElement).toBe(submit);
+    const form = root().querySelector('form')!;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    const request = http.expectOne(req => req.url.endsWith('/account/login'));
+    await fixture.whenStable();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    http.expectNone(req => req.url.endsWith('/account/login'));
+    request.flush('failed', { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')!.textContent).toContain('No has podido entrar');
+    expect(document.activeElement).toBe(submit);
+    expect(submit.getAttribute('aria-disabled')).toBe('false');
+  });
+
   it('S36 S81 shows only an inline credential error, clearing it when typing again', () => {
     const toast = spyOn(TestBed.inject(MessageInfoService), 'showError');
     const firstTry = 'abc';

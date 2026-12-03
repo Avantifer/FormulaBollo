@@ -73,6 +73,41 @@ describe('DriversRankingComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.vacancy-row')).toHaveSize(1);
   });
 
+  it('keeps vacancy text opaque with AA contrast and visually separate from ranked drivers', async () => {
+    results.and.returnValue(of([standings[0], {
+      ...standings[1], driver: { ...standings[1].driver, name: 'Vacante' }
+    }]));
+    await render();
+    const root = document.documentElement;
+    const wasDark = root.classList.contains('dark');
+    const luminance = (color: string): number => {
+      const [r, g, b] = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    try {
+      for (const dark of [false, true]) {
+        root.classList.toggle('dark', dark);
+        const vacancy = fixture.nativeElement.querySelector('.vacancy-row') as HTMLElement;
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--ink-soft)';
+        probe.style.backgroundColor = 'var(--panel)';
+        vacancy.appendChild(probe);
+        const foreground = luminance(getComputedStyle(vacancy).color);
+        const background = luminance(getComputedStyle(probe).backgroundColor);
+        expect(getComputedStyle(vacancy).opacity).toBe('1');
+        expect(getComputedStyle(vacancy).color).toBe(getComputedStyle(probe).color);
+        expect((Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)).toBeGreaterThanOrEqual(4.5);
+        expect(vacancy.closest('.vacancies')).not.toBeNull();
+        expect(vacancy.querySelector('a')).toBeNull();
+        expect(getComputedStyle(vacancy.querySelector('.team-badge')!).opacity).toBe('0.65');
+        probe.remove();
+      }
+    } finally { root.classList.toggle('dark', wasDark); }
+  });
+
   it('calculates proportional widths and leader gaps with a pure function, including zero points', () => {
     expect(pointMetrics(200, 200, true)).toEqual({ percentage: 100, gap: '' });
     expect(pointMetrics(135, 200, false)).toEqual({ percentage: 67.5, gap: '-65' });
@@ -240,7 +275,7 @@ describe('DriversRankingComponent', () => {
       expect(row.textContent).not.toMatch(/Vacante\d/);
       expect(row.querySelector('p')?.textContent).toBe('Vacante');
       expect(row.classList.contains('text-ink-soft')).toBeTrue();
-      expect(Number(getComputedStyle(row).opacity)).toBeLessThan(1);
+      expect(Number(getComputedStyle(row).opacity)).toBe(1);
       expect(Number(getComputedStyle(row.querySelector('img')!).opacity)).toBeLessThan(1);
       expect(row.hasAttribute('value')).toBeFalse();
       expect(row.querySelector('a, button, [tabindex], .rank-position, .points-track, .points-score, .points-gap, .position-change, .pi-arrow-right')).toBeNull();

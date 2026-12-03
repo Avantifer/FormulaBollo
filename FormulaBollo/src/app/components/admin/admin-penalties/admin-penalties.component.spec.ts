@@ -27,6 +27,22 @@ describe('AdminPenaltiesComponent', () => {
     fixture?.destroy();
   });
 
+  for (const [selector, expected] of [
+    ['select-races', 'Circuito'],
+    ['select-drivers', 'Piloto penalizado'],
+    ['select-penalty-severities', 'Gravedad de la Penalización']
+  ]) {
+    it('names the penalty selector ' + selector + ' by its purpose', () => {
+      const control = fixture.nativeElement.querySelector(selector + ' [role="combobox"]') as HTMLElement;
+      expect(control).not.toBeNull();
+      const labelledBy = control.getAttribute('aria-labelledby');
+      const name = labelledBy
+        ? labelledBy.split(/\s+/).map(id => document.getElementById(id)?.textContent?.trim() ?? '').join(' ')
+        : control.getAttribute('aria-label');
+      expect(name).toBe(expected);
+    });
+  }
+
   describe('selection load and save safety', () => {
     const driver = driverPointsFixture.driver;
     const race = new Race(11, 'Carrera A', '', '', new Date('2026-05-01'), driver.season, 1);

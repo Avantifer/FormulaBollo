@@ -2,8 +2,8 @@
 	<h2 class="font-display uppercase tracking-wide text-ink text-display-md mb-8">Gestión de {{ isSprint ? 'Sprints' : 'Resultados' }}</h2>
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-5">
 		<div>
-			<p class="text-sm font-medium mb-2 text-ink-soft">Circuito</p>
-			<select-races [invalid]="submitted() && !raceSelected" [describedBy]="submitted() && !raceSelected ? 'result-race-error' : undefined" [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
+			<p id="result-race-label" class="text-sm font-medium mb-2 text-ink-soft">Circuito</p>
+			<select-races labelId="result-race-label" [invalid]="submitted() && !raceSelected" [describedBy]="submitted() && !raceSelected ? 'result-race-error' : undefined" [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
 			@if (submitted() && !raceSelected) { <p id="result-race-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner alguna carrera</p> }
 		</div>
 		<div>
@@ -14,12 +14,12 @@
 		@if (!isSprint) {
 			<div>
 				<p class="text-sm font-medium mb-2 text-ink-soft">Piloto con Vuelta Rápida</p>
-				<select-drivers [invalid]="submitted() && !fastlapDriver()" [describedBy]="submitted() && !fastlapDriver() ? 'result-fastlap-error' : undefined" (driverChanged)="onDriverChangeFastLap($event)" [season]="actualSeason" [driverId]="fastlapDriver()?.id" />
+				<select-drivers ariaLabel="Piloto con Vuelta Rápida" [invalid]="submitted() && !fastlapDriver()" [describedBy]="submitted() && !fastlapDriver() ? 'result-fastlap-error' : undefined" (driverChanged)="onDriverChangeFastLap($event)" [season]="actualSeason" [driverId]="fastlapDriver()?.id" />
 				@if (submitted() && !fastlapDriver()) { <p id="result-fastlap-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto con la vuelta rápida</p> }
 			</div>
 			<div>
 				<p class="text-sm font-medium mb-2 text-ink-soft">Piloto con la Pole</p>
-				<select-drivers [invalid]="submitted() && !poleDriver()" [describedBy]="submitted() && !poleDriver() ? 'result-pole-error' : undefined" (driverChanged)="onDriverChangePole($event)" [season]="actualSeason" [driverId]="poleDriver()?.id" />
+				<select-drivers ariaLabel="Piloto con la Pole" [invalid]="submitted() && !poleDriver()" [describedBy]="submitted() && !poleDriver() ? 'result-pole-error' : undefined" (driverChanged)="onDriverChangePole($event)" [season]="actualSeason" [driverId]="poleDriver()?.id" />
 				@if (submitted() && !poleDriver()) { <p id="result-pole-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto con la pole</p> }
 			</div>
 		}
