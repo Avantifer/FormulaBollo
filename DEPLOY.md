@@ -1,7 +1,9 @@
 # Despliegue (Spring Boot 4 + Angular 21)
 
 Lista de comprobación para publicar la rama `master` en producción. Hazla primero en un entorno de pruebas con
-un **volcado reciente** de producción y repite los pasos 3 a 5 en producción.
+un **volcado reciente** de producción y repite en producción, en este orden: 1, 1b, 2, 2a, 2c, 3, 4 y 5.
+El backend nuevo **no se instala ni se arranca hasta el final del paso 3**: sin las migraciones fallan el login y
+cualquier petición con sesión.
 
 **Estado en el servidor:** las casillas de esta guía están sin marcar porque nada se ha comprobado allí. Marca
 cada una cuando la hagas.
@@ -9,8 +11,23 @@ cada una cuando la hagas.
 ## 1. Antes de tocar nada
 
 - [ ] Copia de seguridad de producción: `mariadb-dump --single-transaction <bd> > antes_migracion.sql`.
-- [ ] Guarda también la carpeta `images/` y el `.jar`/versión que está en marcha, por si hay que volver atrás.
+- [ ] Guarda también la carpeta `images/`, el `.jar` en marcha, la unidad de systemd (`systemctl cat formulabollo`)
+      y la **carpeta publicada del frontend**, por si hay que volver atrás (paso 6).
 - [ ] Confirma que el esquema de producción es el anterior al código (el que describe `FormulaBolloApp/db/migration/README.md`).
+
+## 1b. Construir
+
+En tu equipo, desde una copia limpia de `master` (JDK 21 y Node 22):
+
+- [ ] Backend: `cd FormulaBolloApp && sh ./mvnw -B clean verify` (en Windows, `.\mvnw.cmd`). El jar queda en
+      `FormulaBolloApp/target/bollo-1.0.0.jar`.
+- [ ] Frontend: `cd FormulaBollo && npm ci && npm run build`. Lo que se publica es el **contenido** de
+      `FormulaBollo/dist/formula-bollo/browser/`, no `dist/` entero.
+- [ ] El servidor web del frontend tiene que devolver `index.html` para las rutas que no son ficheros; si no, los
+      enlaces de los correos (`/fantasy/confirmEmail/<token>`, `/fantasy/recoverPassword/<token>`) dan 404. En nginx:
+      `try_files $uri $uri/ /index.html;`. **Sin comprobar qué servidor web usa producción.**
+
+La publicación se hace al final del paso 3.
 
 ## 2. Configuración del servidor
 
@@ -81,13 +98,10 @@ el jar nuevo sin mover antes el perfil, la aplicación no arranca. Todo esto se 
       ExecStart=/usr/bin/java -jar /opt/formulabollo/bollo-1.0.0.jar --spring.profiles.active=pro --spring.config.additional-location=file:/opt/formulabollo/config/
       ```
 
-- [ ] Sustituye el jar y reinicia. Comprueba: `unzip -l /opt/formulabollo/bollo-1.0.0.jar | grep -E 'application-(dev|pro)|\.p12'`
-      no devuelve nada; el log de arranque dice `The following 1 profile is active: "pro"`; pasan las pruebas del
-      paso 4. El cron de las 03:05 que genera el `.p12` sigue valiendo sin cambios: `server.ssl.key-store` va en el
-      perfil extraído.
+Aquí **no se sustituye el jar ni se reinicia**: eso es el último punto del paso 3. Si el cron reinicia antes,
+arranca todavía el jar antiguo, con `pro` y el perfil externo.
 
-**Vuelta atrás:** restaura la línea `ExecStart` anterior, copia `bollo-1.0.0.jar.anterior` sobre `bollo-1.0.0.jar`,
-`systemctl daemon-reload` y reinicia (ese jar lleva el perfil dentro).
+Si hay que deshacerlo, sigue el paso 6.
 
 ### Certificado PEM con recarga (opcional, no hace falta ahora)
 
@@ -121,6 +135,12 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
 
 ## 2b. Cambios de contrato que obligan a desplegar backend y frontend a la vez
 
+- **Confirmación de correo (requiere V005).** El registro envía un enlace a `<frontend.url>fantasy/confirmEmail/<token>`.
+  `POST /account/confirmEmail` recibe `{"token": "..."}`; `POST /account/resendConfirmation` lo reenvía y
+  `GET /account/me` devuelve `{username, emailConfirmed}`. Sin confirmar no se puede guardar el equipo Fantasy. Las
+  cuentas que existían al aplicar V005 quedan confirmadas.
+- **Eliminar la cuenta (requiere V005).** `DELETE /account/me` recibe `{"currentPassword": "..."}` con la sesión y
+  anonimiza la cuenta (ver `RETENCION.md`). Las cuentas de administrador no se pueden eliminar así.
 - El frontend pide la temporada actual a `GET /seasons/actual` al arrancar. Si la petición falla o la temporada
   configurada no existe en `season`, usa el valor de reserva de `src/environments/environment*.ts`.
 
@@ -264,7 +284,13 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
 
 ## 3. Base de datos
 
-- [ ] Para la aplicación.
+Todo este paso se hace con la aplicación parada y con un usuario administrador de la base (`fb_app` no puede
+alterar tablas).
+
+- [ ] **Desactiva antes los reinicios del cron** (`crontab -e` de root: comenta los reinicios de las 03:05 y las
+      05:00). `systemctl stop` no basta: un `restart` programado volvería a arrancar el jar **antiguo** en mitad de la
+      migración, y con las claves de V003 ya no puede volver a guardar puntos ni precios.
+- [ ] Para la aplicación: `systemctl stop formulabollo`.
 - [ ] **Comprueba el esquema antes de nada:** `SHOW TABLES LIKE 'schema_migration'` (y su contenido),
       `SHOW COLUMNS FROM season LIKE 'year'`, `SHOW CREATE TABLE account` y `fantasy_election`.
 - [ ] **V001 no se ejecuta en producción**: ya está archivada en `FormulaBolloApp/db/migration/archive/` (decisión
@@ -290,16 +316,33 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
       2. `mariadb <bd> < FormulaBolloApp/db/migration/V003__unique_keys.sql`.
       **Arranca después solo el backend nuevo:** con estas claves, el anterior falla al volver a guardar puntos o
       precios. Si vuelves al backend anterior, ejecuta antes `V003__rollback.sql`.
+- [ ] **V004: filas de no participantes de la temporada 3.** Borra de `result` y `sprint` las filas de dos registros
+      del mismo piloto en los fines de semana en que ese registro no tiene posición, pole ni vuelta rápida y el otro
+      sí. Los ids van fijados en el script (`@driver_a = 45`, `@driver_b = 62`) y salen de la copia local:
+      1. Compruébalos en producción: `SELECT d.id, d.name, s.number FROM driver d JOIN season s ON s.id = d.season_id
+         WHERE d.id IN (45, 62);`. Deben salir dos filas, con el mismo nombre exacto y la temporada número 3. Si no,
+         cambia **solo** las dos líneas `SET` del script por los ids correctos.
+      2. `mariadb-dump --single-transaction <bd> > antes_V004.sql`
+      3. `mariadb <bd> < FormulaBolloApp/db/migration/V004__remove_non_participants.sql`, sin `--force`. Muestra las
+         filas y las borra en la misma ejecución, así que revísalas primero en el entorno de pruebas.
+      4. `SELECT COUNT(*) FROM v004_result_backup; SELECT COUNT(*) FROM v004_sprint_backup;` cuentan las filas
+         retiradas.
+      Vuelta atrás: `V004__rollback.sql`, con la aplicación parada. Detalle en el README de migración.
+- [ ] **V005: confirmación de correo y eliminación de cuentas (obligatoria antes de arrancar este backend).** Sin las
+      columnas `account.email_confirmed` y `account.deleted_at` fallan el login, el registro y cualquier lectura de
+      cuentas:
+      1. `mariadb-dump --single-transaction <bd> > antes_V005.sql`
+      2. `mariadb <bd> < FormulaBolloApp/db/migration/V005__email_confirmation_and_account_deletion.sql`, sin `--force`.
+      3. `SHOW COLUMNS FROM account LIKE 'email_confirmed';` y `SHOW COLUMNS FROM account LIKE 'deleted_at';` deben
+         devolver una fila cada una.
+      4. La primera vez, `SELECT COUNT(*) FROM account WHERE email_confirmed = 0;` debe dar 0: las cuentas
+         existentes quedan confirmadas.
 - [ ] **V006: versión de token por cuenta (obligatoria antes de arrancar este backend).** Sin la columna
-      `account.token_version` fallan el login y cualquier petición con sesión. Va después de V005, con un usuario
-      administrador (`fb_app` no puede alterar tablas y no necesita permisos nuevos), la aplicación parada y copia hecha:
-      1. `systemctl stop formulabollo` (evita las horas del cron de reinicio, que la volvería a arrancar).
-      2. `mariadb-dump --single-transaction <bd> > antes_V006.sql`
-      3. `mariadb <bd> < FormulaBolloApp/db/migration/V006__account_token_version.sql`
-      4. `SHOW COLUMNS FROM account LIKE 'token_version';` debe devolver una fila.
-      5. Instala el backend nuevo, arráncalo y publica el frontend. Las sesiones abiertas siguen valiendo.
-      Prueba: inicia sesión, copia el token, cierra sesión y `curl -i -H "Authorization: Bearer <token>" $B/account/me`
-      debe responder 401.
+      `account.token_version` fallan el login y cualquier petición con sesión. Va después de V005 y no necesita
+      permisos nuevos para `fb_app`:
+      1. `mariadb-dump --single-transaction <bd> > antes_V006.sql`
+      2. `mariadb <bd> < FormulaBolloApp/db/migration/V006__account_token_version.sql`
+      3. `SHOW COLUMNS FROM account LIKE 'token_version';` debe devolver una fila.
 - [ ] **Contraseñas y login.** Registro y cambio de contraseña exigen 8 caracteres o más; el login sigue aceptando las
       cortas de cuentas existentes. Además de los límites por cuenta+IP y por IP hay un tope por cuenta desde cualquier
       IP (`account.rate-limit.login-account-total`, 50 fallos cada 15 min): bajo un ataque dirigido los intentos sobre
@@ -308,7 +351,17 @@ Esto es infraestructura: no se arregla con código y lo tienes que hacer tú en 
 - [ ] **`jwt.secret` de 32 bytes o más.** La aplicación ya no arranca con un secreto más corto (antes arrancaba y
       cada login daba 500).
 - [ ] **Logs.** Se conservan 30 días (antes 5) y los saltos de línea de los mensajes se sustituyen por un espacio.
-- [ ] Arranca la aplicación nueva con el perfil `pro` y la configuración externa (paso 2a).
+
+### Instalar y publicar (solo cuando todo lo anterior está hecho)
+
+- [ ] Copia el jar nuevo (paso 1b) sobre `/opt/formulabollo/bollo-1.0.0.jar`. La copia `.jar.anterior` ya está hecha
+      (paso 2a).
+- [ ] `systemctl daemon-reload` y `systemctl start formulabollo`.
+- [ ] Comprueba: `unzip -l /opt/formulabollo/bollo-1.0.0.jar | grep -E 'application-(dev|pro)|\.p12'` no devuelve
+      nada y el log de arranque dice `The following 1 profile is active: "pro"`. El cron que genera el `.p12` a las
+      03:05 sigue valiendo sin cambios: `server.ssl.key-store` va en el perfil extraído.
+- [ ] Publica el frontend (paso 1b). Las sesiones abiertas siguen valiendo.
+- [ ] Vuelve a activar los reinicios del cron.
 
 ## 4. Pruebas de humo (en el entorno de pruebas y otra vez en producción)
 
@@ -331,9 +384,18 @@ Sustituye `$B` por la URL del backend.
 | `curl -s -o /dev/null -w "%{http_code}" -X POST "$B/account/changePassword?username=x&password=y"` | **401** |
 | `curl -s -o /dev/null -w "%{http_code}" "$B/account/id?id=1"` | **401** (las cuentas no son públicas) |
 | Login con una clave equivocada | **401** |
+| `curl -s -o /dev/null -w "%{http_code}" "$B/account/me"` | **401** (sin token) |
+| `curl -s -o /dev/null -w "%{http_code}" -X DELETE "$B/account/me" -H 'Content-Type: application/json' -d '{"currentPassword":"x"}'` | **401** (sin token) |
+| `curl -s -o /dev/null -w "%{http_code}" -X POST "$B/account/confirmEmail" -H 'Content-Type: application/json' -d '{"token":"x"}'` | **400** (enlace inválido) |
+| `curl -s -o /dev/null -w "%{http_code}" "https://formulabollo.es/fantasy/confirmEmail/prueba"` (frontend) | **200** con `index.html` |
 
 Desde la web: iniciar sesión como administrador, guardar unos resultados y una sanción, recuperar una contraseña
 (el correo debe llegar y el enlace caducar a los 30 minutos).
+
+Cuentas (V005 y V006), con una cuenta de prueba: regístrate, abre el enlace de confirmación del correo, inicia sesión,
+comprueba que `curl -s -H "Authorization: Bearer <token>" $B/account/me` devuelve `"emailConfirmed":true`, cierra
+sesión (la misma orden debe responder 401), vuelve a entrar y borra la cuenta con «Eliminar mi cuenta»; después su
+login responde 401.
 
 ## 5. Revisión tras el incidente de seguridad
 
@@ -366,12 +428,29 @@ Pendientes de la auditoría global:
 
 ## 6. Vuelta atrás
 
-- Aplicación: vuelve al `.jar` y a la configuración anteriores.
+Con la aplicación parada y los reinicios del cron desactivados (paso 3):
+
+1. **Frontend:** vuelve a publicar la carpeta guardada en el paso 1. Backend y frontend se revierten a la vez (2b).
+2. **Base, antes de arrancar el jar antiguo:** `V003__rollback.sql` es **obligatorio** si se aplicó V003.
+3. **Jar y unidad:** copia `bollo-1.0.0.jar.anterior` sobre `bollo-1.0.0.jar`, restaura la línea `ExecStart`
+   anterior, `systemctl daemon-reload` y arranca (ese jar lleva el perfil dentro).
+4. Vuelve a activar los reinicios del cron.
+
+Resto de scripts:
+
 - V006: el backend anterior funciona con la columna puesta; no hace falta revertirla. `V006__rollback.sql` la quita
   y los tokens cerrados que no hayan caducado vuelven a valer.
-- Base de datos: `V003__rollback.sql` y `V002__rollback.sql` quitan las claves (V003 es obligatorio antes de volver al
-  backend anterior); `archive/V001__rollback.sql` solo si hubieras aplicado V001 (no es el caso de producción; ver el
-  README de migración para sus límites). O restaura la copia previa.
+- V005: el backend anterior funciona con las columnas puestas; **no la reviertas**. `V005__rollback.sql` pierde las
+  confirmaciones y las fechas de eliminación, no deshace la anonimización y, al reaplicarla, las cuentas anonimizadas
+  vuelven a contar como vivas. Las cuentas creadas con el backend antiguo mientras V005 está puesta quedan **sin
+  confirmar** al volver a avanzar: tendrán que pedir el reenvío del correo para guardar equipo.
+- V004: `V004__rollback.sql` repone las filas retiradas.
+- V002: `V002__rollback.sql` quita las claves; no repone las filas que borrara `V002__dedupe_results.sql`.
+  `archive/V001__rollback.sql` solo si hubieras aplicado V001 (no es el caso de producción; ver el README de
+  migración para sus límites).
+- Como último recurso, restaura la copia previa. Se pierde lo escrito desde entonces.
+
+El certificado PEM del paso 2a tiene su propia vuelta atrás.
 
 ## 7. Limpieza (cuando todo esté validado)
 
