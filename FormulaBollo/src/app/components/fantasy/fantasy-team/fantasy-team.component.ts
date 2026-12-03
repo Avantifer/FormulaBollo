@@ -23,6 +23,7 @@ import { UtilsService } from '../../../../shared/services/utils.service';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
 import { AccountApiService } from '../../../../shared/services/api/account-api.service';
 import { AuthJWTService } from '../../../../shared/services/authJWT.service';
+import { SeasonBootstrapService } from '../../../../shared/services/season-bootstrap.service';
 import { FantasyPasswordFieldComponent } from '../fantasy-password-field/fantasy-password-field.component';
 import {
   chartDescription, bandCounts, bestValueId, Candidate, candidateId, candidateName, emptySlots, emptyTeam, FANTASY_BUDGET, formatDecimals, formatDeparture, formatMoney, formatSignedMoney,
@@ -112,6 +113,8 @@ export class FantasyTeamComponent implements OnDestroy {
   private readonly messageInfoService = inject(MessageInfoService);
   private readonly accountApi = inject(AccountApiService);
   private readonly auth = inject(AuthJWTService);
+  private readonly seasonBootstrap = inject(SeasonBootstrapService);
+  private readonly renderedSeason = environment.seasonActual;
   private readonly router = inject(Router);
   private readonly sessionToken = localStorage.getItem('auth');
   private sessionStale = false;
@@ -202,11 +205,12 @@ export class FantasyTeamComponent implements OnDestroy {
     const names = this.missing().map(slot => this.slotLabel(slot));
     return names.length ? 'Faltan ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' y ' + names.at(-1) : names[0]) + '.' : '';
   });
-  readonly block = computed(() => this.electionEnabled() === null
+  readonly block = computed(() => !this.seasonBootstrap.confirmed() ? 'season' : this.electionEnabled() === null
     ? this.electionStatusError() ? 'unavailable' : 'checking'
     : saveBlock(this.electionEnabled() === true, this.team(), this.raceSelected?.dateStart, new Date()));
   readonly blockMessage = computed(() => {
     const block = this.block();
+    if (block === 'season') return 'Es necesario confirmar la temporada actual antes de guardar.';
     if (block === 'unavailable') return 'No se pudo comprobar si Fantasy está disponible';
     if (block === 'checking') return 'Comprobando si Fantasy está disponible';
     return block ? SAVE_BLOCK_MESSAGE[block] : null;
@@ -345,6 +349,8 @@ export class FantasyTeamComponent implements OnDestroy {
   }
 
   saveTeam(): void {
+    if (!this.seasonBootstrap.confirmed() || this.renderedSeason.id !== environment.seasonActual.id
+      || this.renderedSeason.number !== environment.seasonActual.number) return;
     if (!this.checkSession()) return;
     const race = this.raceSelected;
     if (this.emailConfirmed() === false || this.saving() || !this.isLastRace() || !race

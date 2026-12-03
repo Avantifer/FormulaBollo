@@ -1,7 +1,7 @@
 import { ApplicationInitStatus, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router, ROUTES } from '@angular/router';
+import { Router, RouterOutlet, ROUTES } from '@angular/router';
 import { EMPTY, of } from 'rxjs';
 import { environment } from '../environments/environment';
 import { CacheService } from '../shared/services/cache.service';
@@ -18,9 +18,21 @@ class AdminEditorProbe {
 }
 
 @Component({ template: '<p>Pagina publica</p>' })
-class PublicPageProbe {}
+class PublicPageProbe {
+  static creations = 0;
+  static destructions = 0;
+  readonly season = environment.seasonActual;
+  constructor() { PublicPageProbe.creations++; }
+  ngOnDestroy() { PublicPageProbe.destructions++; }
+}
+
+@Component({ imports: [RouterOutlet], template: '<span>{{ season.name }}</span><router-outlet />' })
+class SeasonHolderProbe {
+  readonly season = environment.seasonActual;
+}
 
 describe('Season bootstrap safety contract', () => {
+  const storage = localStorage;
   const url = `${environment.apiUrl}/seasons/actual`;
   const confirmed = { id: 8, name: 'Temporada 8', number: 8, year: '2027' };
   let originalSeason = environment.seasonActual;
@@ -31,7 +43,9 @@ describe('Season bootstrap safety contract', () => {
   beforeEach(() => {
     originalSeason = environment.seasonActual;
     AdminEditorProbe.creations = 0;
-    localStorage.clear();
+    PublicPageProbe.creations = 0;
+    PublicPageProbe.destructions = 0;
+    storage.clear();
     jasmine.clock().install();
     TestBed.configureTestingModule({
       providers: [
@@ -47,6 +61,9 @@ describe('Season bootstrap safety contract', () => {
     // production's wildcard and admin guard, hiding the shell under test.
     TestBed.overrideProvider(ROUTES, { useValue: [[
       { path: 'public', component: PublicPageProbe },
+      { path: 'parent', component: SeasonHolderProbe, children: [
+        { path: 'child', component: PublicPageProbe }
+      ] },
       { path: 'admin', component: AdminComponent, children: [
         { path: 'results', component: AdminEditorProbe },
         { path: 'prices', component: AdminEditorProbe }
@@ -62,7 +79,7 @@ describe('Season bootstrap safety contract', () => {
     http.verify();
     TestBed.inject(CacheService).clearCache();
     environment.seasonActual = originalSeason;
-    localStorage.clear();
+    storage.clear();
     jasmine.clock().uninstall();
   });
 
@@ -114,41 +131,93 @@ describe('Season bootstrap safety contract', () => {
     expect(root.textContent).toContain('Guardar resultados');
   });
 
-  it('reloads the current page only after a manual retry confirms the fallback season', async () => {
+  it('recreates the routed view after a manual retry changes the season', async () => {
     http.expectOne(url).flush(null);
     const root = await render('/public');
-    const reload = spyOn(fixture!.componentInstance, 'reloadPage').and.callFake(() => {
-      expect(environment.seasonActual).toEqual(confirmed);
-    });
 
     retryControl(root)!.click();
     http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
     http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
     fixture!.detectChanges();
-    expect(reload).not.toHaveBeenCalled();
+    expect(PublicPageProbe.creations).toBe(1);
 
     retryControl(root)!.click();
     http.expectOne(url).flush({ id: 0, number: 8 });
     fixture!.detectChanges();
-    expect(reload).not.toHaveBeenCalled();
+    expect(PublicPageProbe.creations).toBe(1);
 
     retryControl(root)!.click();
     http.expectOne(url).flush(confirmed);
     fixture!.detectChanges();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(PublicPageProbe.creations).toBe(2);
+    expect(PublicPageProbe.destructions).toBe(1);
     expect(TestBed.inject(Router).url).toBe('/public');
     expect(retryControl(root)).toBeUndefined();
   });
 
-  it('does not reload when a manual retry starts with an already confirmed season', async () => {
+  it('preserves the routed view when a retry confirms the same season', async () => {
     http.expectOne(url).flush(confirmed);
     await render('/public');
-    const reload = spyOn(fixture!.componentInstance, 'reloadPage');
 
     fixture!.componentInstance.retrySeason();
     http.expectOne(url).flush(confirmed);
-    expect(reload).not.toHaveBeenCalled();
+    fixture!.detectChanges();
+    expect(PublicPageProbe.creations).toBe(1);
   });
+
+  it('updates holders when the confirmed season changes only its display fields', async () => {
+    const request = http.expectOne(url);
+    const root = await render('/parent/child');
+    request.flush({ ...environment.seasonActual, name: 'Updated season', year: '2028' });
+    fixture!.detectChanges();
+    expect(root.textContent).toContain('Updated season');
+    expect(PublicPageProbe.creations).toBe(2);
+    expect(PublicPageProbe.destructions).toBe(1);
+  });
+
+  it('renders the shell and route while the first request is pending, with no warning or reserved banner space', async () => {
+    const request = http.expectOne(url);
+    expect(status.done).withContext('Angular must not wait for HTTP').toBeTrue();
+    // Avoid waiting on donePromise in the red phase: a blocked initializer would hang this test.
+    if (!status.done) { request.flush(confirmed); return; }
+    const root = await render('/public');
+    expect(root.querySelector('app-header')).not.toBeNull();
+    expect(root.textContent).toContain('Pagina publica');
+    expect(root.querySelector('[aria-label="Estado de la temporada"]')).toBeNull();
+    await render('/admin/results');
+    expect(AdminEditorProbe.creations).toBe(0);
+    expect(root.textContent).not.toContain('No se puede editar ni guardar');
+    expect(root.textContent).not.toContain('No se ha podido confirmar');
+    request.flush(confirmed);
+    fixture!.detectChanges();
+    expect(AdminEditorProbe.creations).toBe(1);
+  });
+
+  for (const storageAvailable of [true, false]) {
+    for (const field of ['id', 'number'] as const) {
+      it(`recreates nested season holders when ${field} changes with storage ${storageAvailable}`, async () => {
+        const request = http.expectOne(url);
+        expect(status.done).toBeTrue();
+        if (!status.done) { request.flush(confirmed); return; }
+        const root = await render('/parent/child?season=2#details');
+        const oldParent = root.querySelector('ng-component');
+        const oldSeason = environment.seasonActual;
+        const nextSeason = { ...oldSeason, [field]: oldSeason[field] + 1, name: 'New season' };
+        if (!storageAvailable) spyOnProperty(window, 'localStorage', 'get').and.throwError('denied');
+        request.flush(nextSeason);
+        fixture!.detectChanges();
+        expect(root.querySelector('ng-component')).not.toBe(oldParent);
+        expect(root.textContent).toContain('New season');
+        expect(PublicPageProbe.creations).toBe(2);
+        expect(PublicPageProbe.destructions).toBe(1);
+        expect(TestBed.inject(Router).url).toBe('/parent/child?season=2#details');
+        fixture!.componentInstance.retrySeason();
+        http.expectOne(url).flush(nextSeason);
+        fixture!.detectChanges();
+        expect(PublicPageProbe.creations).toBe(2);
+      });
+    }
+  }
 
   for (const failure of ['HTTP error', 'network error', 'timeout'] as const) {
     it(`retries once then warns globally and blocks admin after repeated ${failure}`, async () => {

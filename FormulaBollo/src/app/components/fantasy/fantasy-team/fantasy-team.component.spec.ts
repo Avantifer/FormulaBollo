@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { SeasonBootstrapService } from '../../../../shared/services/season-bootstrap.service';
 import { EMPTY, Observable, of, Subject, throwError } from 'rxjs';
 import { provideComponentTesting } from '../../../../testing/component-test-providers';
 import { FantasyApiService } from '../../../../shared/services/api/fantasy-api.service';
@@ -37,6 +39,7 @@ describe('FantasyTeamComponent', () => {
   let component: FantasyTeamComponent;
   let api: jasmine.SpyObj<FantasyApiService>;
   let actual$: Observable<Race>;
+  const seasonConfirmed = signal(true);
   const drivers = [
     driver(1, 'Moraga', 'Red Bull', 20 * M, 200), driver(2, 'Juannudi', 'AlphaTauri', 10 * M, 150, 5), driver(3, 'Bubapu', 'Ferrari', 2 * M, 30, -3),
     driver(4, 'Fernando', 'Haas', 5 * M, 60), driver(5, 'Robe', 'Alpine', 3 * M, 20), driver(6, 'Caro', 'McLaren', 27 * M, 90)
@@ -61,14 +64,17 @@ describe('FantasyTeamComponent', () => {
   const press = (button: HTMLButtonElement) => { button.click(); fixture.detectChanges(); };
 
   beforeEach(() => {
+    seasonConfirmed.set(true);
     api = jasmine.createSpyObj('FantasyApiService', ['getDriverPrices', 'getTeamPrices', 'getDriverPoints', 'getTeamPoints', 'getAllPricesDriver', 'getAllPricesTeam', 'getFantasyElection', 'getElectionStatus', 'saveFantasyElection']);
     api.getElectionStatus.and.returnValue(of({ enabled: false }));
     api.getFantasyElection.and.returnValue(of(new FantasyElection()));
+    api.saveFantasyElection.and.returnValue(of('saved'));
     actual$ = of(race);
     TestBed.configureTestingModule({
       imports: [FantasyTeamComponent],
       providers: [
         ...provideComponentTesting(),
+        { provide: SeasonBootstrapService, useValue: { confirmed: seasonConfirmed } },
         { provide: FantasyApiService, useValue: api },
         { provide: RaceApiService, useValue: { getActualRace: () => actual$, getAllRacesFinishedAndActual: () => EMPTY } }
       ]
@@ -99,6 +105,29 @@ describe('FantasyTeamComponent', () => {
     await ready();
   };
   const openDelete = async () => { const opener = button('Eliminar mi cuenta'); opener.focus(); press(opener); await ready(); return opener; };
+
+  it('blocks both the save control and direct saves until the season is confirmed', async () => {
+    await signedIn(); fillTeam();
+    seasonConfirmed.set(false);
+    await ready();
+    expect(saveButton().disabled).toBeTrue();
+    expect(text('#save-reason')).toContain('temporada');
+    component.saveTeam();
+    expect(api.saveFantasyElection).not.toHaveBeenCalled();
+    seasonConfirmed.set(true);
+    await ready();
+    expect(saveButton().disabled).toBeFalse();
+  });
+
+  it('cannot save a draft from the old season before its view is recreated', async () => {
+    await signedIn(); fillTeam();
+    const original = environment.seasonActual;
+    try {
+      environment.seasonActual = { ...original, id: original.id + 1, number: original.number + 1 };
+      component.saveTeam();
+      expect(api.saveFantasyElection).not.toHaveBeenCalled();
+    } finally { environment.seasonActual = original; }
+  });
 
   for (const token of ['another-session', null]) {
     it(`blocks saving and private election reads when the session changes to ${token}`, async () => {

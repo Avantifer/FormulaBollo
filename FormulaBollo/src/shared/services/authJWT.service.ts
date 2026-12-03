@@ -3,6 +3,10 @@ import { decodeJwtPayload } from '../utils/jwt';
 import { MessageInfoService } from "./toastInfo.service";
 import { AccountApiService } from './api/account-api.service';
 
+export function readSessionToken(): string | null {
+  try { return localStorage.getItem('auth'); } catch { return null; }
+}
+
 @Injectable({
   providedIn: "root"
 })
@@ -84,7 +88,7 @@ export class AuthJWTService {
    */
   isLogged(): boolean {
     let isLogged: boolean = false;
-    const token: string | null = localStorage.getItem("auth");
+    const token = readSessionToken();
 
     isLogged = this.checkTokenValid(token);
     if (!isLogged) this.clearSession();
@@ -110,7 +114,7 @@ export class AuthJWTService {
   }
 
   clearSession(): void {
-    localStorage.removeItem('auth');
+    try { localStorage.removeItem('auth'); } catch { /* Storage may be disabled. */ }
     this.isUserLogged = false;
   }
 }

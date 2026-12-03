@@ -4,12 +4,106 @@ import { SelectivePreloadStrategy } from './selective-preload.strategy';
 
 describe('SelectivePreloadStrategy', () => {
   const strategy = new SelectivePreloadStrategy();
+  let idle: jasmine.Spy;
+  let idleCallback: IdleRequestCallback;
+  let connection: { saveData?: boolean; effectiveType?: string } | undefined;
+  const connectionDescriptor = Object.getOwnPropertyDescriptor(navigator, 'connection');
 
-  it('loads routes explicitly marked for preloading', () => {
-    const result = of('loaded');
-    const load = jasmine.createSpy('load').and.returnValue(result);
-    expect(strategy.preload({ data: { preload: true } }, load)).toBe(result);
+  beforeEach(() => {
+    jasmine.clock().install();
+    spyOnProperty(document, 'readyState', 'get').and.returnValue('loading');
+    idle = spyOn(window, 'requestIdleCallback').and.callFake(callback => {
+      idleCallback = callback;
+      return 42;
+    });
+    connection = undefined;
+    Object.defineProperty(navigator, 'connection', { configurable: true, get: () => connection });
+  });
+
+  afterEach(() => {
+    if (connectionDescriptor) Object.defineProperty(navigator, 'connection', connectionDescriptor);
+    else Reflect.deleteProperty(navigator, 'connection');
+    jasmine.clock().uninstall();
+  });
+
+  it('waits for window load and then idle before loading marked routes', () => {
+    const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+    const next = jasmine.createSpy('next');
+    strategy.preload({ data: { preload: true } }, load).subscribe(next);
+    expect(load).not.toHaveBeenCalled();
+    expect(idle).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('load'));
+    expect(idle).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
+    idleCallback({} as IdleDeadline);
     expect(load).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledOnceWith('loaded');
+    window.dispatchEvent(new Event('load'));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('schedules idle immediately when the document is already complete', () => {
+    (Object.getOwnPropertyDescriptor(document, 'readyState')!.get as jasmine.Spy).and.returnValue('complete');
+    const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+    strategy.preload({ data: { preload: true } }, load).subscribe();
+    expect(idle).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
+    idleCallback({} as IdleDeadline);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses a timer after load when requestIdleCallback is unavailable', () => {
+    Object.defineProperty(window, 'requestIdleCallback', { configurable: true, writable: true, value: undefined });
+    const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+    strategy.preload({ data: { preload: true } }, load).subscribe();
+    jasmine.clock().tick(1000);
+    expect(load).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('load'));
+    expect(load).not.toHaveBeenCalled();
+    jasmine.clock().tick(1000);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  for (const network of [{ saveData: true }, { effectiveType: '2g' }, { effectiveType: 'slow-2g' }]) {
+    it(`skips constrained connections ${JSON.stringify(network)}`, () => {
+      connection = network;
+      const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+      const next = jasmine.createSpy('next');
+      strategy.preload({ data: { preload: true } }, load).subscribe(next);
+      window.dispatchEvent(new Event('load'));
+      expect(load).not.toHaveBeenCalled();
+      expect(idle).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledOnceWith(null);
+    });
+  }
+
+  it('rechecks the connection before downloading', () => {
+    const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+    strategy.preload({ data: { preload: true } }, load).subscribe();
+    window.dispatchEvent(new Event('load'));
+    connection = { saveData: true };
+    // The old immediate strategy has no idle callback at all.
+    if (idle.calls.any()) idleCallback({} as IdleDeadline);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('removes its load listener when unsubscribed before load', () => {
+    const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+    const subscription = strategy.preload({ data: { preload: true } }, load).subscribe();
+    subscription.unsubscribe();
+    window.dispatchEvent(new Event('load'));
+    expect(idle).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('cancels a scheduled idle callback on unsubscribe', () => {
+    const cancel = spyOn(window, 'cancelIdleCallback');
+    const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+    const subscription = strategy.preload({ data: { preload: true } }, load).subscribe();
+    window.dispatchEvent(new Event('load'));
+    subscription.unsubscribe();
+    expect(cancel).toHaveBeenCalledWith(42);
+    expect(load).not.toHaveBeenCalled();
   });
 
   it('skips routes without an explicit true flag', () => {

@@ -7,12 +7,14 @@ import { CacheService } from '../shared/services/cache.service';
 import { appConfig } from './app.config';
 
 describe('Current season app initializer', () => {
+  const storage = localStorage;
   let originalSeason: Season;
   let http: HttpTestingController;
   let status: ApplicationInitStatus;
 
   beforeEach(() => {
     originalSeason = environment.seasonActual;
+    storage.clear();
     jasmine.clock().install();
     TestBed.configureTestingModule({ providers: [appConfig.providers, provideHttpClientTesting()] });
   });
@@ -22,6 +24,7 @@ describe('Current season app initializer', () => {
     TestBed.inject(CacheService).clearCache();
     jasmine.clock().uninstall();
     http.verify();
+    storage.clear();
   });
 
   function start() {
@@ -31,9 +34,9 @@ describe('Current season app initializer', () => {
     return http.expectOne({ method: 'GET', url: `${environment.apiUrl}/seasons/actual` });
   }
 
-  it('waits for the server season before completing startup', async () => {
+  it('completes startup while the server season is still pending', async () => {
     const request = start();
-    expect(status.done).toBeFalse();
+    expect(status.done).toBeTrue();
     expect(environment.seasonActual).toBe(originalSeason);
     const season = { id: 8, name: 'Temporada 8', number: 8, year: '2027' };
     request.flush(season);
@@ -60,17 +63,17 @@ describe('Current season app initializer', () => {
     });
   }
 
-  it('times out each attempt after three seconds and starts with the fallback after one retry', async () => {
+  it('times out each background attempt after three seconds, keeping the fallback after one retry', async () => {
     const request = start();
     jasmine.clock().tick(2999);
-    expect(status.done).toBeFalse();
+    expect(status.done).toBeTrue();
     expect(request.cancelled).toBeFalse();
     jasmine.clock().tick(1);
     expect(request.cancelled).toBeTrue();
     const retry = http.expectOne(`${environment.apiUrl}/seasons/actual`);
     jasmine.clock().tick(2999);
     expect(retry.cancelled).toBeFalse();
-    expect(status.done).toBeFalse();
+    expect(status.done).toBeTrue();
     jasmine.clock().tick(1);
     expect(retry.cancelled).toBeTrue();
     await status.donePromise;
@@ -78,18 +81,51 @@ describe('Current season app initializer', () => {
     expect(status.done).toBeTrue();
   });
 
-  it('ignores a cached season and does not write the server response to localStorage', async () => {
-    TestBed.overrideProvider(CacheService, { useFactory: () => {
-      const cache = new CacheService();
-      cache.getCache().set('actualSeason', originalSeason);
-      return cache;
-    } });
-    const write = spyOn(Storage.prototype, 'setItem');
+  it('applies the last valid season synchronously and persists the refresh', async () => {
+    const cached = { id: 8, name: 'Temporada 8', number: 8 };
+    localStorage.setItem('actualSeason', JSON.stringify(cached));
     const season = { id: 9, name: 'Temporada 9', number: 9 };
-    start().flush(season);
+    const request = start();
+    expect(environment.seasonActual).toEqual(cached);
+    expect(status.done).toBeTrue();
+    request.flush(season);
     await status.donePromise;
-    jasmine.clock().tick(1000);
     expect(environment.seasonActual).toEqual(season);
-    expect(write).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem('actualSeason')!)).toEqual(season);
+  });
+
+  for (const stored of ['broken JSON', 'null', '[]', '{}',
+    '{"id":4,"number":4}', '{"id":4,"number":4,"name":false}',
+    '{"id":4,"number":4,"name":" "}', '{"id":4,"number":4,"name":"Season","year":7}',
+    '{"id":0,"number":4,"name":"Season"}', '{"id":4,"number":1.5,"name":"Season"}',
+    '{"id":"4","number":4,"name":"Season"}']) {
+    it(`ignores invalid persisted season ${stored}`, () => {
+      localStorage.setItem('actualSeason', stored);
+      const request = start();
+      expect(environment.seasonActual).toBe(originalSeason);
+      request.flush(null);
+      expect(localStorage.getItem('actualSeason')).toBe(stored);
+    });
+  }
+
+  for (const operation of ['read', 'write', 'access'] as const) {
+    it(`confirms in memory when storage ${operation} throws`, () => {
+      if (operation === 'access') spyOnProperty(window, 'localStorage', 'get').and.throwError('denied');
+      else spyOn(Storage.prototype, operation === 'read' ? 'getItem' : 'setItem').and.throwError('denied');
+      const request = start();
+      expect(status.done).toBeTrue();
+      expect(environment.seasonActual).toBe(originalSeason);
+      const season = { id: 9, name: 'Temporada 9', number: 9 };
+      request.flush(season);
+      expect(environment.seasonActual).toEqual(season);
+    });
+  }
+
+  it('keeps the last known season on refresh failure without treating it as confirmed', () => {
+    const cached = { id: 8, name: 'Temporada 8', number: 8 };
+    localStorage.setItem('actualSeason', JSON.stringify(cached));
+    start().flush(null);
+    expect(environment.seasonActual).toEqual(cached);
+    expect(JSON.parse(localStorage.getItem('actualSeason')!)).toEqual(cached);
   });
 });

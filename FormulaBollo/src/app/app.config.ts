@@ -124,7 +124,7 @@ export const appConfig: ApplicationConfig = {
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     provideRouter(routes, withPreloading(SelectivePreloadStrategy), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
-    provideAppInitializer(() => inject(SeasonBootstrapService).load()),
+    provideAppInitializer(() => { inject(SeasonBootstrapService).load().subscribe(); }),
     providePrimeNG({
       translation: {
         aria: {
