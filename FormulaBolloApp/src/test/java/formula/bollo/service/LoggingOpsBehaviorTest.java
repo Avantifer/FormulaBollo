@@ -18,6 +18,7 @@ import formula.bollo.config.JwtConfig;
 import formula.bollo.config.WebSocketConfig;
 import formula.bollo.controller.AccountController;
 import formula.bollo.controller.SprintController;
+import formula.bollo.controller.RaceCloseController;
 import formula.bollo.entity.Account;
 import formula.bollo.mapper.SprintMapper;
 import formula.bollo.mapper.SeasonMapper;
@@ -226,18 +227,72 @@ class LoggingOpsBehaviorTest {
         var handler = new WebSocketConfig.CacheWebSocketHandler(cache);
         WebSocketSession session = mock(WebSocketSession.class);
         when(session.getId()).thenReturn("transport-session");
-        IOException failure = new IOException();
+        RuntimeException failure = new IllegalStateException();
 
         handler.handleTransportError(session, failure);
 
         assertTrue(events.list.stream().anyMatch(event -> event.getLevel() == Level.ERROR
                 && event.getThrowableProxy() != null
-                && event.getThrowableProxy().getClassName().equals(IOException.class.getName())
+                && event.getThrowableProxy().getClassName().equals(IllegalStateException.class.getName())
                 && event.getThrowableProxy().getMessage() == null
                 && java.util.Arrays.equals(failure.getStackTrace(),
                         java.util.Arrays.stream(event.getThrowableProxy().getStackTraceElementProxyArray())
                                 .map(ch.qos.logback.classic.spi.StackTraceElementProxy::getStackTraceElement)
                                 .toArray(StackTraceElement[]::new))), renderedLogs());
+    }
+
+    @Test
+    void clientDisconnectLogsDebugOnlyOnceWhileSessionIsTracked() throws Exception {
+        logger.setLevel(Level.DEBUG);
+        CacheService cache = mock(CacheService.class);
+        when(cache.getCurrentVersion()).thenReturn(1);
+        var handler = new WebSocketConfig.CacheWebSocketHandler(cache, Runnable::run,
+                java.time.Clock.systemUTC(), 20);
+        WebSocketSession session = mock(WebSocketSession.class);
+        when(session.getId()).thenReturn("transport-session");
+        when(session.isOpen()).thenReturn(true);
+        handler.afterConnectionEstablished(session);
+        events.list.clear();
+
+        handler.handleTransportError(session, new IOException());
+        handler.handleTransportError(session, new IOException());
+
+        assertEquals(1, events.list.size(), renderedLogs());
+        assertEquals(Level.DEBUG, events.list.getFirst().getLevel());
+        assertNull(events.list.getFirst().getThrowableProxy());
+        verify(session, times(1)).close(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 201, 400, 409, 500})
+    void closeLogsSummaryOnlyAfterSuccessfulServiceReturn(int status) {
+        RaceCloseService service = mock(RaceCloseService.class);
+        var request = new RaceCloseDTO(race(), List.of(new ResultDTO(), new ResultDTO()));
+        var response = ResponseEntity.status(status).body("response");
+        when(service.closeRace(request, "version")).thenAnswer(call -> {
+            assertTrue(events.list.isEmpty(), "No close log before service returns");
+            return response;
+        });
+
+        assertSame(response, new RaceCloseController(service).closeRace(request, "version"));
+
+        if (status < 300) {
+            assertEquals(1, events.list.size(), renderedLogs());
+            assertEquals(Level.INFO, events.list.getFirst().getLevel());
+            assertBatchSummary("ResultDTO", "8601", "8602");
+        } else {
+            assertTrue(events.list.isEmpty(), renderedLogs());
+        }
+    }
+
+    @Test
+    void failedCloseDoesNotLogSuccess() {
+        RaceCloseService service = mock(RaceCloseService.class);
+        var request = new RaceCloseDTO(race(), List.of());
+        when(service.closeRace(request, null)).thenThrow(new IllegalStateException("commit failed"));
+        assertThrows(IllegalStateException.class,
+                () -> new RaceCloseController(service).closeRace(request, null));
+        assertTrue(events.list.isEmpty(), renderedLogs());
     }
 
     @Test

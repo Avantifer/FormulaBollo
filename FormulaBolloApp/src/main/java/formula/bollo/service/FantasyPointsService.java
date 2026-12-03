@@ -65,7 +65,7 @@ public class FantasyPointsService {
         List<FantasyPointsDriver> fantasyPointsDriver = this.createDriversPoints(results);
 
         if (fantasyPointsDriver.isEmpty()) {
-            log.error("Hubo un problema con los puntos");
+            log.error("Hubo un problema con los puntos para la carrera {}", raceId);
             return new ResponseEntity<>("Hubo un problema con los puntos. Contacte con el administrador",
                     Constants.HEADERS_TEXT_PLAIN, HttpStatusCode.valueOf(422));
         }

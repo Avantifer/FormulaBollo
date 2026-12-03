@@ -364,7 +364,7 @@ public class FantasyPriceService {
         List<FantasyPriceDriver> fantasyDriversPrevious = this.fantasyPriceDriverRepository.findByRaceId(nextRaceId);
         List<FantasyPriceDriver> fantasyPricesDriver = this.createDriversPrices(results, nextRace.get());
         if (fantasyPricesDriver.isEmpty()) {
-            log.error("Hubo un problema con los precios");
+            log.error("Hubo un problema con los precios para la carrera {}", raceId);
             return new ResponseEntity<>("Debes guardar resultados y puntos antes de calcular precios para la carrera " + race.getName(),
                     Constants.HEADERS_TEXT_PLAIN, HttpStatusCode.valueOf(422));
         }

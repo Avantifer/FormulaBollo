@@ -72,7 +72,7 @@ public class SprintController {
     @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping(path = "/delete", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> deleteSprints(@RequestParam Integer raceId) {
-        log.info("Eliminar los siguientes resultados {}", raceId);
+        log.info("Eliminar sprints de la carrera {}", raceId);
         return this.sprintService.deleteSprints(raceId);
     }
 }
