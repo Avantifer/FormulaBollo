@@ -34,6 +34,26 @@ describe('SelectSeasonsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  for (const variant of ['tabs', 'pill', 'row'] as const) {
+    it(`keeps ${variant} height while seasons are pending or empty`, async () => {
+      const response = new Subject<Season[]>();
+      api.getSeasons.and.returnValue(response);
+      fixture.componentRef.setInput('variant', variant);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const container: HTMLElement = fixture.nativeElement.querySelector(variant === 'tabs' ? '[role="group"]' : 'p-select');
+      const pendingHeight = container.getBoundingClientRect().height;
+      expect(pendingHeight).toBeGreaterThanOrEqual(variant === 'tabs' ? 54 : 44);
+      response.next([]);
+      fixture.detectChanges();
+      expect(container.getBoundingClientRect().height).toBe(pendingHeight);
+      response.next([first, last]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(container.getBoundingClientRect().height).toBe(pendingHeight);
+    });
+  }
+
   for (const context of ['general', 'driver', 'team', 'fantasy', 'statistics'] as const) {
     it(`shows an error and retries the same season source for ${context}`, () => {
       const request = context === 'driver' ? api.getSeasonByDriverName

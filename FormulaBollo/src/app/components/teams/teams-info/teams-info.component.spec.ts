@@ -202,6 +202,61 @@ describe('TeamsInfoComponent', () => {
     fixture.detectChanges();
   }
 
+  for (const width of [390, 1024]) {
+    it(`reserves both driver rows through the roster and points requests at ${width}px`, async () => {
+      const roster = new Subject<DriverPoints['driver'][]>();
+      const points = new Subject<DriverPoints[]>();
+      driversRequest.and.returnValue(roster);
+      pointsRequest.and.returnValue(points);
+      create();
+      select();
+      const frame = document.createElement('iframe');
+      Object.assign(frame.style, { width: width + 'px', height: '1200px', border: '0' });
+      document.body.append(frame);
+      try {
+        const doc = frame.contentDocument!;
+        for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) {
+          doc.head.append(style.cloneNode(true));
+        }
+        doc.body.append(fixture.nativeElement);
+        await doc.fonts.ready;
+        const list: HTMLElement = doc.querySelector('.hero-drivers')!;
+        const reserved = list.getBoundingClientRect().height;
+        const carTop = doc.querySelector('.hero-car')!.getBoundingClientRect().top;
+        const statsTop = doc.querySelector('.team-stats')!.getBoundingClientRect().top;
+        expect(reserved).toBeGreaterThanOrEqual(width < 640 ? 105 : 89);
+        expect(list.querySelectorAll('a').length).toBe(0);
+        roster.next(drivers.map(point => point.driver));
+        fixture.detectChanges();
+        expect(list.getBoundingClientRect().height).toBe(reserved);
+        points.next(drivers);
+        fixture.detectChanges();
+        expect(list.querySelectorAll('a').length).toBe(2);
+        expect(list.getBoundingClientRect().height).toBe(reserved);
+        expect(doc.querySelector('.hero-car')!.getBoundingClientRect().top).toBe(carTop);
+        expect(doc.querySelector('.team-stats')!.getBoundingClientRect().top).toBe(statsTop);
+      } finally { frame.remove(); }
+    });
+  }
+
+  for (const fails of [false, true]) {
+    it(`removes reserved rows when driver points ${fails ? 'fail' : 'are empty'}`, () => {
+      const points = new Subject<DriverPoints[]>();
+      pointsRequest.and.returnValue(points);
+      create();
+      select();
+      expect(fixture.nativeElement.querySelectorAll('.hero-drivers > li').length).toBe(2);
+      if (fails) points.error(new Error('offline'));
+      else points.next([]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.hero-drivers > li').length).toBe(0);
+      expect(fixture.nativeElement.querySelector('header')).not.toBeNull();
+      const alert = fixture.nativeElement.querySelector('[role="alert"]');
+      if (fails) expect(alert?.textContent).toContain(ERROR_DRIVER_FETCH);
+      else expect(alert).toBeNull();
+    });
+  }
+
   for (const tied of [false, true]) {
     it('uses the API championship rank in the classification and hero: tied=' + tied, () => {
       create();

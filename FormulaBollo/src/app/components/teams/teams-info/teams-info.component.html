@@ -31,6 +31,11 @@
 					<img class="hero-car absolute bottom-0 object-contain" [src]="imageService.getImageUrl(info.team.carImage)" alt="" width="460" height="210" />
 				</div>
 				<ol class="hero-drivers relative z-10 m-0 min-w-0 list-none p-0" aria-label="Clasificación interna de pilotos" role="list">
+					@if (driversLoading() && !driverStandings().length) {
+						@for (row of [0, 1]; track row) {
+							<li class="driver-entry min-w-0" aria-hidden="true"><span class="driver-row min-w-0"></span></li>
+						}
+					}
 					@for (point of driverStandings(); track $index) {
 						@let vacant = isVacantDriver(point.driver);
 						<li class="driver-entry min-w-0">

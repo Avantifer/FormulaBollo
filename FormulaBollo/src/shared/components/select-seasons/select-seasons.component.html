@@ -4,7 +4,7 @@
 		<button type="button" class="min-h-11 underline" (click)="loadSeasons()">Reintentar</button>
 	</div>
 } @else if (variant() === 'tabs') {
-	<div class="flex max-w-full gap-1 overflow-x-auto rounded-row border border-rule bg-panel p-1" role="group" aria-label="Temporadas">
+	<div class="flex min-h-[3.375rem] max-w-full gap-1 overflow-x-auto rounded-row border border-rule bg-panel p-1" role="group" aria-label="Temporadas">
 		@for (season of seasons(); track season.id) {
 			<button type="button"
 				class="min-h-11 min-w-11 shrink-0 cursor-pointer rounded-row px-4 font-display font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"

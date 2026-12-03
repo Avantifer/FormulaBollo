@@ -45,6 +45,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
   protected readonly loadError = signal<string | null>(null);
   protected readonly teamInfo = signal<TeamInfo | undefined>(undefined);
   protected readonly drivers = signal<DriverPoints[]>([]);
+  protected readonly driversLoading = signal(false);
   protected readonly sortedDrivers = computed(() => [...this.drivers()].sort((a, b) =>
     b.totalPoints - a.totalPoints || (isVacantDriver(a.driver) || isVacantDriver(b.driver)
       ? 0 : (a.rank ?? 1) - (b.rank ?? 1))));
@@ -93,6 +94,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       this.selectedSeasonNumber.set(this.initialSeasonNumber ?? 0);
       this.teamInfo.set(undefined);
       this.drivers.set([]);
+      this.driversLoading.set(false);
       this.standings.set([]);
       this.standingsError.set(false);
       this.loadError.set(null);
@@ -104,6 +106,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     this.infoSubscription?.unsubscribe();
     this.driversSubscription?.unsubscribe();
     this.standingsSubscription?.unsubscribe();
+    this.driversLoading.set(true);
     this.selectedSeasonNumber.set(seasonNumber);
     this.standings.set([]);
     this.standingsError.set(false);
@@ -128,10 +131,14 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     ).pipe(
       takeUntil(this.destroy$),
       catchError(error => {
+        this.driversLoading.set(false);
         this.loadError.set(ERROR_DRIVER_FETCH);
         return this.utilsService.handleError<DriverPoints[]>(ERROR_DRIVER_FETCH, error, []);
       })
-    ).subscribe(drivers => this.drivers.set(drivers));
+    ).subscribe(drivers => {
+      this.drivers.set(drivers);
+      this.driversLoading.set(false);
+    });
     if (seasonNumber) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getllTeamsWithDrivers(seasonNumber)).pipe(
         catchError(error => {

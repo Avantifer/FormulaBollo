@@ -53,6 +53,31 @@ describe('DriversInfoComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('keeps the desktop back link and loading profile in place when seasons arrive', async () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { width: '1024px', height: '1200px', border: '0' });
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument!;
+      for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) {
+        doc.head.append(style.cloneNode(true));
+      }
+      doc.body.append(fixture.nativeElement);
+      await doc.fonts.ready;
+      const backTop = doc.querySelector('.back-link')!.getBoundingClientRect().top;
+      const loadingTop = doc.querySelector('.loading-profile')!.getBoundingClientRect().top;
+      TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith('/seasons/byDriverName'))
+        .flush([driverPointsFixture.driver.season]);
+      fixture.detectChanges();
+      expect(doc.querySelector('.back-link')!.getBoundingClientRect().top).toBe(backTop);
+      expect(doc.querySelector('.loading-profile')!.getBoundingClientRect().top).toBe(loadingTop);
+    } finally { frame.remove(); }
+  });
+
   for (const failedRequest of ['info', 'history', 'standings'] as const) {
     it(`shows an error and retries the selected season when ${failedRequest} fails`, () => {
       const infoRequest = spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
