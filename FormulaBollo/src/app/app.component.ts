@@ -22,7 +22,7 @@ import { SeasonBootstrapService } from '../shared/services/season-bootstrap.serv
 export class AppComponent implements OnInit, OnDestroy {
   readonly seasonBootstrap = inject(SeasonBootstrapService);
   private readonly webSocketService: WebSocketService = inject(WebSocketService);
-  private readonly cacheService: CacheService = inject(CacheService);
+  readonly cacheService: CacheService = inject(CacheService);
   private readonly cacheApiService: CacheApiService = inject(CacheApiService);
 
   private messageSubscription$: Subscription = new Subscription();

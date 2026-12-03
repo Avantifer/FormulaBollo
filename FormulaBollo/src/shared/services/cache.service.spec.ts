@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { forkJoin, lastValueFrom, of, Subject } from 'rxjs';
+import { forkJoin, lastValueFrom, of, Subject, throwError } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DriverApiService } from './api/driver-api.service';
@@ -26,7 +26,8 @@ describe('Public API cache', () => {
   });
   afterEach(() => { http.verify(); cache.clearCache(); localStorage.clear(); jasmine.clock().uninstall(); });
 
-  it('cancels obsolete publication requests, survives refresh errors and stops on unsubscribe', () => {
+  it('cancels obsolete publication requests and retries, survives refresh errors and stops on unsubscribe', () => {
+    spyOn(console, 'error');
     cache.updateVersion(29);
     const next = jasmine.createSpy('visible data');
     const error = jasmine.createSpy('first-load error');
@@ -50,6 +51,8 @@ describe('Public API cache', () => {
     cache.updateVersion(33);
     http.expectOne(request => request.url.endsWith('/drivers/all')).flush(initial);
     expect(next.calls.allArgs()).toEqual([[initial], [current], [initial]]);
+    jasmine.clock().tick(14000);
+    http.expectNone(() => true);
 
     cache.updateVersion(34);
     const pending = http.expectOne(request => request.url.endsWith('/drivers/all'));
@@ -74,8 +77,86 @@ describe('Public API cache', () => {
       request.flush('offline', { status: 503, statusText: 'Unavailable' });
       expect(next).not.toHaveBeenCalled();
       expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ status: 503 }));
+      jasmine.clock().tick(14000);
+      http.expectNone(() => true);
     });
   }
+
+  it('logs a refresh error and keeps the old value until a successful retry after 2 seconds', () => {
+    cache.updateVersion(1);
+    const logged = spyOn(console, 'error');
+    const next = jasmine.createSpy('next');
+    const subscription = cache.refreshOnPublish(() => drivers.getAllDrivers(3)).subscribe(next);
+    http.expectOne(r => r.url.endsWith('/drivers/all')).flush([{ id: 1 }]);
+    cache.updateVersion(2);
+    http.expectOne(r => r.url.endsWith('/drivers/all')).flush('offline', { status: 503, statusText: 'Unavailable' });
+    expect(logged).toHaveBeenCalledWith(jasmine.objectContaining({ status: 503 }));
+    expect(next).toHaveBeenCalledTimes(1);
+    jasmine.clock().tick(1999);
+    http.expectNone(() => true);
+    jasmine.clock().tick(1);
+    http.expectOne(r => r.url.endsWith('/drivers/all')).flush([{ id: 2 }]);
+    expect(next).toHaveBeenCalledWith([{ id: 2 }]);
+    subscription.unsubscribe();
+  });
+
+  it('exhausts exactly three increasing retries and still refreshes on a later publication', () => {
+    cache.updateVersion(1);
+    spyOn(console, 'error');
+    const next = jasmine.createSpy('next');
+    const request = jasmine.createSpy('request').and.returnValue(of('old'));
+    const subscription = cache.refreshOnPublish(request).subscribe(next);
+    request.and.returnValue(throwError(() => new Error('offline')));
+    cache.updateVersion(2);
+    for (const [index, delay] of [2000, 4000, 8000].entries()) {
+      jasmine.clock().tick(delay - 1);
+      expect(request).toHaveBeenCalledTimes(index + 2);
+      jasmine.clock().tick(1);
+      expect(request).toHaveBeenCalledTimes(index + 3);
+    }
+    expect(cache.dataStale()).toBeTrue();
+    jasmine.clock().tick(30000);
+    expect(request).toHaveBeenCalledTimes(5);
+    request.and.returnValue(of('new'));
+    cache.updateVersion(3);
+    expect(next.calls.allArgs()).toEqual([['old'], ['new']]);
+    expect(cache.dataStale()).toBeFalse();
+    subscription.unsubscribe();
+  });
+
+  it('keeps stale state until every failed live view succeeds or unsubscribes', () => {
+    cache.updateVersion(1);
+    spyOn(console, 'error');
+    const request = jasmine.createSpy('request').and.returnValue(of('old'));
+    const views = cache.refreshOnPublish(request);
+    const first = views.subscribe();
+    const second = views.subscribe();
+    request.and.returnValue(throwError(() => new Error('offline')));
+    cache.updateVersion(2);
+    jasmine.clock().tick(14000);
+    expect(cache.dataStale()).toBeTrue();
+    request.and.returnValues(of('fresh'), throwError(() => new Error('still offline')));
+    cache.retryRefresh();
+    expect(cache.dataStale()).toBeTrue();
+    first.unsubscribe();
+    expect(cache.dataStale()).toBeTrue();
+    second.unsubscribe();
+    expect(cache.dataStale()).toBeFalse();
+    jasmine.clock().tick(30000);
+    expect(request).toHaveBeenCalledTimes(12);
+  });
+
+  it('cancels a pending retry when the live view is unsubscribed', () => {
+    cache.updateVersion(1);
+    spyOn(console, 'error');
+    const request = jasmine.createSpy('request').and.returnValue(of('old'));
+    const subscription = cache.refreshOnPublish(request).subscribe();
+    request.and.returnValue(throwError(() => new Error('offline')));
+    cache.updateVersion(2);
+    subscription.unsubscribe();
+    jasmine.clock().tick(14000);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
 
   it('still completes API requests used by forkJoin and lastValueFrom', async () => {
     cache.updateVersion(29);
