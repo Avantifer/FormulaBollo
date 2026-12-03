@@ -1,7 +1,6 @@
 package formula.bollo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -16,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -73,32 +73,9 @@ class DriverServiceTest {
         assertNull(driverInfoDTO);
     }
 
-    @Test
-    void getAllInfoDriverList() {
-        Season season = new Season((long) Constants.ACTUAL_SEASON, "Temporada 3", Constants.ACTUAL_SEASON, 2025);
-        Team team = new Team(1L, "Haas", "", "", season);
-        Driver driver = new Driver(1L, "Avantifer", Constants.ACTUAL_SEASON, "", season, team);
-        List<Driver> drivers = Arrays.asList(driver);
-
-        DriverInfoDTO driverInfoDTO = this.driverService.getAllInfoDriver(drivers);
-
-        assertNotNull(driverInfoDTO);
-    }
-
-    @Test
-    void getAllInfoDriver() {
-        Season season = new Season((long) 2, "Temporada 3", 2, 2025);
-        Team team = new Team(1L, "Haas", "", "", season);
-        Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
-        List<Driver> drivers = Arrays.asList(driver);
-
-        DriverInfoDTO driverInfoDTO = this.driverService.getAllInfoDriver(drivers);
-
-        assertNotNull(driverInfoDTO);
-    }
-
-    @Test
-    void getAllInfoDriversComputesStatsInMemory() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void singleAndBatchDriverInfoComputeTheSameStats(boolean batch) {
         Season season = new Season(2L, "Temporada 2", 2, 2024);
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
@@ -116,12 +93,18 @@ class DriverServiceTest {
 
         when(resultRepository.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(List.of(win, fourth, dnf));
         when(sprintRepository.findByDriverIds(anyList())).thenReturn(List.of());
-        when(penaltyRepository.countByDriver(anyList())).thenReturn(List.<Object[]>of(new Object[] { 1L, 2L }));
-        when(championshipRepository.countByDriver(anyList())).thenReturn(List.of());
+        if (batch) {
+            when(penaltyRepository.countByDriver(anyList())).thenReturn(List.<Object[]>of(new Object[] { 1L, 2L }));
+            when(championshipRepository.countByDriver(anyList())).thenReturn(List.<Object[]>of(new Object[] { 1L, 1L }));
+        } else {
+            when(penaltyRepository.findByDriverIds(anyList())).thenReturn(2);
+            when(championshipRepository.findByDriverIds(anyList())).thenReturn(1);
+        }
         when(resultService.sumPoints(anyList(), anyList())).thenReturn(38);
         when(resultMapper.convertResultsToResultsDTO(anyList())).thenReturn(List.of());
 
-        DriverInfoDTO info = this.driverService.getAllInfoDrivers(List.of(driver)).get(0);
+        DriverInfoDTO info = batch ? this.driverService.getAllInfoDrivers(List.of(driver)).getFirst()
+                : this.driverService.getAllInfoDriver(List.of(driver));
 
         assertEquals(1, info.getPoles());
         assertEquals(1, info.getFastlaps());
@@ -131,7 +114,7 @@ class DriverServiceTest {
         assertEquals(1, info.getBestPosition());
         assertEquals(2.5, info.getAveragePosition());
         assertEquals(2, info.getPenalties());
-        assertEquals(0, info.getChampionships());
+        assertEquals(1, info.getChampionships());
         assertEquals(38, info.getTotalPoints());
 
         // Las 5 últimas carreras terminadas, de la más reciente a la más antigua.

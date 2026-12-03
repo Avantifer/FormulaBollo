@@ -18,6 +18,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -180,10 +183,10 @@ class FantasySaveRegressionJpaTest {
                     prices ? teamPoints : failingAfterFlush(FantasyPointsTeamRepository.class, teamPoints, concurrency),
                     driverPrices, pricesTeams);
             ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                    () -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-                        if (prices) failingPrices.saveDriverTeamPrices(race.getId().intValue());
-                        else failing.saveDriverTeamPoints(race.getId().intValue());
-                    }));
+                    () -> {
+                        if (prices) transactional(failingPrices).saveDriverTeamPrices(race.getId().intValue());
+                        else transactional(failing).saveDriverTeamPoints(race.getId().intValue());
+                    });
             assertThat(error.getStatusCode().value()).isEqualTo(409);
             new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
                 assertThat(driverPoints.findAll()).extracting(FantasyPointsDriver::getId)
@@ -224,6 +227,14 @@ class FantasySaveRegressionJpaTest {
             }
             return result;
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T transactional(T service) {
+        ProxyFactory proxy = new ProxyFactory(service);
+        proxy.setProxyTargetClass(true);
+        proxy.addAdvice(new TransactionInterceptor(transactionManager, new AnnotationTransactionAttributeSource()));
+        return (T) proxy.getProxy();
     }
 
     private void savePoints() {

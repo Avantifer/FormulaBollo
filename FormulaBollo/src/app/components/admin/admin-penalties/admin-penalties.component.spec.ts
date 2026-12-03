@@ -74,6 +74,26 @@ describe('AdminPenaltiesComponent', () => {
       expect(saveButton().disabled).toBeFalse();
     });
 
+    it('sends two typed sentences as two complete penalties in the PUT body', async () => {
+      selectGroup();
+      http.expectOne(isLoad).flush([stored()]);
+      await render();
+      textarea().value = '  Provoca una colisión.   Ignora las banderas azules.  ';
+      textarea().dispatchEvent(new Event('input', { bubbles: true }));
+      await render();
+      saveButton().click();
+
+      const save = http.expectOne(isSave);
+      expect(save.request.params.get('driverId')).toBe(String(driver.id));
+      expect(save.request.params.get('raceId')).toBe('11');
+      expect(save.request.params.get('severityId')).toBe('3');
+      expect(save.request.body).toEqual([
+        new Penalty(0, race, driver, 'Provoca una colisión.', severity, component.actualSeason),
+        new Penalty(0, race, driver, 'Ignora las banderas azules.', severity, component.actualSeason),
+      ]);
+      save.flush('Guardado');
+    });
+
     it('sends no save request after a failed load, even for an empty textarea', async () => {
       selectGroup();
       http.expectOne(isLoad).flush('Load failed', { status: 500, statusText: 'Server Error' });

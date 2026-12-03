@@ -64,6 +64,80 @@ class ServerWriteValidationJpaTest {
     private SprintPosition sprintWinner;
     private PenaltySeverity severity;
 
+    @Test
+    void deletingSprintsRemovesOnlyTheTargetRaceAndIsIdempotent() {
+        Race other = persist(new Race(null, "Other GP", "", "", race.getDateStart().plusDays(7), season, 0));
+        Sprint retained = persist(new Sprint(null, other, second, sprintWinner));
+        persist(new Sprint(null, race, second, sprintWinner));
+        em.flush();
+        Long retainedId = retained.getId();
+        int targetId = race.getId().intValue();
+        int otherId = other.getId().intValue();
+
+        assertThat(sprints.deleteSprints(targetId).getStatusCode().value()).isEqualTo(200);
+        em.flush();
+        em.clear();
+        assertThat(sprintRows.findByRaceId(targetId)).isEmpty();
+        assertThat(sprintRows.findByRaceId(otherId)).extracting(Sprint::getId).containsExactly(retainedId);
+        assertThat(resultRows.findByRaceId(targetId)).hasSize(1);
+
+        assertThat(sprints.deleteSprints(targetId).getStatusCode().value()).isEqualTo(200);
+        em.flush();
+        em.clear();
+        assertThat(sprintRows.findAll()).extracting(Sprint::getId).containsExactly(retainedId);
+    }
+
+    @Test
+    void twoPenaltiesReplacePreviousGroupWithoutChangingOtherGroups() {
+        Penalty untouched = persist(new Penalty(null, race, second, "Other driver", severity, season));
+        persist(new Penalty(null, race, first, "Another original", severity, season));
+        em.flush();
+        Long untouchedId = untouched.getId();
+        List<Long> oldIds = em.createQuery("from Penalty p where p.driver.id = :driver", Penalty.class)
+                .setParameter("driver", first.getId()).getResultList().stream().map(Penalty::getId).toList();
+        PenaltyDTO one = penalty();
+        one.setReason("Collision.");
+        PenaltyDTO two = penalty();
+        two.setReason("Blue flags.");
+
+        penalties.savePenalties(List.of(one, two), first.getId().intValue(), race.getId().intValue(), severity.getId().intValue());
+        em.flush();
+        em.clear();
+
+        List<Penalty> saved = em.createQuery("from Penalty p where p.driver.id = :driver", Penalty.class)
+                .setParameter("driver", first.getId()).getResultList();
+        assertThat(saved).extracting(Penalty::getReason).containsExactlyInAnyOrder("Collision.", "Blue flags.");
+        assertThat(saved).extracting(Penalty::getId).doesNotContainAnyElementsOf(oldIds);
+        assertThat(saved).allSatisfy(row -> {
+            assertThat(row.getRace().getId()).isEqualTo(race.getId());
+            assertThat(row.getPenaltySeverity().getId()).isEqualTo(severity.getId());
+            assertThat(row.getSeason().getId()).isEqualTo(season.getId());
+        });
+        assertThat(em.find(Penalty.class, untouchedId).getReason()).isEqualTo("Other driver");
+        assertThat(em.createQuery("select count(p) from Penalty p", Long.class).getSingleResult()).isEqualTo(3);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driver", "race", "severity", "season"})
+    void mixedPenaltyBatchIsRejectedWithoutReplacingAnyRow(String mixed) {
+        PenaltyDTO valid = penalty();
+        PenaltyDTO invalid = penalty();
+        switch (mixed) {
+            case "driver" -> invalid.setDriver(driverDto(second));
+            case "race" -> invalid.getRace().setId(Long.MAX_VALUE);
+            case "severity" -> invalid.getPenaltySeverity().setId(Long.MAX_VALUE);
+            case "season" -> invalid.setSeason(new SeasonDTO(otherSeason.getId(), "Other", 2, "2025"));
+        }
+        Long originalId = em.createQuery("from Penalty", Penalty.class).getSingleResult().getId();
+
+        assertBadRequest(() -> penalties.savePenalties(List.of(valid, invalid), first.getId().intValue(),
+                race.getId().intValue(), severity.getId().intValue()));
+        em.flush();
+        em.clear();
+        assertOriginalPenalty();
+        assertThat(em.createQuery("from Penalty", Penalty.class).getSingleResult().getId()).isEqualTo(originalId);
+    }
+
     @BeforeEach
     void seed() {
         season = persist(new Season(null, "Season", 1, 2026));

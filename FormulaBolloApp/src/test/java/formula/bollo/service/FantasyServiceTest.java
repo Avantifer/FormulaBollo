@@ -41,7 +41,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Account;
@@ -552,12 +551,6 @@ class FantasyOperationsTest {
     }
 
     @Test
-    void saveFantasyElectionIsTransactional() throws Exception {
-        assertNotNull(FantasyElectionService.class.getMethod("saveFantasyElection", FantasyElectionDTO.class, String.class)
-                .getAnnotation(Transactional.class));
-    }
-
-    @Test
     void createDriversPoints() {
         Season season = new Season(2L, "Temporada 3", 2, 2025);
         Team team = new Team(1L, "Haas", "", "", season);
@@ -801,14 +794,6 @@ class FantasyOperationsTest {
         assertEquals(400, error.getStatusCode().value());
         verifyNoInteractions(fantasyPriceDriverRepository, fantasyPriceTeamRepository,
                 fantasyPointsDriverRepository, fantasyPointsTeamRepository);
-    }
-
-    @Test
-    void replacementMethodsHaveServiceTransactionBoundaries() throws Exception {
-        assertNotNull(FantasyPointsService.class.getMethod("saveDriverTeamPoints", int.class)
-                .getAnnotation(Transactional.class));
-        assertNotNull(FantasyPriceService.class.getMethod("saveDriverTeamPrices", int.class)
-                .getAnnotation(Transactional.class));
     }
 
     @Test
