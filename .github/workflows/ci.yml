@@ -54,6 +54,11 @@ jobs:
         env:
           MARIADB_HOST: 127.0.0.1
           MARIADB_PWD: ci-solo-pruebas
+      # Casos con datos propios de V004, V005 y V006, cada uno en un MariaDB desechable en Docker.
+      - run: |
+          for version in 004 005 006; do
+            bash "FormulaBolloApp/db/migration/test/run_v$version.sh"
+          done
       # Y la aplicación lee y escribe sobre esa estructura con V002, V003, V005 y V006 (los demás tests usan H2).
       - name: Cargar la estructura de producción
         working-directory: FormulaBolloApp/db/migration
@@ -79,6 +84,13 @@ jobs:
           PRODUCTION_SCHEMA_JDBC_URL: jdbc:mariadb://127.0.0.1:3306/production_jpa
           PRODUCTION_SCHEMA_USER: root
           PRODUCTION_SCHEMA_PASSWORD: ci-solo-pruebas
+      # Sin las variables de entorno la clase se omite y Maven termina en verde: aquí eso es un fallo.
+      - name: Comprobar que no se ha omitido ningún test de producción
+        working-directory: FormulaBolloApp
+        run: |
+          report=target/surefire-reports/TEST-formula.bollo.repository.ProductionSchemaTest.xml
+          grep -q '<testsuite .*tests="[1-9]' "$report"
+          grep -q '<testsuite .*skipped="0"' "$report"
 
   frontend:
     runs-on: ubuntu-latest
