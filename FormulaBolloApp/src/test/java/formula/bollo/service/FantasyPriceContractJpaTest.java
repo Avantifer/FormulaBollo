@@ -403,15 +403,15 @@ class FantasyPriceContractJpaTest {
 
     @Test
     void successfulAdminPutPublishesCacheVersionAndEvictsStats() throws Exception {
-        cacheManager.getCache(Constants.CACHE_STATS).put("sentinel", "old stats");
-        mvc.perform(adminPut(race, body("{\"id\":" + ana.getId() + ",\"price\":6000000}", "")))
-                .andExpect(status().isOk());
-        em.flush();
-        em.clear();
-        assertAll(
-                () -> assertThat(cacheService.getCurrentVersion()).isEqualTo(42),
-                () -> assertThat(cacheManager.getCache(Constants.CACHE_STATS).get("sentinel")).isNull(),
-                () -> verify(socket).checkAndNotify());
+        withCommittedFixtures(() -> {
+            cacheManager.getCache(Constants.CACHE_STATS).put("sentinel", "old stats");
+            mvc.perform(adminPut(race, body("{\"id\":" + ana.getId() + ",\"price\":6000000}", "")))
+                    .andExpect(status().isOk());
+            assertAll(
+                    () -> assertThat(cacheService.getCurrentVersion()).isEqualTo(42),
+                    () -> assertThat(cacheManager.getCache(Constants.CACHE_STATS).get("sentinel")).isNull(),
+                    () -> verify(socket).checkAndNotify());
+        });
     }
 
     @Test
