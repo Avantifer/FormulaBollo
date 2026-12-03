@@ -72,6 +72,7 @@ class StatisticsServiceJpaTest {
     @Autowired ResultRepository results;
     @Autowired SprintRepository sprints;
     @Autowired PositionRepository positions;
+    @Autowired SprintPositionRepository sprintPositions;
     @Autowired PenaltyRepository penalties;
     @Autowired ChampionshipRepository championships;
     @Autowired ConstructorRepository constructors;
@@ -632,7 +633,7 @@ class StatisticsServiceJpaTest {
         flushAndClear();
         var versions = new ResultsVersionService(races, results, sprints);
         var sprintMapper = Mappers.getMapper(SprintMapper.class);
-        var sprintService = new SprintService(sprints, sprintMapper, versions);
+        var sprintService = new SprintService(sprints, sprintMapper, versions, races, drivers, sprintPositions);
         var controller = new SprintController(sprints, sprintMapper, sprintService);
         var adminRows = controller.getSprintsPerRace(pending.getId().intValue(), new MockHttpServletResponse());
         assertThat(adminRows).hasSize(1);
