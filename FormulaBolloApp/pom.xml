@@ -210,6 +210,26 @@
 								<exclude>**/*MapperImpl.class</exclude>
 							</excludes>
 							<rules>
+								<!-- The bundle floor hides a weak class: each controller and service has its own. -->
+								<rule>
+									<element>CLASS</element>
+									<includes>
+										<include>formula.bollo.controller.*</include>
+										<include>formula.bollo.service.*</include>
+									</includes>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.50</minimum>
+										</limit>
+										<limit>
+											<counter>BRANCH</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.25</minimum>
+										</limit>
+									</limits>
+								</rule>
 								<rule>
 									<element>BUNDLE</element>
 									<limits>

@@ -20,7 +20,7 @@ cleanup() {
 }
 trap cleanup EXIT
 docker run --detach --name "$container" --env MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 \
-    mariadb:10.6 >/dev/null
+    mariadb:10.6.22 >/dev/null
 created=1
 for attempt in {1..60}; do
     # El servidor temporal de arranque no escucha por TCP.

@@ -360,9 +360,9 @@ Pendientes de la auditoría global:
 - [ ] **Elección de Fantasy apagada a propósito.** El backend rechaza el guardado mientras
       `FANTASY_ELECTION_ENABLED` no sea `true` (ver 1 y 2b). Si se decide abandonarla, se elimina el endpoint con sus
       pruebas.
-- [ ] **CI ejecuta las migraciones.** El job `migrations` aplica `V002` y su vuelta atrás sobre un MariaDB real
-      con datos de prueba (`FormulaBolloApp/db/migration/test/run_v002.sh`). No sustituye probarlas sobre una copia
-      de la base real antes de producción.
+- [ ] **CI ejecuta las migraciones.** El job `migrations` prueba sobre MariaDB 10.6.22, con datos de prueba, V002 a
+      V006 y sus vueltas atrás (`FormulaBolloApp/db/migration/test/run_*.sh`) y ejecuta `ProductionSchemaTest` sobre
+      la estructura de producción. No sustituye probarlas sobre una copia de la base real antes de producción.
 
 ## 6. Vuelta atrás
 

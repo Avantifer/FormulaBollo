@@ -175,7 +175,7 @@ por el commit implícito del DDL. Repetir conserva el primer respaldo y no vuelv
 respaldo; aborta ante conflictos con datos nuevos. Ejecutarlo con la app parada y sin cambios
 de esquema desde la limpieza. No registra ninguna versión en `schema_migration`.
 
-Prueba aislada: `bash db/migration/test/run_v004.sh`. Requiere Docker y la imagen `mariadb:10.6`;
+Prueba aislada: `bash db/migration/test/run_v004.sh`. Requiere Docker y la imagen `mariadb:10.6.22`;
 crea un contenedor desechable sin puertos publicados y sin conectarse a servidores existentes.
 Usa nombres inventados y comprueba ambas direcciones, evidencia solo sprint, flags sin posición,
 ausencia de evidencia, guardias, datos ajenos intactos, repetición y rollback repetido.
@@ -197,7 +197,7 @@ Instalar el backend nuevo antes de reabrir las escrituras. No requiere Flyway ni
 `V005__rollback.sql` elimina ambas columnas y la marca, conservando las cuentas y elecciones.
 Se puede repetir; pierde los estados de confirmación y fechas de eliminación, y no revierte la anonimización.
 
-Prueba aislada: `bash db/migration/test/run_v005.sh`, con Docker y `mariadb:10.6` desechable,
+Prueba aislada: `bash db/migration/test/run_v005.sh`, con Docker y `mariadb:10.6.22` desechable,
 sin puertos publicados. Comprueba cuentas previas confirmadas, nuevas pendientes, repetición y rollback limpio.
 `run_production.sh` también comprueba V005 sobre el esquema de producción y `run_v004.sh` la aplica
 antes de comprobar la limpieza de resultados. Preparar con V005 y V006 la base desechable que use `ProductionSchemaTest`.

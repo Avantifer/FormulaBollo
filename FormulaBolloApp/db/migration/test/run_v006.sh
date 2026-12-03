@@ -18,7 +18,7 @@ cleanup() {
 }
 trap cleanup EXIT
 docker run --detach --name "$container" --env MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 \
-    mariadb:10.6 >/dev/null
+    mariadb:10.6.22 >/dev/null
 created=1
 for attempt in {1..60}; do
     if docker exec "$container" mariadb-admin --no-defaults --user=root --protocol=TCP --host=127.0.0.1 ping --silent >/dev/null 2>&1; then break; fi
