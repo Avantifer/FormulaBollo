@@ -228,6 +228,11 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   con la misma respuesta que antes.
 - Se retiran `GET /drivers/allInfoDriver`, `GET /teams/allInfoTeam` y `GET /races/allFinished`.
   Los cálculos de estadísticas y las consultas compartidas siguen disponibles para sus otros consumidores.
+- **Cifras publicadas (backend y frontend a la vez).** Las escuderías envían la lista `drivers` (todos los pilotos con
+  filas) en lugar de `driver1` y `driver2`. Sin carreras terminadas, `bestPosition` y `averagePosition` llegan como
+  `null` y la web pinta un guion. Una sprint no cuenta en ninguna cifra hasta cerrar su carrera. Las filas «Vacante»
+  no cuentan como participación en el porcentaje de abandonos ni en la fiabilidad por escudería. El piloto repartido
+  en varios registros usa en todas las vistas el de la última temporada y menor id.
 - **Cifras que cambian para el público.** En la vista «todas las temporadas» (`season=0`) de pilotos y equipos, la mejor
   posición pasa a ser la mínima de las positivas (antes salía la peor), la media se pondera por carreras terminadas
   (antes era la de una sola temporada) y las últimas 5 carreras se unen por fecha. En Fantasy, la variación de precio y

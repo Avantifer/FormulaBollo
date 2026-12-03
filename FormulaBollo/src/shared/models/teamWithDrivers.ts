@@ -3,8 +3,7 @@ import { Team } from "./team";
 
 export interface TeamWithDrivers {
   team: Team;
-  driver1: DriverPoints;
-  driver2: DriverPoints;
+  drivers: DriverPoints[];
   totalPoints: number;
   rank?: number;
   positionChange: string;

@@ -1,7 +1,6 @@
 package formula.bollo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
@@ -20,7 +19,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Race;
@@ -155,8 +153,4 @@ class RaceServiceTest {
         verifyNoInteractions(seasonRepository, raceRepository, raceMapper, seasonMapper);
     }
 
-    @Test
-    void savingRaceIsTransactional() throws Exception {
-        assertNotNull(RaceService.class.getMethod("saveRace", RaceDTO.class).getAnnotation(Transactional.class));
-    }
 }

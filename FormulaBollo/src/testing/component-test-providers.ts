@@ -65,12 +65,11 @@ export const driverPointsFixture: DriverPoints = {
 
 export const teamPointsFixture: TeamWithDrivers = {
   team,
-  driver1: driverPointsFixture,
-  driver2: {
+  drivers: [driverPointsFixture, {
     ...driverPointsFixture,
     driver: { ...driverPointsFixture.driver, id: 2, name: 'Segundo piloto' },
     totalPoints: 18,
-  },
+  }],
   totalPoints: 43,
   positionChange: 'SAME',
   positionChangeAmount: 0,

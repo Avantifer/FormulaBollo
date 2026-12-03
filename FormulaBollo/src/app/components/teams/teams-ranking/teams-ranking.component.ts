@@ -60,7 +60,7 @@ export class TeamsRankingComponent {
       const subscription = this.cache.refreshOnPublish(refresh => this.teamsApi.getllTeamsWithDrivers(season.number).pipe(
         delay(100),
         switchMap(points => points.length
-          ? of(points.map(row => ({ team: row.team, rank: row.rank, totalPoints: row.totalPoints, drivers: [row.driver1, row.driver2] })))
+          ? of(points.map(row => ({ team: row.team, rank: row.rank, totalPoints: row.totalPoints, drivers: row.drivers })))
           : this.teamsApi.getAllTeams(season.number).pipe(
             map(teams => teams.map(team => ({ team, rank: 1, totalPoints: 0, drivers: [] })))
           )),

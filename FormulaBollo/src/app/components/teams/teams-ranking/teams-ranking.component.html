@@ -17,9 +17,9 @@
 				<span class="rank-position font-display tabular-nums font-bold text-ink-soft" [class.text-podium-1]="row.position === 1" [class.text-podium-2]="row.position === 2" [class.text-podium-3]="row.position === 3">{{ row.position.toString().padStart(2, '0') }}@if (row.tied) {<span class="sr-only"> empatado</span>}</span>
 				<img class="team-badge bg-gray-200 border border-rule" [src]="imageService.getImageUrl(row.team.logoImage)" alt="" width="40" height="40" loading="lazy" />
 				<h3 class="team-name min-w-0 font-display uppercase font-bold"><a class="profile-link" [routerLink]="['/teams', utilsService.spaceToUnderScore(row.team.name)]"><span class="sr-only">Ver ficha de </span>{{ row.team.name }}</a></h3>
-				<div class="team-drivers">
+				<div class="team-drivers" role="list" aria-label="Puntos por piloto">
 					@for (point of row.drivers; track $index) {
-						<div class="team-driver">
+						<div class="team-driver" role="listitem">
 							@if (isVacantDriver(point.driver)) {
 								<span class="driver-avatar vacant border border-dashed border-ink-soft" aria-hidden="true"></span>
 							} @else if (!point.driver.driverImage || point.driver.driverImage.includes('/default/')) {

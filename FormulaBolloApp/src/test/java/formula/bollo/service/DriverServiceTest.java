@@ -1,7 +1,6 @@
 package formula.bollo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -16,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -73,32 +73,9 @@ class DriverServiceTest {
         assertNull(driverInfoDTO);
     }
 
-    @Test
-    void getAllInfoDriverList() {
-        Season season = new Season((long) Constants.ACTUAL_SEASON, "Temporada 3", Constants.ACTUAL_SEASON, 2025);
-        Team team = new Team(1L, "Haas", "", "", season);
-        Driver driver = new Driver(1L, "Avantifer", Constants.ACTUAL_SEASON, "", season, team);
-        List<Driver> drivers = Arrays.asList(driver);
-
-        DriverInfoDTO driverInfoDTO = this.driverService.getAllInfoDriver(drivers);
-
-        assertNotNull(driverInfoDTO);
-    }
-
-    @Test
-    void getAllInfoDriver() {
-        Season season = new Season((long) 2, "Temporada 3", 2, 2025);
-        Team team = new Team(1L, "Haas", "", "", season);
-        Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
-        List<Driver> drivers = Arrays.asList(driver);
-
-        DriverInfoDTO driverInfoDTO = this.driverService.getAllInfoDriver(drivers);
-
-        assertNotNull(driverInfoDTO);
-    }
-
-    @Test
-    void getAllInfoDriversComputesStatsInMemory() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void singleAndBatchDriverInfoComputeTheSameStats(boolean batch) {
         Season season = new Season(2L, "Temporada 2", 2, 2024);
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
@@ -116,12 +93,18 @@ class DriverServiceTest {
 
         when(resultRepository.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(List.of(win, fourth, dnf));
         when(sprintRepository.findByDriverIds(anyList())).thenReturn(List.of());
-        when(penaltyRepository.countByDriver(anyList())).thenReturn(List.<Object[]>of(new Object[] { 1L, 2L }));
-        when(championshipRepository.countByDriver(anyList())).thenReturn(List.of());
+        if (batch) {
+            when(penaltyRepository.countByDriver(anyList())).thenReturn(List.<Object[]>of(new Object[] { 1L, 2L }));
+            when(championshipRepository.countByDriver(anyList())).thenReturn(List.<Object[]>of(new Object[] { 1L, 1L }));
+        } else {
+            when(penaltyRepository.findByDriverIds(anyList())).thenReturn(2);
+            when(championshipRepository.findByDriverIds(anyList())).thenReturn(1);
+        }
         when(resultService.sumPoints(anyList(), anyList())).thenReturn(38);
         when(resultMapper.convertResultsToResultsDTO(anyList())).thenReturn(List.of());
 
-        DriverInfoDTO info = this.driverService.getAllInfoDrivers(List.of(driver)).get(0);
+        DriverInfoDTO info = batch ? this.driverService.getAllInfoDrivers(List.of(driver)).getFirst()
+                : this.driverService.getAllInfoDriver(List.of(driver));
 
         assertEquals(1, info.getPoles());
         assertEquals(1, info.getFastlaps());
@@ -131,7 +114,7 @@ class DriverServiceTest {
         assertEquals(1, info.getBestPosition());
         assertEquals(2.5, info.getAveragePosition());
         assertEquals(2, info.getPenalties());
-        assertEquals(0, info.getChampionships());
+        assertEquals(1, info.getChampionships());
         assertEquals(38, info.getTotalPoints());
 
         // Las 5 últimas carreras terminadas, de la más reciente a la más antigua.
@@ -151,8 +134,8 @@ class DriverServiceTest {
         TeamDTO teamDTO2 = new TeamDTO(2L, "Haas", "", "", seasonDTO2);
         DriverDTO driverDTO2 = new DriverDTO(2L, "Avantifer", 2, "", seasonDTO2, teamDTO2);
 
-        DriverInfoDTO driverInfoDTO = new DriverInfoDTO(driverDTO, 10, 20, 50, 200, 0, 0, 0, 0, 0, 0, null);
-        DriverInfoDTO driverInfoDTO2 = new DriverInfoDTO(driverDTO2, 5, 10, 20, 100, 0, 0, 0, 0, 0, 0, null);
+        DriverInfoDTO driverInfoDTO = new DriverInfoDTO(driverDTO, 10, 20, 50, 200, 0, 0, 0, 0, 0, 0d, null);
+        DriverInfoDTO driverInfoDTO2 = new DriverInfoDTO(driverDTO2, 5, 10, 20, 100, 0, 0, 0, 0, 0, 0d, null);
 
         List<DriverInfoDTO> driverInfoDTOs = Arrays.asList(driverInfoDTO, driverInfoDTO2);
 
@@ -168,13 +151,13 @@ class DriverServiceTest {
         DriverDTO driver1 = new DriverDTO(1L, "Ana", 1, "", season1, null);
         DriverDTO driver2 = new DriverDTO(2L, "Ana", 1, "", season2, null);
         DriverDTO driver3 = new DriverDTO(3L, "Ana", 1, "", season2, null);
-        // 10 carreras (media 4,0, mejor 1), 30 carreras (media 8,0, mejor 8) y una entrada sin carreras (mejor 0).
+        // 10 carreras (media 4,0, mejor 1), 30 carreras (media 8,0, mejor 8) y una entrada sin carreras.
         DriverInfoDTO first = new DriverInfoDTO(driver1, 0, 0, 10, 0, 0, 0, 1, 0, 0, 4.0, List.of(
                 resultOn(1L, 2023, 12), resultOn(2L, 2023, 11), resultOn(3L, 2023, 10), resultOn(4L, 2023, 9),
                 resultOn(5L, 2023, 8)));
         DriverInfoDTO second = new DriverInfoDTO(driver2, 0, 0, 30, 0, 0, 0, 8, 0, 0, 8.0, List.of(
                 resultOn(6L, 2024, 3), resultOn(7L, 2024, 2), resultOn(8L, 2024, 1)));
-        DriverInfoDTO empty = new DriverInfoDTO(driver3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of());
+        DriverInfoDTO empty = new DriverInfoDTO(driver3, 0, 0, 0, 0, 0, 0, null, 0, 0, null, List.of());
 
         DriverInfoDTO merged = driverService.sumDuplicates(Arrays.asList(first, second, empty)).get(0);
 
@@ -186,7 +169,7 @@ class DriverServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"2, 200, true", "3, 50, true", "2, 50, false"})
+    @CsvSource({"2, 200, false", "3, 50, true", "2, 50, false"})
     void sumDuplicatesSelectsDriverBeforeSummingCounters(int incomingSeason, int incomingPoints,
             boolean useIncoming) {
         SeasonDTO season = new SeasonDTO(2L, "Season 2", 2, "2026");

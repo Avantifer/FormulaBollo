@@ -12,6 +12,7 @@ import { RaceApiService } from '../../../../shared/services/api/race-api.service
 import { CacheService } from '../../../../shared/services/cache.service';
 import { SelectDriversComponent } from '../../../../shared/components/select-drivers/select-drivers.component';
 import { AdminResultsComponent } from './admin-results.component';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   imports: [AdminResultsComponent, Toast],
@@ -246,16 +247,25 @@ describe('Admin results protection over HTTP and visible controls', () => {
 
     it(`loads an empty ${kind} version and replaces it after deletion so a new save is possible`, async () => {
       await load(sprint);
+      localStorage.setItem('auth', 'delete-session-token');
       const deleteTrigger = fixture.nativeElement.querySelector('p-button.deleteResults button') as HTMLButtonElement;
       deleteTrigger.click();
       await settle();
+      http.expectNone(request => request.method === 'DELETE');
       const confirm = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
         .find(button => button.textContent?.includes('Borrar todo'));
       expect(confirm).toBeDefined();
       confirm!.click();
-      http.expectOne(request => request.method === 'DELETE'
-        && request.url.endsWith(sprint ? '/sprints/delete' : '/results/delete'))
-        .flush('Resultados borrados correctamente', { headers: { [VERSION]: 'race-81-empty' } });
+      const deletion = http.expectOne(request => request.method === 'DELETE'
+        && request.url === `${environment.apiUrl}${sprint ? '/sprints/delete' : '/results/delete'}`);
+      expect(deletion.request.params.keys()).toEqual(['raceId']);
+      expect(deletion.request.params.get('raceId')).toBe('81');
+      expect(deletion.request.headers.get('Content-Type')).toBe('application/json');
+      expect(deletion.request.headers.get('Accept')).toBe('text/plain');
+      expect(deletion.request.headers.get('Authorization')).toBe('Bearer delete-session-token');
+      expect(deletion.request.headers.has(VERSION)).toBeFalse();
+      expect(deletion.request.body).toBeNull();
+      deletion.flush('Resultados borrados correctamente', { headers: { [VERSION]: 'race-81-empty' } });
       await settle();
       expect(saveButton().disabled).toBeTrue();
       readRequest(sprint).flush([], { headers: { [VERSION]: 'race-81-empty' } });

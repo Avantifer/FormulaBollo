@@ -135,14 +135,15 @@ public class StatisticsService {
 
         int poles = (int) rows.stream().filter(row -> row.getPole() == 1).count();
         int poleWins = driverStats.stream().mapToInt(DriverStatsDTO::getPoleWins).sum();
-        int dnfs = (int) rows.stream().filter(row -> row.getPosition() == null).count();
+        List<Result> participations = rows.stream().filter(row -> !vacancy(row.getDriver().getName())).toList();
+        int dnfs = (int) participations.stream().filter(row -> row.getPosition() == null).count();
         int winners = (int) rows.stream().filter(row -> position(row) == 1)
                 .map(row -> row.getDriver().getName()).distinct().count();
         int margin = driverStats.size() < 2 ? 0
                 : driverStats.get(0).getTotalPoints() - driverStats.get(1).getTotalPoints();
         StatisticsSummaryDTO summary = new StatisticsSummaryDTO(races.size(), finished.size(), winners,
                 poles == 0 ? null : round(100d * poleWins / poles, 1),
-                rows.isEmpty() ? 0 : round((double) dnfs / rows.size(), 3), margin);
+                participations.isEmpty() ? 0 : round((double) dnfs / participations.size(), 3), margin);
         return new StatisticsOverviewDTO(season, summary, driverStats, teamStats,
                 new StatisticsEvolutionDTO<>(axis, driverSeries), new StatisticsEvolutionDTO<>(axis, teamSeries));
     }
@@ -441,6 +442,9 @@ public class StatisticsService {
     private TeamStatsDTO teamStats(TeamInfoDTO info, List<Result> rows, Map<String, Integer> driverPoints,
             int totalPoints) {
         TeamStatsDTO dto = new TeamStatsDTO(info);
+        dto.setRacesFinished(info.getRacesFinished() - (int) rows.stream()
+                .filter(row -> vacancy(row.getDriver().getName()) && row.getPosition() != null).count());
+        rows = rows.stream().filter(row -> !vacancy(row.getDriver().getName())).toList();
         dto.setPointsShare(totalPoints == 0 ? 0 : round(100d * info.getTotalPoints() / totalPoints, 1));
         dto.setRaces(rows.size());
         dto.setDnfs((int) rows.stream().filter(row -> row.getPosition() == null).count());

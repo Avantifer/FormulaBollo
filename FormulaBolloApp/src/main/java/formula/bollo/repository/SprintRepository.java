@@ -13,10 +13,13 @@ import jakarta.transaction.Transactional;
 @Repository
 public interface SprintRepository extends JpaRepository<Sprint, Long> {
 
+    @Query("SELECT s FROM Sprint s WHERE s.race.finished = 1")
+    List<Sprint> findPublished();
+
     @Query("""
             SELECT s FROM Sprint s JOIN FETCH s.race race JOIN FETCH race.season LEFT JOIN FETCH s.position
             JOIN FETCH s.driver d JOIN FETCH d.season JOIN FETCH d.team t LEFT JOIN FETCH t.season
-            WHERE (:season = 0 OR race.season.number = :season) ORDER BY s.id
+            WHERE race.finished = 1 AND (:season = 0 OR race.season.number = :season) ORDER BY s.id
             """)
     List<Sprint> findForStatistics(int season);
 
@@ -25,17 +28,20 @@ public interface SprintRepository extends JpaRepository<Sprint, Long> {
     @Query("DELETE FROM Sprint s WHERE s.race.id = :raceId")
     void deleteByRaceId(int raceId);
 
-    @Query(value = "SELECT s FROM Sprint s WHERE s.race.season.number = :seasonNumber")
+    @Query(value = "SELECT s FROM Sprint s WHERE s.race.finished = 1 AND s.race.season.number = :seasonNumber")
     List<Sprint> findBySeason(int seasonNumber);
 
-    @Query(value = "SELECT s FROM Sprint s WHERE s.race.season.number = :seasonNumber AND s.driver.id IN :driverIds")
+    @Query(value = "SELECT s FROM Sprint s WHERE s.race.finished = 1 AND s.race.season.number = :seasonNumber AND s.driver.id IN :driverIds")
     List<Sprint> findBySeasonAndDrivers(int seasonNumber, List<Long> driverIds);
 
-    @Query("SELECT s FROM Sprint s WHERE s.driver.id IN :driverIds")
+    @Query("SELECT s FROM Sprint s WHERE s.race.finished = 1 AND s.driver.id IN :driverIds")
     List<Sprint> findByDriverIds(List<Long> driverIds);
 
-    @Query("SELECT s FROM Sprint s LEFT JOIN FETCH s.position WHERE s.driver.id IN :driverIds")
+    @Query("SELECT s FROM Sprint s LEFT JOIN FETCH s.position WHERE s.race.finished = 1 AND s.driver.id IN :driverIds")
     List<Sprint> findWithPositionByDriverIds(List<Long> driverIds);
+
+    @Query("SELECT s FROM Sprint s WHERE s.race.finished = 1 AND s.race.id = :raceId")
+    List<Sprint> findPublishedByRaceId(int raceId);
 
     @Query(value = "SELECT s FROM Sprint s WHERE s.race.id = :raceId")
     List<Sprint> findByRaceId(int raceId);

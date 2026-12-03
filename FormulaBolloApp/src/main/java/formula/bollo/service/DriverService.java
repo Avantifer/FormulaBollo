@@ -18,9 +18,11 @@ import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverTeamHistoryDTO;
 import formula.bollo.model.DriverInfoDTO;
+import formula.bollo.model.DriverDTO;
 import formula.bollo.model.ResultDTO;
 import formula.bollo.repository.*;
 import formula.bollo.utils.StatsMerge;
+import formula.bollo.utils.PrincipalDriver;
 
 @Service
 public class DriverService {
@@ -138,8 +140,7 @@ public class DriverService {
     DriverInfoDTO buildInfo(List<Driver> drivers, List<Result> results, List<Sprint> sprints,
             int penalties, int championships) {
         Driver driver = drivers.stream()
-                .max(Comparator.comparingInt((Driver candidate) -> candidate.getSeason().getNumber())
-                        .thenComparing(Driver::getId, Comparator.reverseOrder()))
+                .min(PrincipalDriver.order((Driver candidate) -> candidate.getSeason().getNumber(), Driver::getId))
                 .orElseThrow();
 
         List<Result> finished = results.stream().filter(result -> result.getPosition() != null).toList();
@@ -150,9 +151,9 @@ public class DriverService {
         int fastlaps = (int) results.stream().filter(result -> result.getFastlap() == 1).count();
         int podiums = (int) finished.stream().filter(result -> result.getPosition().getPositionNumber() <= 3).count();
         int victories = (int) finished.stream().filter(result -> result.getPosition().getPositionNumber() == 1).count();
-        int bestPosition = finished.isEmpty() ? 0 : positions.getMin();
+        Integer bestPosition = finished.isEmpty() ? null : positions.getMin();
         // La base devolvía AVG con 4 decimales; se mantiene el mismo formato.
-        double averagePosition = Math.round(positions.getAverage() * 10000d) / 10000d;
+        Double averagePosition = finished.isEmpty() ? null : Math.round(positions.getAverage() * 10000d) / 10000d;
 
         List<Result> last5 = finished.stream()
                 .sorted(Comparator.comparing((Result result) -> result.getRace().getDateStart())
@@ -178,15 +179,13 @@ public class DriverService {
      */
     public List<DriverInfoDTO> sumDuplicates(List<DriverInfoDTO> driversInfoDTO) {
         Map<String, DriverInfoDTO> resultMap = new LinkedHashMap<>();
+        Comparator<DriverDTO> principal = PrincipalDriver.order(driver -> driver.getSeason().getNumber(), DriverDTO::getId);
 
         for (DriverInfoDTO driverInfo : driversInfoDTO) {
             String driverName = driverInfo.getDriver().getName();
 
             resultMap.merge(driverName, driverInfo, (existing, incoming) -> {
-                int existingSeason = existing.getDriver().getSeason().getNumber();
-                int incomingSeason = incoming.getDriver().getSeason().getNumber();
-                boolean useIncomingDriver = incomingSeason > existingSeason ||
-                        (incomingSeason == existingSeason && incoming.getTotalPoints() > existing.getTotalPoints());
+                boolean useIncomingDriver = principal.compare(incoming.getDriver(), existing.getDriver()) < 0;
                 // La media y las últimas carreras se calculan antes de sumar los contadores.
                 existing.setAveragePosition(StatsMerge.weightedAverage(existing.getAveragePosition(),
                         existing.getRacesFinished(), incoming.getAveragePosition(), incoming.getRacesFinished()));

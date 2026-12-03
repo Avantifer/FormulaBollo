@@ -20,7 +20,7 @@ public class TeamStatsDTO {
     private int penalties;
     private int victories;
     private int podiums;
-    private double averagePosition;
+    private Double averagePosition;
     private double pointsShare;
     private int races;
     private int dnfs;

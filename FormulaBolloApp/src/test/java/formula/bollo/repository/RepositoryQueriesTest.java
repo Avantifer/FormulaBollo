@@ -34,6 +34,7 @@ import jakarta.persistence.EntityManager;
 class RepositoryQueriesTest {
     @Autowired EntityManager em;
     @Autowired ResultRepository results;
+    @Autowired SprintRepository sprints;
     @Autowired RaceRepository races;
     @Autowired DriverRepository drivers;
     @Autowired TeamRepository teams;
@@ -128,6 +129,19 @@ class RepositoryQueriesTest {
         assertThat(teams.findBySeason(2)).containsExactly(team);
         assertThat(teams.findByName("Bollo")).hasSize(2);
         assertThat(teams.findByNameAndSeason(2, "Bollo")).containsExactly(team);
+    }
+
+    @Test
+    void publishedSprintsExcludeUnclosedRacesWhileFindAllIncludesThem() {
+        SprintPosition position = persist(new SprintPosition(null, 1, 8));
+        Sprint published = persist(new Sprint(null, latest, driver, position));
+        Sprint unpublished = persist(new Sprint(null, next, driver, position));
+        em.flush();
+        em.clear();
+
+        assertThat(sprints.findPublished()).extracting(Sprint::getId).containsExactly(published.getId());
+        assertThat(sprints.findAll()).extracting(Sprint::getId)
+                .containsExactlyInAnyOrder(published.getId(), unpublished.getId());
     }
 
     @Test

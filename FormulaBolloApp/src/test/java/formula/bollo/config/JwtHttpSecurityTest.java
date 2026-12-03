@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.Executor;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +43,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
 import formula.bollo.controller.*;
 import formula.bollo.entity.Account;
@@ -130,6 +134,70 @@ class JwtHttpSecurityTest {
     String recovery(Account account) { return jwt.generateRecoveryToken(mapper.accountToAccountDTO(account)); }
 
     String confirmation(Account account) { return jwt.generateConfirmationToken(mapper.accountToAccountDTO(account)); }
+
+    @Test
+    void everyWriteMappingHasAnExplicitRoleAndAdminWritesRejectAnonymousAndUsers() throws Exception {
+        Map<String, String> roles = Map.ofEntries(
+                Map.entry("POST /account/login", "public"),
+                Map.entry("POST /account/register", "public"),
+                Map.entry("POST /account/recoverPassword", "public"),
+                Map.entry("POST /account/confirmEmail", "public"),
+                Map.entry("POST /results/totalPerSpecificDrivers", "public"),
+                Map.entry("POST /account/changePassword", "session"),
+                Map.entry("POST /account/logout", "session"),
+                Map.entry("POST /account/resendConfirmation", "session"),
+                Map.entry("DELETE /account/me", "session"),
+                Map.entry("POST /fantasy/saveFantasyElection", "session"),
+                Map.entry("POST /cache/update", "admin"),
+                Map.entry("PUT /fantasy/adminPrices", "admin"),
+                Map.entry("PUT /races/close", "admin"),
+                Map.entry("PUT /races/save", "admin"),
+                Map.entry("PUT /sprints/save", "admin"),
+                Map.entry("DELETE /sprints/delete", "admin"),
+                Map.entry("DELETE /results/delete", "admin"),
+                Map.entry("PUT /penalties/save", "admin"));
+        RequestMappingHandlerMapping mapping = context.getBean(RequestMappingHandlerMapping.class);
+        Set<String> discovered = new HashSet<>();
+        Set<Class<?>> mappedControllers = new HashSet<>();
+        for (var entry : mapping.getHandlerMethods().entrySet()) {
+            if (!entry.getValue().getBeanType().getPackageName().equals("formula.bollo.controller")) continue;
+            mappedControllers.add(entry.getValue().getBeanType());
+            assertFalse(entry.getKey().getMethodsCondition().isEmpty(), "Classify unrestricted HTTP methods explicitly");
+            for (RequestMethod method : entry.getKey().getMethodsCondition().getMethods()) {
+                if (method == RequestMethod.GET) continue;
+                for (String path : entry.getKey().getPatternValues()) {
+                    String key = method.name() + " " + path;
+                    discovered.add(key);
+                    assertTrue(roles.containsKey(key), "Unclassified write route: " + key);
+                    if ("admin".equals(roles.get(key))) {
+                        mvc.perform(route(method.name(), path).content("{}"))
+                                .andExpect(status().isUnauthorized());
+                        mvc.perform(route(method.name(), path).content("{}")
+                                .header("Authorization", "Bearer " + session(user)))
+                                .andExpect(status().isForbidden());
+                    }
+                }
+            }
+        }
+        assertEquals(roles.keySet(), discovered, "Remove stale classifications and classify new write mappings");
+
+        // A newly added controller must not escape the matrix by being absent from this test context.
+        var scanner = new org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new org.springframework.core.type.filter.AnnotationTypeFilter(
+                org.springframework.web.bind.annotation.RestController.class));
+        for (var definition : scanner.findCandidateComponents("formula.bollo.controller")) {
+            Class<?> type = Class.forName(definition.getBeanClassName());
+            if (!type.getProtectionDomain().getCodeSource().getLocation().equals(
+                    AccountController.class.getProtectionDomain().getCodeSource().getLocation())) continue;
+            boolean writes = java.util.Arrays.stream(type.getMethods()).anyMatch(method -> {
+                var request = org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation(
+                        method, org.springframework.web.bind.annotation.RequestMapping.class);
+                return request != null && (request.method().length == 0 || java.util.Arrays.stream(request.method())
+                        .anyMatch(verb -> verb != RequestMethod.GET));
+            });
+            if (writes) assertTrue(mappedControllers.contains(type), "Write controller missing from HTTP matrix: " + type.getName());
+        }
+    }
 
     @Test
     void deviceTokenCannotBeUsedAsASessionOrRecoveryBearer() throws Exception {
@@ -915,6 +983,15 @@ class JwtHttpSecurityTest {
                             mock(formula.bollo.repository.DriverRepository.class)), raceClose);
         }
         @Bean RaceCloseService raceClose() { return mock(RaceCloseService.class); }
+        @Bean RaceController raceController() {
+            return new RaceController(mock(RaceRepository.class), mock(formula.bollo.mapper.RaceMapper.class), mock(RaceService.class));
+        }
+        @Bean SprintController sprintController() {
+            return new SprintController(mock(SprintRepository.class), mock(formula.bollo.mapper.SprintMapper.class), mock(SprintService.class));
+        }
+        @Bean PenaltyController penaltyController() {
+            return new PenaltyController(mock(PenaltyRepository.class), mock(formula.bollo.mapper.PenaltyMapper.class), mock(PenaltyService.class));
+        }
         @Bean RaceCloseController raceCloseController(RaceCloseService service) {
             return new RaceCloseController(service);
         }
