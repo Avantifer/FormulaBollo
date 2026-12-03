@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { HttpClient, HttpHeaders, HttpResponse } from "@angular/common/http";
 import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
 import { BaseApiService } from "../baseApiService.service";
@@ -39,13 +39,14 @@ export class RaceApiService {
     return this.cacheService.getOrLoad(cacheKey, () => this.httpClient.get<Race[]>(`${environment.apiUrl}${this.endpoint}/allFinishedAndActual`, { params }));
   }
 
-  closeRace(race: Race, results: Result[]): Observable<string> {
+  closeRace(race: Race, results: Result[], version: string): Observable<HttpResponse<string>> {
     this.cacheService.clearCache();
 
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
       Accept: "text/plain",
+      'X-Results-Version': version,
     });
-    return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/close`, { race, results }, { headers, context: withSession(), responseType: "text" as "json" });
+    return this.httpClient.put(`${environment.apiUrl}${this.endpoint}/close`, { race, results }, { headers, context: withSession(), responseType: 'text', observe: 'response' });
   }
 }

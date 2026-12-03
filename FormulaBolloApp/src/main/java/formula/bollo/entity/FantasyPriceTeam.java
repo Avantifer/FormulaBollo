@@ -37,4 +37,11 @@ public class FantasyPriceTeam {
 
     @Column(name = "price", nullable = false, length = 9)
     private int price;
+
+    @Column(name = "manual", nullable = false)
+    private boolean manual;
+
+    public FantasyPriceTeam(Long id, Team team, Race race, int price) {
+        this(id, team, race, price, false);
+    }
 }

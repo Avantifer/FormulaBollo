@@ -52,6 +52,9 @@ class SprintServiceTest {
     @Mock
     private SprintMapper sprintMapper;
 
+    @Mock
+    private ResultsVersionService versions;
+
     @Test
     void orderSprintsByPoints() {
         SeasonDTO seasonDTO = new SeasonDTO(2L, "Temporada 3", 2, "2025");
@@ -80,7 +83,7 @@ class SprintServiceTest {
 
         Sprint mapped = new Sprint();
         when(sprintMapper.convertSprintsDTOToSprints(List.of(sprintDTO))).thenReturn(List.of(mapped));
-        ResponseEntity<String> response = sprintService.saveSprints(Arrays.asList(sprintDTO));
+        ResponseEntity<String> response = sprintService.saveSprints(Arrays.asList(sprintDTO), "version");
 
         assertEquals("Resultados de la sprint guardados correctamente", response.getBody());
         verify(sprintRepository).saveAllAndFlush(List.of(mapped));
@@ -108,7 +111,7 @@ class SprintServiceTest {
         Sprint mapped = new Sprint(99L, race, driver, sprintPosition);
         when(sprintMapper.convertSprintsDTOToSprints(List.of(sprintDTO))).thenReturn(List.of(mapped));
 
-        ResponseEntity<String> response = sprintService.saveSprints(Arrays.asList(sprintDTO));
+        ResponseEntity<String> response = sprintService.saveSprints(Arrays.asList(sprintDTO), "version");
 
         assertEquals("Resultados de la sprint guardados correctamente", response.getBody());
         assertNull(mapped.getId());
@@ -130,7 +133,7 @@ class SprintServiceTest {
         when(sprintRepository.saveAllAndFlush(mapped)).thenThrow(failure);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> sprintService.saveSprints(batch));
+                () -> sprintService.saveSprints(batch, "version"));
 
         assertEquals(409, error.getStatusCode().value());
         assertEquals("Otro guardado simultáneo ha modificado esta carrera. Vuelve a intentarlo", error.getReason());
@@ -145,7 +148,7 @@ class SprintServiceTest {
         RuntimeException failure = new IllegalStateException("unexpected");
         when(sprintRepository.saveAllAndFlush(mapped)).thenThrow(failure);
 
-        assertSame(failure, assertThrows(RuntimeException.class, () -> sprintService.saveSprints(batch)));
+        assertSame(failure, assertThrows(RuntimeException.class, () -> sprintService.saveSprints(batch, "version")));
     }
 
     private List<SprintDTO> validSprintBatch() {

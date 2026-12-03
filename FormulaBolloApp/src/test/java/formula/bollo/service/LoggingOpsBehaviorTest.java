@@ -247,11 +247,11 @@ class LoggingOpsBehaviorTest {
         List<SprintDTO> input = List.of(new SprintDTO(8601L, race, driver, null),
                 new SprintDTO(8602L, race, driver, null));
         SprintService service = mock(SprintService.class);
-        when(service.saveSprints(input)).thenReturn(ResponseEntity.ok("saved"));
+        when(service.saveSprints(input, null)).thenReturn(ResponseEntity.ok("saved"));
         var controller = new SprintController(mock(SprintRepository.class), mock(SprintMapper.class), service);
 
-        assertEquals(200, controller.saveSprintsCircuit(input).getStatusCode().value());
-        verify(service).saveSprints(input);
+        assertEquals(200, controller.saveSprintsCircuit(input, null).getStatusCode().value());
+        verify(service).saveSprints(input, null);
         assertBatchSummary("SprintDTO", "8601", "8602");
     }
 
@@ -262,13 +262,13 @@ class LoggingOpsBehaviorTest {
         List<SprintDTO> incomplete = java.util.Arrays.asList(null, new SprintDTO(),
                 new SprintDTO(null, new RaceDTO(), null, null));
 
-        assertDoesNotThrow(() -> controller.saveSprintsCircuit(null));
-        assertDoesNotThrow(() -> controller.saveSprintsCircuit(List.of()));
-        assertDoesNotThrow(() -> controller.saveSprintsCircuit(incomplete));
+        assertDoesNotThrow(() -> controller.saveSprintsCircuit(null, null));
+        assertDoesNotThrow(() -> controller.saveSprintsCircuit(List.of(), null));
+        assertDoesNotThrow(() -> controller.saveSprintsCircuit(incomplete, null));
 
-        verify(service).saveSprints(null);
-        verify(service).saveSprints(List.of());
-        verify(service).saveSprints(incomplete);
+        verify(service).saveSprints(null, null);
+        verify(service).saveSprints(List.of(), null);
+        verify(service).saveSprints(incomplete, null);
         assertFalse(renderedLogs().contains("SprintDTO"));
     }
 

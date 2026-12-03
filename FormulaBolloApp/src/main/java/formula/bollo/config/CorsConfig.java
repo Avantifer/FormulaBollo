@@ -11,6 +11,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import formula.bollo.utils.Constants;
+import formula.bollo.utils.ResultsVersion;
 
 @Configuration
 public class CorsConfig {
@@ -29,7 +30,7 @@ public class CorsConfig {
         configuration.setAllowedOrigins(parseAllowedOrigins(allowedOrigins));
         configuration.setAllowedMethods(List.of("GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
-        configuration.setExposedHeaders(List.of(JwtConfig.DEVICE_TOKEN_HEADER));
+        configuration.setExposedHeaders(List.of(JwtConfig.DEVICE_TOKEN_HEADER, ResultsVersion.HEADER));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

@@ -271,6 +271,42 @@ sql < "$migration_dir/V007__confirmation_resends.sql"
 assert_sql 'V007 conserva reenvíos al repetirse' '5' 'SELECT MIN(confirmation_resends) FROM account;'
 assert_sql 'V007 no duplica su marca al repetirse' '1' \
     "SELECT COUNT(*) FROM schema_migration WHERE version = 'V007';"
+
+# V008: precios previos automáticos, repetición sin perder marcas y rollback sin perder precios.
+before_v008=$(schema_snapshot)
+sql < "$migration_dir/V008__manual_fantasy_prices.sql"
+manual_query='SELECT (SELECT manual FROM fantasy_price_driver WHERE id = 1),
+    (SELECT manual FROM fantasy_price_team WHERE id = 1);'
+price_query='SELECT (SELECT price FROM fantasy_price_driver WHERE id = 1),
+    (SELECT price FROM fantasy_price_team WHERE id = 1);'
+assert_sql 'V008 inicializa los precios previos como automáticos' $'0\t0' "$manual_query"
+assert_sql 'V008 conserva los precios previos' $'1000000\t1000000' "$price_query"
+assert_sql 'V008 registrada junto a las anteriores' $'V002\nV005\nV006\nV007\nV008' \
+    'SELECT version FROM schema_migration ORDER BY version;'
+sql --execute='UPDATE fantasy_price_driver SET manual = TRUE, price = 2000000 WHERE id = 1;
+    UPDATE fantasy_price_team SET manual = TRUE, price = 3000000 WHERE id = 1;'
+sql < "$migration_dir/V008__manual_fantasy_prices.sql"
+assert_sql 'V008 conserva las marcas al repetirse' $'1\t1' "$manual_query"
+assert_sql 'V008 conserva los precios manuales al repetirse' $'2000000\t3000000' "$price_query"
+assert_sql 'V008 no duplica su marca al repetirse' '1' \
+    "SELECT COUNT(*) FROM schema_migration WHERE version = 'V008';"
+# Los INSERT antiguos también deben recibir el valor automático por defecto.
+sql --execute='DELETE FROM fantasy_price_driver WHERE id = 1;
+    DELETE FROM fantasy_price_team WHERE id = 1;
+    INSERT INTO fantasy_price_driver (id, race_id, driver_id, price) VALUES (1, 1, 1, 2000000);
+    INSERT INTO fantasy_price_team (id, race_id, team_id, price) VALUES (1, 1, 1, 3000000);'
+assert_sql 'V008 aplica el valor por defecto a nuevos precios' $'0\t0' "$manual_query"
+for table in fantasy_price_driver fantasy_price_team; do
+    expect_error 1048 "V008 exige marca no nula en $table" sql \
+        --execute="UPDATE $table SET manual = NULL WHERE id = 1;"
+done
+sql < "$migration_dir/V008__rollback.sql"
+sql < "$migration_dir/V008__rollback.sql"
+assert_equal "$(schema_snapshot)" "$before_v008" 'Rollback V008 restaura esquema y conserva V007'
+assert_sql 'Rollback V008 conserva precios' $'2000000\t3000000' "$price_query"
+assert_sql 'Rollback V008 conserva las marcas anteriores' $'V002\nV005\nV006\nV007' \
+    'SELECT version FROM schema_migration ORDER BY version;'
+
 sql < "$migration_dir/V007__rollback.sql"
 sql < "$migration_dir/V007__rollback.sql"
 assert_equal "$(schema_snapshot)" "$before_v007" 'Rollback V007 restaura esquema y conserva V006'
@@ -292,6 +328,6 @@ assert_equal "$after_rollback" "$initial_schema" '(e) rollback restaura las defi
 assert_sql '(e) control vacio tras rollback' '' \
     'SELECT version FROM schema_migration ORDER BY version;'
 assert_sql '(e) rollback conserva las semillas' $'1\t1\t1\t1' "$counts_query"
-printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002, V003, V005, V006 y V007, OK\n'
+printf 'PRODUCTION: comprobaciones (b)-(e), incluidas V002, V003, V005, V006, V007 y V008, OK\n'
 [[ "$v001_failed_assertion" == 0 ]] || fail '(a) V001 deja una marca falsa; ver fallo anterior.'
 # trap EXIT elimina exclusivamente production_test antes de anunciar exito.

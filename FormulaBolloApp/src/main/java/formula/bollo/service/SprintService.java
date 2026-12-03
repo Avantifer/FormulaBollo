@@ -21,6 +21,7 @@ import formula.bollo.mapper.SprintMapper;
 import formula.bollo.model.SprintDTO;
 import formula.bollo.repository.SprintRepository;
 import formula.bollo.utils.Constants;
+import formula.bollo.utils.ResultsVersion;
 import formula.bollo.utils.ResultBatchValidator;
 
 @Service
@@ -28,10 +29,12 @@ public class SprintService {
 
     private SprintRepository sprintRepository;
     private SprintMapper sprintMapper;
+    private final ResultsVersionService versions;
 
-    public SprintService(SprintRepository sprintRepository, SprintMapper sprintMapper) {
+    public SprintService(SprintRepository sprintRepository, SprintMapper sprintMapper, ResultsVersionService versions) {
         this.sprintRepository = sprintRepository;
         this.sprintMapper = sprintMapper;
+        this.versions = versions;
     }
 
     /**
@@ -54,10 +57,12 @@ public class SprintService {
      */
     @Transactional
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
-    public ResponseEntity<String> saveSprints(List<SprintDTO> sprintDTOs) {
+    public ResponseEntity<String> saveSprints(List<SprintDTO> sprintDTOs, String version) {
         if (!ResultBatchValidator.isValidSprints(sprintDTOs)) {
             return ResponseEntity.badRequest().body("El lote de sprints no es valido");
         }
+        int raceId = sprintDTOs.getFirst().getRace().getId().intValue();
+        versions.requireCurrent(raceId, version, true);
         List<Sprint> sprintsToSave = this.sprintMapper.convertSprintsDTOToSprints(sprintDTOs);
         sprintsToSave.forEach(sprint -> sprint.setId(null));
         try {
@@ -76,12 +81,15 @@ public class SprintService {
                     "Otro guardado simultáneo ha modificado esta carrera. Vuelve a intentarlo");
         }
 
-        return new ResponseEntity<>("Resultados de la sprint guardados correctamente", Constants.HEADERS_TEXT_PLAIN,
-                HttpStatusCode.valueOf(200));
+        return ResponseEntity.ok().headers(Constants.HEADERS_TEXT_PLAIN)
+                .header(ResultsVersion.HEADER, versions.current(raceId, true))
+                .body("Resultados de la sprint guardados correctamente");
     }
 
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
+    @Transactional
     public ResponseEntity<String> deleteSprints(Integer raceId) {
+        versions.lockRace(raceId);
         sprintRepository.deleteByRaceId(raceId);
 
         return new ResponseEntity<>("Resultados de la sprint borrados correctamente", Constants.HEADERS_TEXT_PLAIN,

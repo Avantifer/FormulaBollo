@@ -37,4 +37,11 @@ public class FantasyPriceDriver {
 
     @Column(name = "price", nullable = false, length = 9)
     private int price;
+
+    @Column(name = "manual", nullable = false)
+    private boolean manual;
+
+    public FantasyPriceDriver(Long id, Driver driver, Race race, int price) {
+        this(id, driver, race, price, false);
+    }
 }

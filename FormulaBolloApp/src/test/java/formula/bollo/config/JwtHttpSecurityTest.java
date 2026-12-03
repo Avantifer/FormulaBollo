@@ -122,7 +122,7 @@ class JwtHttpSecurityTest {
         });
         when(raceClose.reopenRace(anyInt())).thenReturn(ResponseEntity.ok("ok"));
         when(fantasyElection.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
-        when(raceClose.closeRace(any())).thenReturn(ResponseEntity.ok("ok"));
+        when(raceClose.closeRace(any(), nullable(String.class))).thenReturn(ResponseEntity.ok("ok"));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
@@ -146,7 +146,7 @@ class JwtHttpSecurityTest {
                 .content("{\"username\":\"ana\",\"password\":\"old\",\"admin\":0}"))
                 .andExpect(status().isOk())
                 .andExpect(header().exists(JwtConfig.DEVICE_TOKEN_HEADER))
-                .andExpect(header().string("Access-Control-Expose-Headers", JwtConfig.DEVICE_TOKEN_HEADER));
+                .andExpect(header().string("Access-Control-Expose-Headers", JwtConfig.DEVICE_TOKEN_HEADER + ", X-Results-Version"));
     }
 
     @ParameterizedTest
@@ -481,7 +481,7 @@ class JwtHttpSecurityTest {
                         .andExpect(status().isNotFound()),
                 () -> mvc.perform(route("PUT", "/races/close").header("Authorization", authorization))
                         .andExpect(status().isOk()));
-        verify(raceClose).closeRace(any());
+        verify(raceClose).closeRace(any(), nullable(String.class));
     }
 
     @ParameterizedTest

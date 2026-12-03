@@ -2,6 +2,8 @@ package formula.bollo.controller;
 
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,6 +23,7 @@ import formula.bollo.repository.ResultRepository;
 import formula.bollo.service.RaceCloseService;
 import formula.bollo.service.ResultService;
 import formula.bollo.utils.Constants;
+import formula.bollo.utils.ResultsVersion;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -74,10 +77,11 @@ public class ResultController {
     @Operation(summary = "Get results per race by pilots", tags = Constants.TAG_RESULT)
     @Transactional(readOnly = true)
     @GetMapping(path = "/raceByPilots", produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<ResultDTO> getResultsPerRacePilots(@RequestParam Integer raceId) {
+    public List<ResultDTO> getResultsPerRacePilots(@RequestParam Integer raceId, HttpServletResponse response) {
         log.info("Coger los resultados agrupados por pilotos de la carrera {}", raceId);
-        return this.resultService.orderResultsByPoints(
-                this.resultMapper.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
+        var rows = this.resultRepository.findByRaceId(raceId);
+        response.setHeader(ResultsVersion.HEADER, ResultsVersion.results(rows));
+        return this.resultService.orderResultsByPoints(this.resultMapper.convertResultsToResultsDTO(rows));
     }
 
     @Operation(summary = "Get results per race by teams", tags = Constants.TAG_RESULT)

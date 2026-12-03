@@ -26,6 +26,12 @@
 	</div>
 
 	<h3 class="font-display uppercase text-ink text-xl mb-4">Parrilla de posiciones</h3>
+	@if (reloadMessage()) {
+		<div role="alert" class="mb-4 text-sector-down">
+			<p>{{ reloadMessage() }}</p>
+			<p-button label="Recargar datos de la carrera" (onClick)="reloadRace()" />
+		</div>
+	}
 	<div data-testid="classified-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
 		@for (driver of driversSelected; track $index) {
 			<div class="flex items-center gap-2 min-w-0">

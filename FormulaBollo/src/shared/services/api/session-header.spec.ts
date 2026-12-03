@@ -61,11 +61,11 @@ describe('API session header contract', () => {
     { name: 'savePenalties', method: 'PUT', path: '/penalties/save',
       call: () => TestBed.inject(PenaltiesApiService).savePenalties([], 1, 12, 1) },
     { name: 'closeRace', method: 'PUT', path: '/races/close',
-      call: () => TestBed.inject(RaceApiService).closeRace(race, []) },
+      call: () => TestBed.inject(RaceApiService).closeRace(race, [], 'version') },
     { name: 'deleteResultsFromRace', method: 'DELETE', path: '/results/delete',
       call: () => TestBed.inject(ResultApiService).deleteResultsFromRace(12) },
     { name: 'saveSprints', method: 'PUT', path: '/sprints/save',
-      call: () => TestBed.inject(SprintApiService).saveSprints([]) },
+      call: () => TestBed.inject(SprintApiService).saveSprints([], 'version') },
     { name: 'deleteSprintsFromRace', method: 'DELETE', path: '/sprints/delete',
       call: () => TestBed.inject(SprintApiService).deleteSprintsFromRace(12) }
   ];

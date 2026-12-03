@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
+import { NEVER, Observable, of, Subject, throwError, map } from 'rxjs';
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { provideComponentTesting, driverPointsFixture } from '../../../../testing/component-test-providers';
 import { SelectDriversComponent } from '../../../../shared/components/select-drivers/select-drivers.component';
 import { Driver } from '../../../../shared/models/driver';
@@ -15,8 +16,11 @@ import { SprintApiService } from '../../../../shared/services/api/sprint-api.ser
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
 import { AdminResultsComponent } from './admin-results.component';
 
-// Test-only service shape keeps this red suite compilable before the new API method exists.
-type ClosingRaceApi = RaceApiService & { closeRace(race: Race, results: Result[]): Observable<string> };
+type ClosingRaceApi = RaceApiService;
+
+function versioned<T>(request: Observable<T>): Observable<HttpResponse<T>> {
+  return request.pipe(map(body => new HttpResponse({ body, headers: new HttpHeaders({ 'X-Results-Version': 'version' }) })));
+}
 
 describe('AdminResultsComponent', () => {
   let component: AdminResultsComponent;
@@ -35,18 +39,18 @@ describe('AdminResultsComponent', () => {
     race = new Race(11, 'Carrera A', 'flag.png', 'circuit.png',
       '2026-05-01T10:00:00' as unknown as Date, drivers[0].season, 0);
     resultApi = jasmine.createSpyObj<ResultApiService>('ResultApiService',
-      ['getAllResultsPerRacePilots']);
+      ['getAdminResults']);
     sprintApi = jasmine.createSpyObj<SprintApiService>('SprintApiService',
-      ['getAllSprintPerRace', 'saveSprints']);
+      ['getAdminSprints', 'saveSprints']);
     raceApi = jasmine.createSpyObj<ClosingRaceApi>('RaceApiService', ['getAllRaces', 'closeRace']);
     messages = jasmine.createSpyObj<MessageInfoService>('MessageInfoService',
       ['showSuccess', 'showError', 'showWarn']);
-    resultApi.getAllResultsPerRacePilots.and.returnValue(of([]));
-    sprintApi.getAllSprintPerRace.and.returnValue(of([]));
-    sprintApi.saveSprints.and.returnValue(of('Sprint guardado'));
+    resultApi.getAdminResults.and.returnValue(versioned(of([])));
+    sprintApi.getAdminSprints.and.returnValue(versioned(of([])));
+    sprintApi.saveSprints.and.returnValue(versioned(of('Sprint guardado')));
     // Keep the real race selector idle until the test explicitly selects a race.
     raceApi.getAllRaces.and.returnValue(NEVER);
-    raceApi.closeRace.and.returnValue(of('Carrera cerrada'));
+    raceApi.closeRace.and.returnValue(versioned(of('Carrera cerrada')));
 
     await TestBed.configureTestingModule({
       imports: [AdminResultsComponent],
@@ -108,8 +112,8 @@ describe('AdminResultsComponent', () => {
       new Result(race, drivers[3], null, 0, 0),
     ];
     component.isSprint = sprint;
-    if (sprint) sprintApi.getAllSprintPerRace.and.returnValue(of(rows));
-    else resultApi.getAllResultsPerRacePilots.and.returnValue(of(rows));
+    if (sprint) sprintApi.getAdminSprints.and.returnValue(versioned(of(rows)));
+    else resultApi.getAdminResults.and.returnValue(versioned(of(rows)));
     component.onRaceChange(race);
     return rows;
   }
@@ -234,7 +238,7 @@ describe('AdminResultsComponent', () => {
   it('keeps pole and fastlap on a retired driver, including an unchanged loaded race', () => {
     const rows = [new Result(race, drivers[0], new Position(8, 3, 15), 0, 0),
       new Result(race, drivers[1], null, 1, 1)];
-    resultApi.getAllResultsPerRacePilots.and.returnValue(of(rows));
+    resultApi.getAdminResults.and.returnValue(versioned(of(rows)));
     component.onRaceChange(race);
     component.saveResults();
     expect((savedRows(false) as Result[]).map(row => [row.driver.id, row.position?.positionNumber ?? null, row.pole, row.fastlap]))
@@ -243,9 +247,9 @@ describe('AdminResultsComponent', () => {
   });
 
   it('preserves an unchanged loaded race with no pole or fastlap flags', () => {
-    resultApi.getAllResultsPerRacePilots.and.returnValue(of([
+    resultApi.getAdminResults.and.returnValue(versioned(of([
       new Result(race, drivers[0], new Position(8, 3, 15), 0, 0),
-    ]));
+    ])));
     component.onRaceChange(race);
     component.saveResults();
     expectInlineWarning('Necesitas poner el piloto con la vuelta rápida');
@@ -255,9 +259,9 @@ describe('AdminResultsComponent', () => {
 
   for (const flag of ['pole', 'fastlap']) {
     it(`requires ${flag} when saving a loaded race`, () => {
-      resultApi.getAllResultsPerRacePilots.and.returnValue(of([
+      resultApi.getAdminResults.and.returnValue(versioned(of([
         new Result(race, drivers[0], new Position(8, 3, 15), flag === 'fastlap' ? 0 : 1, flag === 'pole' ? 0 : 1),
-      ]));
+      ])));
       component.onRaceChange(race);
       component.saveResults();
       expectInlineWarning(flag === 'pole'
@@ -271,8 +275,8 @@ describe('AdminResultsComponent', () => {
       it(`replaces edits made during loading with ${empty ? 'empty' : 'loaded'} ${sprint ? 'sprints' : 'results'}`, () => {
         component.isSprint = sprint;
         const pending = new Subject<Result[]>();
-        if (sprint) sprintApi.getAllSprintPerRace.and.returnValue(pending);
-        else resultApi.getAllResultsPerRacePilots.and.returnValue(pending);
+        if (sprint) sprintApi.getAdminSprints.and.returnValue(versioned(pending));
+        else resultApi.getAdminResults.and.returnValue(versioned(pending));
         component.onRaceChange(race);
         const editedDate = new Date(2026, 5, 2, 14, 30);
         component.raceDate = editedDate;
@@ -310,8 +314,8 @@ describe('AdminResultsComponent', () => {
     it(`discards positions from an earlier emission when loading ${sprint ? 'sprints' : 'results'}`, () => {
       component.isSprint = sprint;
       const pending = new Subject<Result[]>();
-      if (sprint) sprintApi.getAllSprintPerRace.and.returnValue(pending);
-      else resultApi.getAllResultsPerRacePilots.and.returnValue(pending);
+      if (sprint) sprintApi.getAdminSprints.and.returnValue(versioned(pending));
+      else resultApi.getAdminResults.and.returnValue(versioned(pending));
       component.onRaceChange(race);
       pending.next([new Result(race, drivers[0], new Position(8, 3, 15), 1, 1)]);
       pending.next([]);
@@ -364,7 +368,7 @@ describe('AdminResultsComponent', () => {
   it('closes a race with a single snapshot request and one success message after completion', async () => {
     selectNewRace();
     const closing = new Subject<string>();
-    raceApi.closeRace.and.returnValue(closing);
+    raceApi.closeRace.and.returnValue(versioned(closing));
     component.saveResults();
     expect(raceApi.closeRace).toHaveBeenCalledTimes(1);
     expect(raceApi.closeRace.calls.mostRecent()?.args[0].finished).toBe(1);
@@ -381,7 +385,7 @@ describe('AdminResultsComponent', () => {
     selectNewRace();
     const originalDate = race.dateStart;
     const error = new Error('No se guardaron los resultados');
-    raceApi.closeRace.and.returnValue(throwError(() => error));
+    raceApi.closeRace.and.returnValue(versioned(throwError(() => error)));
     component.saveResults();
     await settle();
     expect(messages.showError).toHaveBeenCalledWith(error, error);
@@ -393,7 +397,7 @@ describe('AdminResultsComponent', () => {
   it('unlocks saving and keeps the form when the server cannot finish the race', async () => {
     selectNewRace();
     const error = new Error('No se pudo terminar la carrera');
-    raceApi.closeRace.and.returnValue(throwError(() => error));
+    raceApi.closeRace.and.returnValue(versioned(throwError(() => error)));
     component.saveResults();
     await settle();
     expect(raceApi.closeRace).toHaveBeenCalledTimes(1);
@@ -432,8 +436,8 @@ describe('AdminResultsComponent', () => {
     it(`blocks duplicate ${label} submissions and unlocks after a save error`, async () => {
       selectNewRace(sprint);
       const pending = new Subject<string>();
-      if (sprint) sprintApi.saveSprints.and.returnValue(pending);
-      else raceApi.closeRace.and.returnValue(pending);
+      if (sprint) sprintApi.saveSprints.and.returnValue(versioned(pending));
+      else raceApi.closeRace.and.returnValue(versioned(pending));
       const save = sprint ? sprintApi.saveSprints : raceApi.closeRace;
       component.saveResults();
       await settle();
@@ -445,8 +449,8 @@ describe('AdminResultsComponent', () => {
       await settle();
       expect(messages.showError).toHaveBeenCalledWith(error, error);
       expect(saveButton().disabled).toBeFalse();
-      if (sprint) sprintApi.saveSprints.and.returnValue(of('Sprint guardado'));
-      else raceApi.closeRace.and.returnValue(of('Carrera cerrada'));
+      if (sprint) sprintApi.saveSprints.and.returnValue(versioned(of('Sprint guardado')));
+      else raceApi.closeRace.and.returnValue(versioned(of('Carrera cerrada')));
       component.saveResults();
       await settle();
       expect(save).toHaveBeenCalledTimes(2);
@@ -462,8 +466,8 @@ describe('AdminResultsComponent', () => {
         return () => { subscription.unsubscribe(); cancelledA(); };
       });
       const raceB = { ...race, id: 22, name: 'Carrera B' };
-      if (sprint) sprintApi.getAllSprintPerRace.and.callFake(id => id === 11 ? requestA : pendingB);
-      else resultApi.getAllResultsPerRacePilots.and.callFake(id => id === 11 ? requestA : pendingB);
+      if (sprint) sprintApi.getAdminSprints.and.callFake(id => versioned(id === 11 ? requestA : pendingB));
+      else resultApi.getAdminResults.and.callFake(id => versioned(id === 11 ? requestA : pendingB));
       component.onRaceChange(race);
       component.onRaceChange(raceB);
       expect(cancelledA).toHaveBeenCalledTimes(1);
@@ -485,8 +489,8 @@ describe('AdminResultsComponent', () => {
     it(`blocks saving ${label} during a load and after a load error until a successful reload`, async () => {
       component.isSprint = sprint;
       const pending = new Subject<Result[]>();
-      if (sprint) sprintApi.getAllSprintPerRace.and.returnValue(pending);
-      else resultApi.getAllResultsPerRacePilots.and.returnValue(pending);
+      if (sprint) sprintApi.getAdminSprints.and.returnValue(versioned(pending));
+      else resultApi.getAdminResults.and.returnValue(versioned(pending));
       component.onRaceChange(race);
       component.onDriverChangeResult(drivers[0], 0);
       component.onDriverChangeFastLap(drivers[0]);
@@ -503,8 +507,8 @@ describe('AdminResultsComponent', () => {
       expect(raceApi.closeRace).not.toHaveBeenCalled();
       expect(sprintApi.saveSprints).not.toHaveBeenCalled();
       expect(messages.showError).toHaveBeenCalled();
-      if (sprint) sprintApi.getAllSprintPerRace.and.returnValue(of([]));
-      else resultApi.getAllResultsPerRacePilots.and.returnValue(of([]));
+      if (sprint) sprintApi.getAdminSprints.and.returnValue(versioned(of([])));
+      else resultApi.getAdminResults.and.returnValue(versioned(of([])));
       selectNewRace(sprint);
       await settle();
       expect(saveButton().disabled).toBeFalse();
@@ -567,7 +571,7 @@ describe('AdminResultsComponent', () => {
   it('keeps saving locked until close completes and unlocks on completion', async () => {
     selectNewRace();
     const pendingPrices = new Subject<string>();
-    raceApi.closeRace.and.returnValue(pendingPrices);
+    raceApi.closeRace.and.returnValue(versioned(pendingPrices));
     component.saveResults();
     await settle();
     expect(raceApi.closeRace).toHaveBeenCalledTimes(1);
@@ -582,7 +586,7 @@ describe('AdminResultsComponent', () => {
   it('uses the original save snapshot when the selected race changes during submission', async () => {
     selectNewRace();
     const pendingResults = new Subject<string>();
-    raceApi.closeRace.and.returnValue(pendingResults);
+    raceApi.closeRace.and.returnValue(versioned(pendingResults));
     component.raceDate = new Date(2026, 5, 2, 14, 30);
     component.saveResults();
     component.onRaceChange({ ...race, id: 22, name: 'Carrera B' });

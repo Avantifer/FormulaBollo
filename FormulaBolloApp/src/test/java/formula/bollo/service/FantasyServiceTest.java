@@ -238,7 +238,7 @@ class FantasyOperationsTest {
 
         ResponseEntity<String> response = fantasyPriceService.saveDriverTeamPrices(10);
 
-        assertEquals("Precios guardados correctamente", response.getBody());
+        assertEquals("Precios guardados correctamente. Se han conservado 0 precios manuales.", response.getBody());
         verify(fantasyPriceDriverRepository).findByRaceId(40); // los precios que se reemplazan son los de la carrera 40
         verify(fantasyPriceTeamRepository).findByRaceId(40);
         org.mockito.ArgumentCaptor<List<FantasyPriceDriver>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
@@ -288,7 +288,7 @@ class FantasyOperationsTest {
         when(fantasyPointsDriverRepository.findByRaceId(anyInt())).thenReturn(List.of(fantasyPointsDriver, retiredPoints));
         ResponseEntity<String> response = fantasyPriceService.saveDriverTeamPrices(0);
 
-        assertEquals("Precios guardados correctamente", response.getBody());
+        assertEquals("Precios guardados correctamente. Se han conservado 0 precios manuales.", response.getBody());
         assertEquals(200, response.getStatusCode().value());
     }
 

@@ -21,7 +21,7 @@ import formula.bollo.entity.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.EntityType;
 
-/** Requiere MariaDB desechable con production_schema.sql, V002, V003, V005, V006 y V007. */
+/** Requiere MariaDB desechable con production_schema.sql, V002, V003, V005, V006, V007 y V008. */
 @EnabledIfEnvironmentVariable(named = "PRODUCTION_SCHEMA_JDBC_URL", matches = ".+")
 @DataJpaTest(properties = {
         "spring.datasource.url=${PRODUCTION_SCHEMA_JDBC_URL}",
@@ -235,6 +235,8 @@ class ProductionSchemaTest {
         FantasyPointsTeam points = new FantasyPointsTeam(null, team, race, 37);
         FantasyPriceDriver driverPrice = new FantasyPriceDriver(null, driver, race, 123456789);
         FantasyPriceTeam teamPrice = new FantasyPriceTeam(null, team, race, 234567890);
+        driverPrice.setManual(true);
+        teamPrice.setManual(true);
         em.persist(points);
         em.persist(driverPrice);
         em.persist(teamPrice);
@@ -254,6 +256,7 @@ class ProductionSchemaTest {
         assertThat(reloadedDriverPrice.getDriver().getId()).isEqualTo(driver.getId());
         assertThat(reloadedDriverPrice.getRace().getId()).isEqualTo(race.getId());
         assertThat(reloadedDriverPrice.getPrice()).isEqualTo(123456789);
+        assertThat(reloadedDriverPrice.isManual()).isTrue();
 
         FantasyPriceTeam reloadedTeamPrice = em.find(FantasyPriceTeam.class, teamPrice.getId());
         assertThat(reloadedTeamPrice).isNotNull();
@@ -261,6 +264,13 @@ class ProductionSchemaTest {
         assertThat(reloadedTeamPrice.getTeam().getId()).isEqualTo(team.getId());
         assertThat(reloadedTeamPrice.getRace().getId()).isEqualTo(race.getId());
         assertThat(reloadedTeamPrice.getPrice()).isEqualTo(234567890);
+        assertThat(reloadedTeamPrice.isManual()).isTrue();
+        reloadedDriverPrice.setManual(false);
+        reloadedTeamPrice.setManual(false);
+        em.flush();
+        em.clear();
+        assertThat(em.find(FantasyPriceDriver.class, driverPrice.getId()).isManual()).isFalse();
+        assertThat(em.find(FantasyPriceTeam.class, teamPrice.getId()).isManual()).isFalse();
     }
 
     @Test
