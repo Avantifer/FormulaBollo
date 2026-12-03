@@ -4,6 +4,7 @@ import { ButtonModule } from 'primeng/button';
 import { DividerModule } from 'primeng/divider';
 import { MenuItem } from 'primeng/api';
 import { Router, RouterModule } from '@angular/router';
+import { SeasonBootstrapService } from '../../../shared/services/season-bootstrap.service';
 
 @Component({
   selector: 'app-admin',
@@ -17,6 +18,7 @@ import { Router, RouterModule } from '@angular/router';
   styleUrl: './admin.component.scss'
 })
 export class AdminComponent {
+  readonly seasonBootstrap = inject(SeasonBootstrapService);
   private readonly router: Router = inject(Router);
 
   items: MenuItem[] =  [

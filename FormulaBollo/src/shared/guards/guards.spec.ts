@@ -91,19 +91,20 @@ describe('Route guards', () => {
   });
 
   for (const suffix of ['', '?utm=1#x']) {
-    it(`uses the recovery route token with URL suffix '${suffix}'`, () => {
+    it(`allows recovery visitors without a session with URL suffix '${suffix}'`, () => {
       auth.checkTokenValid.and.returnValue(true);
       auth.isLogged.and.returnValue(false);
       expect(run(recoverPasswordGuard, 'valid-token', `/fantasy/recoverPassword/valid-token${suffix}`)).toBeTrue();
-      expect(auth.checkTokenValid).toHaveBeenCalledWith('valid-token');
+      expect(auth.checkTokenValid).not.toHaveBeenCalled();
       expect(router.navigate).not.toHaveBeenCalled();
     });
   }
 
-  it('redirects recovery visitors with an invalid token', () => {
+  it('lets the recovery component explain an invalid token', () => {
     auth.checkTokenValid.and.returnValue(false);
-    expect(run(recoverPasswordGuard)).toBeFalse();
-    expect(router.navigate).toHaveBeenCalledWith(['/fantasy']);
+    auth.isLogged.and.returnValue(false);
+    expect(run(recoverPasswordGuard)).toBeTrue();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('redirects recovery visitors with an active session', () => {

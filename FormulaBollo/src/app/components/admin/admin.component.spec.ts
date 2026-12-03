@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { provideComponentTesting } from '../../../testing/component-test-providers';
 import { AdminComponent } from './admin.component';
+import { SeasonBootstrapService } from '../../../shared/services/season-bootstrap.service';
 
 describe('AdminComponent', () => {
   let component: AdminComponent;
@@ -10,7 +11,10 @@ describe('AdminComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminComponent],
-      providers: provideComponentTesting(),
+      providers: [
+        ...provideComponentTesting(),
+        { provide: SeasonBootstrapService, useValue: { confirmed: () => true } }
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminComponent);

@@ -1,5 +1,7 @@
 import { newPasswordValidator, passwordsMatchValidator } from '../../../../shared/validators/password.validators';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, Injector, signal, viewChild } from '@angular/core';
+import { Location } from '@angular/common';
+import { AuthJWTService } from '../../../../shared/services/authJWT.service';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -17,7 +19,8 @@ import { FantasyPasswordRequirementsComponent } from '../fantasy-password-requir
   templateUrl: './fantasy-recover-password.component.html',
   styleUrl: '../fantasy-auth-layout/fantasy-auth-form.scss'
 })
-export class FantasyRecoverPasswordComponent {
+export class FantasyRecoverPasswordComponent implements OnInit {
+  private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly accountApiService = inject(AccountApiService);
   private readonly messageInfoService = inject(MessageInfoService);
@@ -31,11 +34,18 @@ export class FantasyRecoverPasswordComponent {
   }, { validators: passwordsMatchValidator('password1', 'password2') });
   readonly formValue = toSignal(this.recoverPasswordForm.valueChanges, { initialValue: this.recoverPasswordForm.getRawValue() });
   readonly serverError = signal(false);
-  readonly expired = signal(false);
+  readonly expired = signal(!inject(AuthJWTService).checkTokenValid(this.token));
   readonly pending = signal(false);
 
   constructor() {
     this.recoverPasswordForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.serverError.set(false));
+  }
+
+  ngOnInit(): void {
+    this.location.replaceState('/fantasy/recoverPassword');
+    if (this.expired()) {
+      afterNextRender(() => this.expiredHeading()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 
   passwordError(): string {
