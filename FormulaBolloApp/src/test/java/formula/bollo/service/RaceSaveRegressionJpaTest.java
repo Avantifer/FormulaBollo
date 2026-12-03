@@ -164,7 +164,7 @@ class RaceSaveRegressionJpaTest {
     private RaceDTO input(Long id, String name) {
         return new RaceDTO(id, name, "new-flag", "new-circuit",
                 LocalDateTime.of(2026, 2, 1, 14, 0),
-                new SeasonDTO(season.getId(), season.getName(), season.getNumber(), "2026"), 1);
+                new SeasonDTO(season.getId(), season.getName(), season.getNumber(), "2026"), 0);
     }
 
     private void assertUnchanged(Race expected) {

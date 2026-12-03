@@ -55,6 +55,7 @@ class StatisticsServiceJpaTest {
     @Autowired RaceRepository races;
     @Autowired ResultRepository results;
     @Autowired SprintRepository sprints;
+    @Autowired PositionRepository positions;
     @Autowired PenaltyRepository penalties;
     @Autowired ChampionshipRepository championships;
     @Autowired ConstructorRepository constructors;
@@ -70,7 +71,7 @@ class StatisticsServiceJpaTest {
         DriverMapper driverMapper = Mappers.getMapper(DriverMapper.class);
         TeamMapper teamMapper = Mappers.getMapper(TeamMapper.class);
         ResultMapper resultMapper = Mappers.getMapper(ResultMapper.class);
-        resultService = new ResultService(results, sprints, resultMapper, driverMapper);
+        resultService = new ResultService(results, sprints, resultMapper, driverMapper, races, drivers, positions);
         driverService = new DriverService(results, championships, penalties, sprints, driverMapper, resultMapper,
                 resultService);
         teamService = new TeamService(results, sprints, drivers, constructors, teams, teamMapper,

@@ -153,6 +153,40 @@ class RaceCloseHttpTest {
         return json.readValue(json.writeValueAsString(value), RaceDTO.class);
     }
 
+    @Test
+    void closingCannotMoveValidatedResultsToAClientSuppliedSeasonNumber() throws Exception {
+        Season other = fresh.execute(tx -> persist(new Season(null, "Other season", Constants.ACTUAL_SEASON + 1, 2027)));
+        CloseBody request = body();
+        request.race().getSeason().setNumber(other.getNumber());
+
+        assertThat(close(request).getResponse().getStatus()).isEqualTo(200);
+
+        fresh.executeWithoutResult(tx -> {
+            Race stored = em.find(Race.class, race.getId());
+            assertThat(stored.getSeason().getId()).isEqualTo(race.getSeason().getId());
+            assertThat(stored.getFinished()).isEqualTo(1);
+            assertThat(resultRows.findByRaceId(race.getId().intValue())).allSatisfy(row ->
+                    assertThat(row.getDriver().getSeason().getId()).isEqualTo(stored.getSeason().getId()));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"duplicate number", "other season driver"})
+    void closingRejectsForgedReferencesBeforeReplacingStoredResults(String invalid) throws Exception {
+        CloseBody request = body();
+        if (invalid.equals("duplicate number")) {
+            Position alias = fresh.execute(tx -> persist(new Position(null, 1, 25)));
+            request.results().getLast().setPosition(new PositionDTO(alias.getId(), 2, 0));
+        } else {
+            Driver outsider = fresh.execute(tx -> {
+                Season other = persist(new Season(null, "Other season", Constants.ACTUAL_SEASON + 1, 2027));
+                return persist(new Driver(null, "Other", 3, "", other, null));
+            });
+            request.results().getLast().getDriver().setId(outsider.getId());
+        }
+        assertFailure(request, 400, "El lote de resultados no es valido");
+    }
+
     private MvcResult close(CloseBody body) throws Exception {
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
         return mvc.perform(put("/races/close").contentType(MediaType.APPLICATION_JSON)
@@ -396,6 +430,7 @@ class RaceCloseHttpTest {
                 Constants.ACTUAL_SEASON - 1, race.getSeason().getId()));
         CloseBody request = body();
         request.race().getSeason().setNumber(Constants.ACTUAL_SEASON - 1);
+        request.race().setFinished(0);
         assertThat(results.saveResults(request.results()).getStatusCode().value()).isEqualTo(200);
         mvc.perform(put("/races/save").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(request.race()))).andExpect(status().isOk());
@@ -456,6 +491,7 @@ class RaceCloseHttpTest {
         assertThat(results.saveResults(request.results()).getStatusCode().value()).isEqualTo(200);
         RaceDTO finished = copy(request.race());
         finished.setFinished(1);
+        fresh.executeWithoutResult(tx -> em.find(Race.class, race.getId()).setFinished(1));
         assertThat(races.saveRace(finished).getStatusCode().value()).isEqualTo(200);
         assertThat(fantasy.saveDriverTeamPoints(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         assertThat(fantasyPrices.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
