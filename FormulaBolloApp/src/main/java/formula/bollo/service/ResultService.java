@@ -192,7 +192,7 @@ public class ResultService {
         List<Sprint> sprints;
 
         if (seasonNumber == 0) {
-            sprints = sprintRepository.findAll();
+            sprints = sprintRepository.findPublished();
         } else {
             sprints = sprintRepository.findBySeason(seasonNumber);
         }

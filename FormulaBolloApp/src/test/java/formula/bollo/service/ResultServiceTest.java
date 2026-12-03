@@ -160,7 +160,7 @@ class ResultServiceTest {
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Avantifer", 2, "", season, team);
         Position position = new Position(1L, 1, 25);
-        Race race = new Race(1L, "Francia", "", "", LocalDateTime.now(), season, 0);
+        Race race = new Race(1L, "Francia", "", "", LocalDateTime.now(), season, 1);
 
         Result result = new Result(1L, race, driver, position, 1, 1);
 
@@ -170,10 +170,15 @@ class ResultServiceTest {
 
         when(driverMapper.driverToDriverDTO(any())).thenReturn(driverDTO);
         when(resultRepository.findAll()).thenReturn(Arrays.asList(result));
+        when(sprintRepository.findPublished()).thenReturn(List.of(
+                new Sprint(1L, race, driver, new SprintPosition(1L, 1, 8))));
 
         List<DriverPointsDTO> driverPointsDTOs = resultService.getTotalResultsPerDriver(0, 10);
 
         assertEquals(1, driverPointsDTOs.size());
+        assertEquals(34, driverPointsDTOs.getFirst().getTotalPoints());
+        Mockito.verify(sprintRepository).findPublished();
+        Mockito.verify(sprintRepository, Mockito.never()).findAll();
     }
 
     @Test
