@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, Signal, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, OnDestroy, Signal, signal, WritableSignal } from '@angular/core';
 import { SelectDriversComponent } from '../../../../shared/components/select-drivers/select-drivers.component';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { SelectPenaltySeveritiesComponent } from '../../../../shared/components/select-penalty-severities/select-penalty-severities.component';
@@ -15,13 +15,15 @@ import { CardModule } from 'primeng/card';
 import { FormsModule } from '@angular/forms';
 import { Penalty } from '../../../../shared/models/penalty';
 import { PenaltiesApiService } from '../../../../shared/services/api/penalties-api.service';
-import { catchError, EMPTY, of, Subject, takeUntil } from 'rxjs';
+import { catchError, defer, EMPTY, finalize, map, Subject, switchMap, takeUntil } from 'rxjs';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { UtilsService } from '../../../../shared/services/utils.service';
 import { ERROR_PENALTIES_FETCH } from '../../../constants';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { TableModule } from 'primeng/table';
+
+type PenaltySelection = { driverId: number; raceId: number; severityId: number };
 
 @Component({
   selector: 'app-admin-penalties',
@@ -42,13 +44,23 @@ import { TableModule } from 'primeng/table';
   styleUrl: './admin-penalties.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AdminPenaltiesComponent {
+export class AdminPenaltiesComponent implements OnDestroy {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly penaltyApiService: PenaltiesApiService = inject(PenaltiesApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
   private readonly utilsService: UtilsService = inject(UtilsService);
 
   readonly submitted = signal(false);
+  readonly isLoading = signal(false);
+  readonly isSaving = signal(false);
+  readonly loadFailed = signal(false);
+  private readonly loadedSelection = signal<PenaltySelection | undefined>(undefined);
+  readonly canSave = computed(() => {
+    const loaded = this.loadedSelection();
+    return loaded !== undefined && loaded.raceId === this.raceSelected?.id
+      && loaded.driverId === this.driverSelected?.id && loaded.severityId === this.penaltySeveritySelected?.id
+      && !this.isLoading() && !this.isSaving();
+  });
   readonly actualSeason: Season = environment.seasonActual;
   penaltySeveritySelected: PenaltySeverity | undefined;
   driverSelected: Driver | undefined;
@@ -65,6 +77,38 @@ export class AdminPenaltiesComponent {
   );
 
   private readonly destroy$: Subject<void> = new Subject<void>();
+  private readonly selectionChanges$ = new Subject<PenaltySelection | undefined>();
+
+  constructor() {
+    this.selectionChanges$.pipe(
+      switchMap(selection => {
+        if (!selection) return EMPTY;
+        return this.penaltyApiService.getPenaltiesPerDriverAndPerRace(
+          selection.driverId, selection.raceId, selection.severityId,
+        ).pipe(
+          map(penalties => ({ selection, penalties })),
+          catchError(error => {
+            this.isLoading.set(false);
+            this.loadFailed.set(true);
+            this.messageInfoService.showError(error, error);
+            console.error(error);
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntil(this.destroy$),
+    ).subscribe(({ selection, penalties }) => {
+      this.penaltiesToShow.set(penalties.map(penalty => penalty.reason).join(' '));
+      this.loadedSelection.set(selection);
+      this.isLoading.set(false);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+    this.selectionChanges$.complete();
+  }
 
   onPenaltySeverityChange(newPenaltySeverity: PenaltySeverity): void {
     this.changeDetector.markForCheck();
@@ -105,32 +149,32 @@ export class AdminPenaltiesComponent {
   }
 
   getPenaltiesPerDriverAndPerRace(): void {
-    if (!this.driverSelected || !this.raceSelected || !this.penaltySeveritySelected) return;
-
-    this.penaltyApiService.getPenaltiesPerDriverAndPerRace(this.driverSelected.id, this.raceSelected.id, this.penaltySeveritySelected.id).pipe(
-      takeUntil(this.destroy$),
-      catchError((error) => {
-        this.messageInfoService.showError(error, error);
-        console.error(error);
-        return of([]);
-      })
-    ).subscribe((penalties: Penalty[]) => {
-      this.penaltiesToShow.set(penalties.map((penalty: Penalty) => penalty.reason).join(' '));
-    });
+    this.penaltiesToShow.set('');
+    this.loadedSelection.set(undefined);
+    this.loadFailed.set(false);
+    const selection = this.driverSelected && this.raceSelected && this.penaltySeveritySelected
+      ? { driverId: this.driverSelected.id, raceId: this.raceSelected.id, severityId: this.penaltySeveritySelected.id }
+      : undefined;
+    this.isLoading.set(!!selection);
+    this.selectionChanges$.next(selection);
   }
 
   savePenalties(): void {
-    if (!this.isValidForm()) return;
+    if (!this.isValidForm() || !this.canSave()) return;
 
     this.cleanPenalties();
 
-    this.penaltyApiService.savePenalties(this.penaltiesToSave, this.driverSelected!.id, this.raceSelected!.id, this.penaltySeveritySelected!.id).pipe(
+    this.isSaving.set(true);
+    defer(() => this.penaltyApiService.savePenalties(
+      this.penaltiesToSave, this.driverSelected!.id, this.raceSelected!.id, this.penaltySeveritySelected!.id,
+    )).pipe(
       takeUntil(this.destroy$),
       catchError((error) => {
         this.messageInfoService.showError(error, error);
         console.error(error);
         return EMPTY;
-      })
+      }),
+      finalize(() => this.isSaving.set(false)),
     ).subscribe((success: string) => {
       this.messageInfoService.showSuccess(success);
     });

@@ -31,14 +31,23 @@
 			rows="5"
 			cols="30"
 			pTextarea
+			[disabled]="isLoading()"
+			[attr.aria-busy]="isLoading()"
+			[attr.aria-describedby]="loadFailed() ? 'penalty-load-error' : null"
 			[ngModel]="penaltiesToShow()"
 			(ngModelChange)="penaltiesToShow.set($event)"
 			placeholder="Describe la razón de la penalización... (Tip: Separa múltiples penalizaciones con puntos)"
 			[autoResize]="true"
 			class="w-full"></textarea>
+		@if (loadFailed()) {
+			<div class="flex items-center gap-3 mt-2">
+				<p id="penalty-load-error" role="alert" class="text-sm text-sector-down">No se pudieron cargar las penalizaciones.</p>
+				<p-button label="Reintentar" icon="pi pi-refresh" [text]="true" (onClick)="getPenaltiesPerDriverAndPerRace()" />
+			</div>
+		}
 	</div>
 	<div class="flex justify-end mt-8">
-		<p-button label="Guardar Penalizaciones" (click)="savePenalties()" class="savePenalties" />
+		<p-button label="Guardar Penalizaciones" [disabled]="isLoading() || isSaving() || (!!raceSelected && !!driverSelected && !!penaltySeveritySelected && !canSave())" (onClick)="savePenalties()" class="savePenalties" />
 	</div>
 	<p-divider />
 	<h2 class="font-display uppercase tracking-wide text-ink text-display-md mt-7">Penalizaciones Existentes</h2>

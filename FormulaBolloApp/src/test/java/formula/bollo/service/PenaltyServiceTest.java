@@ -42,6 +42,7 @@ import formula.bollo.model.RaceDTO;
 import formula.bollo.model.SeasonDTO;
 import formula.bollo.model.TeamDTO;
 import formula.bollo.repository.PenaltyRepository;
+import formula.bollo.repository.RaceRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PenaltyServiceTest {
@@ -51,6 +52,9 @@ class PenaltyServiceTest {
 
     @Mock
     private PenaltyRepository penaltyRepository;
+
+    @Mock
+    private RaceRepository raceRepository;
 
     @Mock
     private PenaltyMapper penaltyMapper;
@@ -135,7 +139,9 @@ class PenaltyServiceTest {
 
         penaltyService.savePenalties(List.of(input), 1, 1, 1);
 
-        var order = inOrder(penaltyRepository);
+        var order = inOrder(raceRepository, penaltyRepository);
+        order.verify(raceRepository).findByIdForUpdate(1);
+        order.verify(penaltyRepository).findByDriverAndRaceAndSeverity(1, 1, 1, 2);
         order.verify(penaltyRepository).deleteAll(List.of(previous));
         order.verify(penaltyRepository).save(saved);
         ArgumentCaptor<Penalty> inserted = ArgumentCaptor.forClass(Penalty.class);
@@ -152,8 +158,10 @@ class PenaltyServiceTest {
 
         penaltyService.savePenalties(List.of(), 1, 1, 1);
 
-        verify(penaltyRepository).findByDriverAndRaceAndSeverity(1, 1, 1);
-        verify(penaltyRepository).deleteAll(List.of(previous));
+        var order = inOrder(raceRepository, penaltyRepository);
+        order.verify(raceRepository).findByIdForUpdate(1);
+        order.verify(penaltyRepository).findByDriverAndRaceAndSeverity(1, 1, 1);
+        order.verify(penaltyRepository).deleteAll(List.of(previous));
         verifyNoMoreInteractions(penaltyRepository);
     }
 

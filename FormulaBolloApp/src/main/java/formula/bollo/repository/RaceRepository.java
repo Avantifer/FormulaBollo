@@ -4,13 +4,19 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import formula.bollo.entity.Race;
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface RaceRepository extends JpaRepository<Race, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Race r WHERE r.id = :id")
+    Optional<Race> findByIdForUpdate(long id);
+
     @Query("SELECT r FROM Race r JOIN FETCH r.season WHERE r.id = :id")
     Optional<Race> findWithSeasonById(long id);
 
