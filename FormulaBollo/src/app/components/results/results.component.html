@@ -101,24 +101,21 @@
 					<span>POS</span><span>Equipo</span><span class="team-drivers-heading">Pilotos</span><span>Pole / Vuelta Rápida</span><span class="text-right">Puntos</span>
 				</div>
 				<ol class="results-list team-results m-0 min-w-0 list-none overflow-hidden rounded-panel border border-rule p-0" aria-label="Clasificación de equipos" role="list">
-					@for (row of teamRows(); track $index; let index = $index) {
-						@let team = row.team;
-						@let teamName = row.drivers[0]?.driver?.team?.name;
+					@for (team of resultsTeams(); track $index; let index = $index) {
+						@let teamName = team.results[0]?.driver?.team?.name;
 						<li class="result-row team-result min-w-0 border-b border-l-4 border-rule bg-panel last:border-b-0" [class]="teamName ? 'border-' + (teamName | SpaceToUnderscore) : 'border-rule'">
 							<ng-container [ngTemplateOutlet]="position" [ngTemplateOutletContext]="{ $implicit: { position: { positionNumber: index + 1 } } }" />
 							<span class="team-label flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
 								<span class="team-dot" [class]="teamName ? 'bg-' + (teamName | SpaceToUnderscore) : 'bg-rule'" aria-hidden="true"></span>{{ teamName ?? 'Equipo ' + (index + 1) }}
 							</span>
 							<div class="team-drivers" role="list" aria-label="Puntos por piloto">
-								@for (result of row.drivers; track $index) {
-									<div class="team-driver min-w-0 rounded-row border border-rule" role="listitem" [class.dnf]="result?.position === null">
-										@if (result) {
-											<ng-container [ngTemplateOutlet]="avatar" [ngTemplateOutletContext]="{ $implicit: result.driver }" />
-											<div class="team-driver-details min-w-0">
-												<ng-container [ngTemplateOutlet]="person" [ngTemplateOutletContext]="{ $implicit: result.driver }" />
-												<span class="driver-points block text-xs tabular-nums text-ink-soft">@if (result.position === null) {<span aria-hidden="true">– </span>}<span class="sr-only">Puntos </span>{{ getRacePoints(result) }}</span>
-											</div>
-										}
+								@for (result of team.results; track $index) {
+									<div class="team-driver min-w-0 rounded-row border border-rule" role="listitem" [class.dnf]="result.position === null">
+										<ng-container [ngTemplateOutlet]="avatar" [ngTemplateOutletContext]="{ $implicit: result.driver }" />
+										<div class="team-driver-details min-w-0">
+											<ng-container [ngTemplateOutlet]="person" [ngTemplateOutletContext]="{ $implicit: result.driver }" />
+											<span class="driver-points block text-xs tabular-nums text-ink-soft">@if (result.position === null) {<span aria-hidden="true">– </span>}<span class="sr-only">Puntos </span>{{ getRacePoints(result) }}</span>
+										</div>
 									</div>
 								}
 							</div>
