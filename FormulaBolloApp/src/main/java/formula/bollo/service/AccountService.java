@@ -326,7 +326,7 @@ public class AccountService {
 
         if (account.isEmpty()) {
             log.warn("No se ha podido encontrar el usuario");
-            return new ResponseEntity<>("No se ha podido encontrar el usuario", HttpStatusCode.valueOf(500));
+            return ResponseEntity.status(403).build();
         }
         if (account.getFirst().getDeletedAt() != null) return ResponseEntity.status(403).build();
 

@@ -163,7 +163,7 @@ class AccountLifecycleRegressionJpaTest {
             assertThat(stored.getUsername()).isEqualTo("~" + accountId);
             assertThat(stored.getEmail()).isEqualTo("~" + accountId + "@deleted_account.invalid");
             assertThat(encoder.matches("new-password", stored.getPassword())).isFalse();
-            assertThat(response.getStatusCode().is2xxSuccessful()).isFalse();
+            assertThat(response.getStatusCode().value()).isEqualTo(403);
         } finally {
             commitDeletion.countDown();
             try {

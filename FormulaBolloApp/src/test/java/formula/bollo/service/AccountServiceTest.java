@@ -290,7 +290,7 @@ class AccountServiceTest {
 
         ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", null, "recovery", "192.0.2.1", null);
 
-        assertEquals("No se ha podido encontrar el usuario", response.getBody());
+        assertEquals(403, response.getStatusCode().value());
     }
 
     @Test
