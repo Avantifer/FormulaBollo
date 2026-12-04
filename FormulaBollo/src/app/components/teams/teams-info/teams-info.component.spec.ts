@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { By, Title } from '@angular/platform-browser';
-import { BehaviorSubject, EMPTY, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, defer, EMPTY, of, Subject, throwError } from 'rxjs';
 import { provideComponentTesting, teamPointsFixture as unrankedFixture } from '../../../../testing/component-test-providers';
 const teamPointsFixture = { ...unrankedFixture, rank: 1 };
 import { SelectSeasonsComponent } from '../../../../shared/components/select-seasons/select-seasons.component';
@@ -91,6 +91,48 @@ describe('TeamsInfoComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  it('toasts once per consecutive standings failure and resets on retry or season change', () => {
+    const error = new Error('standings unavailable');
+    standingsRequest.and.returnValue(throwError(() => error));
+    const toast = spyOn(TestBed.inject(UtilsService), 'handleError').and.callThrough();
+    const log = spyOn(console, 'error');
+    create(); select();
+    TestBed.inject(CacheService).retryRefresh();
+    TestBed.inject(CacheService).retryRefresh();
+    expect(standingsRequest).toHaveBeenCalledTimes(3);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(log.calls.allArgs()).toEqual([[error], [error], [error]]);
+    expect(component['standingsError']()).toBeTrue();
+    expect(component['loadError']()).toBe('No se pudo cargar el puesto en el campeonato');
+    expect(component['championshipPosition']()).toBeUndefined();
+    component['retry']();
+    expect(toast).toHaveBeenCalledTimes(2);
+    select(season2);
+    expect(toast).toHaveBeenCalledTimes(3);
+    standingsRequest.and.returnValue(of([standing(team.id, team.name, 414)]));
+    TestBed.inject(CacheService).retryRefresh();
+    expect(component['standingsError']()).toBeFalse();
+    expect(component['loadError']()).toBeNull();
+    expect(component['championshipPosition']()?.position).toBe(1);
+  });
+
+  it('toasts a new standings failure after a successful load', () => {
+    standingsRequest.and.returnValue(throwError(() => new Error('offline')));
+    // Isolate the component's error handling from the cache's background retry policy.
+    spyOn(TestBed.inject(CacheService), 'refreshOnPublish').and.callFake(load => defer(() => load(false)));
+    const toast = spyOn(TestBed.inject(UtilsService), 'handleError').and.callThrough();
+    spyOn(console, 'error');
+    create(); select();
+    standingsRequest.and.returnValue(of([standing(team.id, team.name, 414)]));
+    TestBed.inject(CacheService).retryRefresh();
+    expect(component['standingsError']()).toBeFalse();
+    standingsRequest.and.returnValue(throwError(() => new Error('offline again')));
+    TestBed.inject(CacheService).retryRefresh();
+    TestBed.inject(CacheService).retryRefresh();
+    expect(toast).toHaveBeenCalledTimes(2);
+    expect(component['standingsError']()).toBeTrue();
+  });
 
   it('uses the official API spelling for the title and canonical, retaining only a content season', () => {
     Object.assign(route.snapshot, { paramMap: convertToParamMap({ name: 'mclaren' }) });

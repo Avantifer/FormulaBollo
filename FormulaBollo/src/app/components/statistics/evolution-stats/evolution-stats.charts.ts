@@ -32,7 +32,7 @@ export function buildEvolutionChart(races: { name: string }[], all: EvolutionSer
   const right = Math.min(mobile ? 160 : 260, Math.max(96, ...texts.map(text => text.length * 6.5 + 24)));
   const labelLength = Math.floor((right - 24) / 6.5);
   const labels = texts.map(text => text.match(new RegExp('.{1,' + labelLength + '}(?:\\s|$)|.{1,' + labelLength + '}', 'g'))!.map(line => line.trim()));
-  const spacing = Math.max(13, ...labels.map(lines => lines.length * 11 + 4));
+  const spacing = Math.max(13, ...labels.map(lines => lines.length * 12 + 4));
   const placement = (context: Context) => {
     const { scales, chartArea } = context.chart;
     const natural = finals.map(value => scales['y'].getPixelForValue(value));
@@ -90,13 +90,13 @@ export function buildEvolutionChart(races: { name: string }[], all: EvolutionSer
       responsive: true, maintainAspectRatio: false, animation: false, indexAxis: 'x', color: palette.ink,
       interaction: { mode: 'index', intersect: false },
       events: ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove'],
-      font: { family: 'Geist Variable, sans-serif', size: 11 },
-      layout: { padding: { right, top: Math.max(32, spacing / 2), bottom: 12 } },
+      font: { family: 'Geist Variable, sans-serif', size: 12 },
+      layout: { padding: { right, top: Math.max(32, spacing / 2), bottom: 10 } },
       plugins: {
         legend: { display: false },
         datalabels: {
           display: context => context.dataIndex === context.dataset.data.length - 1,
-          color: palette.ink, anchor: 'center', clamp: true, padding: 0, font: { size: 11, lineHeight: 1 },
+          color: palette.ink, anchor: 'center', clamp: true, padding: 0, font: { size: 12, lineHeight: 1 },
           formatter: (_value: number, context: Context) => labels[context.datasetIndex]
         },
         tooltip: {
@@ -114,13 +114,13 @@ export function buildEvolutionChart(races: { name: string }[], all: EvolutionSer
       scales: {
         x: {
           grid: { display: false },
-          ticks: { color: palette.soft, font: { size: 11 }, autoSkip: true, maxTicksLimit: mobile ? 6 : 14, minRotation: 0, maxRotation: 0 },
+          ticks: { color: palette.soft, font: { size: 12 }, autoSkip: true, maxTicksLimit: mobile ? 6 : 14, minRotation: 0, maxRotation: 0 },
           title: { display: true, text: 'Carrera disputada', color: palette.soft }
         },
         y: {
           beginAtZero: true, grace: '12%',
           grid: { color: palette.rule, lineWidth: 1 },
-          ticks: { color: palette.soft, font: { size: 11 }, maxTicksLimit: 6 },
+          ticks: { color: palette.soft, font: { size: 12 }, maxTicksLimit: 6 },
           title: { display: true, text: 'Puntos', color: palette.soft }
         }
       }

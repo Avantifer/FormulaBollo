@@ -12,6 +12,12 @@ describe('records charts', () => {
     return buildRecordsChart(data.victoryProgress, data.seasons, mobile, palette);
   };
 
+  it('uses 12px chart text and final labels', () => {
+    const chart = build();
+    expect(chart.options.font?.size).toBe(12);
+    expect(chart.options.plugins!.datalabels!.font).toEqual({ size: 12, lineHeight: 1.1 });
+  });
+
   it('builds five stepped continuous lines with final point markers and null future races', () => {
     const chart = build();
     expect(chart.data.datasets.length).toBe(5);
@@ -82,11 +88,13 @@ describe('records charts', () => {
       const ctx = canvas.getContext('2d')!;
       const fills = spyOn(ctx, 'fillRect').and.callThrough();
       const text = spyOn(ctx, 'fillText').and.callThrough();
+      const font = spyOnProperty(ctx, 'font', 'set').and.callThrough();
       const dashes = spyOn(ctx, 'setLineDash').and.callThrough();
       const lines = spyOn(ctx, 'lineTo').and.callThrough();
       instance.setActiveElements([{ datasetIndex: 0, index: 12 }]);
       instance.draw();
       expect(fills).toHaveBeenCalled();
+      expect(font).toHaveBeenCalledWith('12px Geist Variable, sans-serif');
       expect(text.calls.allArgs().some(args => args[0] === 'T1 · 2023')).toBeTrue();
       expect(text.calls.allArgs().some(args => args[0] === 'SmokingWeed')).toBeTrue();
       expect(lines).toHaveBeenCalledWith(instance.scales['x'].getPixelForValue(12), instance.chartArea.bottom);

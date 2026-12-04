@@ -74,14 +74,14 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
       animation: false,
       maintainAspectRatio: false,
       color: palette.ink,
-      font: { family: 'Geist Variable, sans-serif', size: 11 },
-      layout: { padding: { right: kind === 'bar' ? 32 : 0 } },
+      font: { family: 'Geist Variable, sans-serif', size: 12 },
+      layout: { padding: { right: kind === 'bar' ? 44 : 0 } },
       plugins: {
         legend: { display: false },
         datalabels: {
           display: context => kind === 'bar' && !stacked && context.dataset.type !== 'scatter',
           color: palette.ink, anchor: 'end', align: 'right', clamp: true,
-          font: { size: 11 }, formatter: (value: number | number[]) => Array.isArray(value) ? '' : format(Math.abs(value)) + (percent ? ' %' : '')
+          font: { size: 12 }, formatter: (value: number | number[]) => Array.isArray(value) ? '' : format(Math.abs(value)) + (percent ? ' %' : '')
         },
         tooltip: { callbacks: { label: context => {
           const raw = context.raw;
@@ -90,8 +90,8 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
         } } }
       },
       scales: kind === 'doughnut' ? {} : {
-        x: { stacked, beginAtZero: true, max: percent ? 100 : undefined, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 11 }, maxTicksLimit: 5 } },
-        y: { stacked, grid: { display: false }, ticks: { color: palette.ink, font: { size: 11 }, autoSkip: false } }
+        x: { stacked, beginAtZero: true, max: percent ? 100 : undefined, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 12 }, maxTicksLimit: 5 } },
+        y: { stacked, grid: { display: false }, ticks: { color: palette.ink, font: { size: 12 }, autoSkip: false } }
       }
     };
   }
@@ -123,7 +123,7 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
         ...(stacked ? {} : { borderWidth: 2, borderColor: palette.panel, borderSkipped: false })
       }))
     }, entries.slice(0, 5).map(entry => ({ label: name(entry), value: series.map(series => series.label + ' ' + format(series.value(entry))).join('; ') })), { stacked, note, height: Math.max(260, entries.length * 48 + 60) });
-    card.options.plugins!.legend = { display: true, position: 'top', labels: { color: palette.soft, font: { size: 11 }, boxWidth: 10, boxHeight: 10 } };
+    card.options.plugins!.legend = { display: true, position: 'top', labels: { color: palette.soft, font: { size: 12 }, boxWidth: 10, boxHeight: 10 } };
     return card;
   }
 
@@ -155,7 +155,11 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
     const finals = series.map(entry => entry.cumulative.at(-1) ?? 0);
     const top = Math.max(1, ...finals) * 1.04;
     const natural = finals.map(value => (1 - value / top) * LINE_PLOT_HEIGHT);
-    const labels = endLabelPlacement(natural);
+    const spacing = 12 * 1.2 + 2;
+    const labels = endLabelPlacement(natural.map(value => value * 13 / spacing)).map(label => {
+      const shift = Math.sin(label.align * Math.PI / 180) * label.offset * spacing / 13;
+      return { align: Math.atan2(shift, 18) * 180 / Math.PI, offset: Math.hypot(shift, 18) };
+    });
     const card = add('evolution', teams ? 'El pulso de los equipos' : 'La carrera por los puntos', 'Puntos de carrera acumulados; ' + (mobile ? 'los cinco líderes.' : teams ? 'todos los equipos.' : 'los ocho líderes.'), {
       labels: source.races.map(race => race.name),
       datasets: series.map((entry, index) => {
@@ -171,13 +175,13 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
     card.options.indexAxis = 'x';
     card.options.layout = { padding: { right: mobile ? 128 : 130, top: 24, bottom: 12 } };
     card.options.scales = {
-      x: { grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 11 }, maxTicksLimit: 3, maxRotation: 0, callback: (_value, index) => String(index + 1) }, title: { display: true, text: 'Carrera disputada', color: palette.soft } },
-      y: { beginAtZero: true, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 11 }, maxTicksLimit: 5 } }
+      x: { grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 12 }, maxTicksLimit: 3, maxRotation: 0, callback: (_value, index) => String(index + 1) }, title: { display: true, text: 'Carrera disputada', color: palette.soft } },
+      y: { beginAtZero: true, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 12 }, maxTicksLimit: 5 } }
     };
     card.options.plugins!.datalabels = {
       display: context => context.dataIndex === context.dataset.data.length - 1,
       color: palette.ink, anchor: 'end', clamp: true,
-      font: { size: 11 }, formatter: (value: number, context: { dataset: { label?: string } }) => context.dataset.label + ' ' + format(value)
+      font: { size: 12 }, formatter: (value: number, context: { dataset: { label?: string } }) => context.dataset.label + ' ' + format(value)
     };
   }
 
@@ -190,7 +194,7 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
         { label: 'Terminadas (%)', value: entry => entry.races ? 100 * entry.racesFinished / entry.races : 0, color: palette.up },
         { label: 'Sin terminar (%)', value: entry => 100 * rate(entry), color: palette.soft }
       ], true, (teams ? 'Cada piloto cuenta como una participación. ' : 'Mínimo 20 carreras. Menor porcentaje sin terminar; empates por nombre. ') + 'Sin terminar incluye abandonos y carreras sin participar: no se distinguen en los datos.');
-    card.options.scales!['x'] = { max: 100, stacked: true, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 11 } } };
+    card.options.scales!['x'] = { max: 100, stacked: true, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 12 } } };
     card.values = entries.slice(0, 5).map(entry => ({ label: name(entry), value: 'Terminadas ' + entry.racesFinished + ' · Sin terminar ' + entry.dnfs + ' (' + format(rate(entry) * 100) + ' %)' }));
     card.options.plugins!.tooltip = { callbacks: { label: context => {
       const entry = entries[context.dataIndex];
@@ -229,8 +233,8 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
     const max = Math.max(1, ...eligible.flatMap(entry => [entry.poles, entry.victories]));
     bubble.data.datasets.push({ type: 'line', label: 'Igualdad', data: [{ x: 0, y: 0 }, { x: max, y: max }], borderColor: palette.soft, borderDash: [4, 4], pointRadius: 0 });
     bubble.options.scales = {
-      x: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Poles', color: palette.soft }, ticks: { color: palette.soft, font: { size: 11 } }, grid: { color: palette.rule } },
-      y: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Victorias', color: palette.soft }, ticks: { color: palette.soft, font: { size: 11 } }, grid: { color: palette.rule } }
+      x: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Poles', color: palette.soft }, ticks: { color: palette.soft, font: { size: 12 } }, grid: { color: palette.rule } },
+      y: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Victorias', color: palette.soft }, ticks: { color: palette.soft, font: { size: 12 } }, grid: { color: palette.rule } }
     };
     lollipop(rank(drivers.filter(entry => entry.racesFinished > 0), average).slice(0, n));
     reliability(rank(drivers.filter(entry => entry.races >= 20), rate, true).slice(0, n));
@@ -268,8 +272,8 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
       return context.dataset.label + ': ' + point.x + ' victorias · ' + point.y + ' podios';
     } } };
     scatter.options.scales = {
-      x: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Victorias', color: palette.soft }, ticks: { color: palette.soft, font: { size: 11 } }, grid: { color: palette.rule } },
-      y: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Podios', color: palette.soft }, ticks: { color: palette.soft, font: { size: 11 } }, grid: { color: palette.rule } }
+      x: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Victorias', color: palette.soft }, ticks: { color: palette.soft, font: { size: 12 } }, grid: { color: palette.rule } },
+      y: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Podios', color: palette.soft }, ticks: { color: palette.soft, font: { size: 12 } }, grid: { color: palette.rule } }
     };
     donut('winners', 'Reparto de victorias', 'Cuota de victorias de cada equipo sobre el total de la liga.', constructors, entry => entry.victories, 'victorias');
     cards.at(-1)!.span = 6;
@@ -286,11 +290,11 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
     }, shownDuels.map(entry => ({ label: entry.team + ' · T' + entry.season, value: entry.a + ' ' + entry.aAhead + ' / ' + entry.b + ' ' + entry.bAhead + ' · Empates ' + entry.tied })),
     { stacked: true, note: 'Solo parejas identificadas; se excluyen vacantes. A la izquierda el piloto A, a la derecha el B.' });
     const extent = Math.max(1, ...shownDuels.flatMap(entry => [entry.aAhead, entry.bAhead]));
-    duel.options.scales!['x'] = { min: -extent, max: extent, stacked: true, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 11 }, callback: value => String(Math.abs(Number(value))) } };
+    duel.options.scales!['x'] = { min: -extent, max: extent, stacked: true, grid: { color: palette.rule }, ticks: { color: palette.soft, font: { size: 12 }, callback: value => String(Math.abs(Number(value))) } };
     duel.options.plugins!.datalabels = {
       display: context => Number(context.dataset.data[context.dataIndex]) !== 0,
       color: palette.panel, anchor: 'center', align: 'center',
-      font: { size: 11, weight: 600 }, formatter: (value: number) => String(Math.abs(value))
+      font: { size: 12, weight: 600 }, formatter: (value: number) => String(Math.abs(value))
     };
     duel.options.plugins!.tooltip = { callbacks: { label: context => {
       const entry = shownDuels[context.dataIndex];
