@@ -1,8 +1,8 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
-import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, repeat, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { SelectSeasonsComponent } from '../../../../shared/components/select-seasons/select-seasons.component';
@@ -16,7 +16,7 @@ import { DriverApiService } from '../../../../shared/services/api/driver-api.ser
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
 import { ImageService } from '../../../../shared/services/image.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
-import { teamSeasonTitle } from '../../../../shared/services/page-title.strategy';
+import { PageTitleStrategy } from '../../../../shared/services/page-title.strategy';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { ERROR_DRIVER_FETCH, ERROR_TEAM_INFO_FETCH } from '../../../constants';
 import { isVacantDriver } from '../../drivers/drivers-ranking/drivers-ranking.component';
@@ -24,7 +24,7 @@ import { isVacantDriver } from '../../drivers/drivers-ranking/drivers-ranking.co
 @Component({
   selector: 'app-teams-info',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterModule, RaceDatePipe, NgTemplateOutlet, SpaceToUnderscorePipe, SelectSeasonsComponent],
+  imports: [ImageVariantsDirective, RouterModule, RaceDatePipe, NgTemplateOutlet, SpaceToUnderscorePipe, SelectSeasonsComponent],
   templateUrl: './teams-info.component.html',
   styleUrl: './teams-info.component.scss'
 })
@@ -34,7 +34,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
   protected readonly imageService = inject(ImageService);
   protected readonly utilsService = inject(UtilsService);
   protected readonly router = inject(Router);
-  private readonly title = inject(Title);
+  private readonly pageTitle = inject(PageTitleStrategy);
   private readonly teamApiService = inject(TeamApiService);
   private readonly driverApiService = inject(DriverApiService);
   private readonly resultApiService = inject(ResultApiService);
@@ -45,6 +45,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
   protected readonly loadError = signal<string | null>(null);
   protected readonly teamInfo = signal<TeamInfo | undefined>(undefined);
   protected readonly drivers = signal<DriverPoints[]>([]);
+  protected readonly driversLoading = signal(false);
   protected readonly sortedDrivers = computed(() => [...this.drivers()].sort((a, b) =>
     b.totalPoints - a.totalPoints || (isVacantDriver(a.driver) || isVacantDriver(b.driver)
       ? 0 : (a.rank ?? 1) - (b.rank ?? 1))));
@@ -93,6 +94,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       this.selectedSeasonNumber.set(this.initialSeasonNumber ?? 0);
       this.teamInfo.set(undefined);
       this.drivers.set([]);
+      this.driversLoading.set(false);
       this.standings.set([]);
       this.standingsError.set(false);
       this.loadError.set(null);
@@ -104,11 +106,11 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     this.infoSubscription?.unsubscribe();
     this.driversSubscription?.unsubscribe();
     this.standingsSubscription?.unsubscribe();
+    this.driversLoading.set(true);
     this.selectedSeasonNumber.set(seasonNumber);
     this.standings.set([]);
     this.standingsError.set(false);
     this.loadError.set(null);
-    this.title.setTitle(teamSeasonTitle(this.teamName, seasonNumber));
     this.infoSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getInfoTeamByName(this.teamName, seasonNumber)).pipe(
       takeUntil(this.destroy$),
       catchError(error => {
@@ -117,6 +119,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       })
     ).subscribe(info => {
       this.teamInfo.set(info);
+      this.pageTitle.setLoadedPage('teams', this.teamName, info.team.name, seasonNumber);
       this._mapTeamStats(info);
     });
     this.driversSubscription = this.cache.refreshOnPublish(() =>
@@ -128,10 +131,14 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     ).pipe(
       takeUntil(this.destroy$),
       catchError(error => {
+        this.driversLoading.set(false);
         this.loadError.set(ERROR_DRIVER_FETCH);
         return this.utilsService.handleError<DriverPoints[]>(ERROR_DRIVER_FETCH, error, []);
       })
-    ).subscribe(drivers => this.drivers.set(drivers));
+    ).subscribe(drivers => {
+      this.drivers.set(drivers);
+      this.driversLoading.set(false);
+    });
     if (seasonNumber) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getllTeamsWithDrivers(seasonNumber)).pipe(
         catchError(error => {

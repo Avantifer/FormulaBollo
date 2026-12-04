@@ -6,7 +6,27 @@
 		<base href="/" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<meta name="description" content="FormulaBollo: clasificaciones, resultados, estadísticas y Fantasy de nuestra liga de Fórmula 1." />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="FormulaBollo" />
+		<meta property="og:locale" content="es_ES" />
+		<meta property="og:title" content="FormulaBollo" />
+		<meta property="og:description" content="FormulaBollo: clasificaciones, resultados, estadísticas y Fantasy de nuestra liga de Fórmula 1." />
+		<meta property="og:image" content="https://formulabollo.es/og-image.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="icon" type="image/x-icon" href="favicon.ico?v=3" />
+		<script id="startup-theme">
+			(function () {
+				var theme;
+				try { theme = localStorage.getItem('theme'); } catch (_) {}
+				var dark = theme === 'dark';
+				if (theme !== 'dark' && theme !== 'light') {
+					try { dark = window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (_) {}
+				}
+				document.documentElement.classList.toggle('dark', dark);
+			})();
+		</script>
 		<script>
 			// Precarga la imagen principal de la portada sin esperar a que arranque Angular (mejora el LCP).
 			// Las URLs deben coincidir con apiUrl de src/environments/environment.ts y environment.prod.ts.
@@ -14,15 +34,118 @@
 				if (location.pathname !== '/' && location.pathname !== '/home') return;
 				var api = location.hostname === 'localhost' ? 'http://localhost:8080' : 'https://formulabollo.es:8443';
 				var link = document.createElement('link');
+				link.id = 'home-hero-preload';
 				link.rel = 'preload';
 				link.as = 'image';
 				link.href = api + '/intro/introImage-v4.avif';
+				// Debe coincidir con ImageService.getSrcset y heroSizes (object-cover).
+				link.imageSrcset = [640, 960, 1280, 1920].map(function (width) {
+					return api + '/intro/introImage-v4-' + width + '.webp ' + width + 'w';
+				}).concat(link.href + ' 2400w').join(', ');
+				link.imageSizes = 'max(100vw, 598px)';
 				link.setAttribute('fetchpriority', 'high');
 				document.head.appendChild(link);
 			})();
 		</script>
 	</head>
 	<body>
-		<app-root></app-root>
+		<div id="startup-shell" aria-hidden="true" inert class="pb-[76px] md:pb-0">
+			<div class="startup-header">
+				<header class="h-[76px] md:h-16 bolloHeader">
+					<div class="header-top flex h-full items-center justify-between gap-2 px-3 md:px-6">
+						<div class="header-logo flex shrink-0 items-center justify-center">
+							<img fetchpriority="high" src="assets/images/logo/logo-fb.svg" alt="" width="86" height="44" class="h-10 w-auto shrink-0 md:h-11" />
+						</div>
+					</div>
+				</header>
+			</div>
+			<div id="startup-content" class="block min-h-screen"></div>
+			<!-- startup-routes:start -->
+<template data-shell-route="/home">
+<div class="principal-image relative flex h-56 md:h-72 lg:h-[360px] items-center justify-center border-b-3 border-accent bg-pit">
+	<div class="my-container w-full relative z-10 text-left">
+		<h1 class="font-display font-bold text-on-pit uppercase border-l-[7px] sm:border-l-[10px] lg:border-l-[12px] border-accent pl-3.5 sm:pl-5 lg:pl-7 leading-[0.92] m-0 tracking-wide text-[3.4rem] sm:text-[4.5rem] lg:text-[6.2rem]">
+			Formula Bollo
+		</h1>
+	</div>
+<img data-shell-hero alt="" class="object-cover absolute inset-0 h-full w-full" fetchpriority="high"></div>
+</template>
+<template data-shell-route="/drivers">
+<div class="bg-canvas">
+	<div class="my-container mx-auto py-8 min-w-0">
+		<section class="bg-panel border border-rule rounded-panel min-w-0 p-3 md:p-6">
+			<div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+				<h1 class="font-display uppercase tracking-wide text-ink text-2xl md:text-display-md font-bold">Clasificación de pilotos</h1>
+				<div class="block min-h-[3.375rem] min-w-0 max-w-full md:ml-auto"></div></div><div class="startup-data-space"></div></section></div></div>
+</template>
+<template data-shell-route="/teams">
+<div class="bg-canvas">
+	<div class="my-container mx-auto py-8 min-w-0">
+		<section class="bg-panel border border-rule rounded-panel min-w-0 p-3 md:p-6">
+			<div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+				<h1 class="font-display uppercase tracking-wide text-ink text-2xl md:text-display-md font-bold">Clasificación de escuderías</h1>
+				<div class="block min-h-[3.375rem] min-w-0 max-w-full md:ml-auto"></div></div><div class="startup-data-space"></div></section></div></div>
+</template>
+<template data-shell-route="/results">
+<div class="bg-canvas text-ink">
+	<div class="my-container mx-auto min-w-0 py-8">
+		<header class="mb-4 flex min-w-0 flex-col items-start justify-between gap-4 rounded-panel border border-rule bg-panel p-3 md:mb-6 md:flex-row md:items-center md:p-6">
+			<h1 class="font-display text-2xl font-bold uppercase tracking-wide md:text-display-md">Resultados</h1>
+			<div class="block min-h-[3.375rem] min-w-0 max-w-full md:ml-auto"></div></header><div class="startup-data-space rounded-panel bg-panel-alt"></div></div></div>
+</template>
+<template data-shell-route="/statistics">
+<div class="bg-canvas py-6 text-ink sm:py-8">
+	<div class="my-container min-w-0">
+		<header class="statistics-header">
+			<h1 class="font-display text-display-md font-bold uppercase">Estadísticas</h1>
+			<p class="mt-2 text-sm text-ink-soft">El ritmo de la liga, de un vistazo.</p>
+		</header>
+		<div class="startup-data-space"></div></div></div>
+</template>
+<template data-shell-route="/statute">
+<div class="bg-canvas py-3 text-base text-ink sm:py-8">
+	<div class="my-container min-w-0">
+		<header class="overflow-hidden rounded-panel border border-rule bg-pit text-on-pit">
+			<div class="p-4 sm:p-6">
+				<h1 class="font-display text-display-md font-bold uppercase md:text-display-lg">Estatuto oficial</h1>
+				<p class="pit-subtitle mt-3 leading-relaxed">Funcionamiento del Mundial F1 Bollo</p>
+				<span class="mt-5 inline-flex min-h-11 items-center gap-2 rounded-row border border-rule px-4 py-2 font-semibold hover:underline">
+					<i class="pi pi-download" aria-hidden="true"></i>Descargar PDF
+				</span>
+			</div>
+			<dl class="m-0 flex flex-wrap gap-6 border-t border-rule p-4 sm:p-6">
+				<div>
+					<dt class="font-display text-xs font-semibold uppercase tracking-wide">Títulos</dt>
+					<dd class="m-0 font-display text-2xl font-bold tabular-nums">8</dd>
+				</div>
+				<div class="border-l border-rule pl-6">
+					<dt class="font-display text-xs font-semibold uppercase tracking-wide">Artículos</dt>
+					<dd class="m-0 font-display text-2xl font-bold tabular-nums">39</dd>
+				</div>
+			</dl>
+		</header>
+<div class="mt-6 grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]"><div class="hidden lg:block"></div><div class="min-w-0 rounded-panel border border-rule bg-panel lg:hidden"><div class="min-h-11 cursor-pointer rounded-row px-4 py-3 font-semibold">Índice</div></div><div class="statute-document min-w-0 space-y-6 break-words"><section class="overflow-hidden rounded-panel border border-rule bg-panel"><header class="bg-pit p-4 text-on-pit sm:p-6"><h2 class="rounded-row font-display text-xl font-semibold uppercase sm:text-2xl">Preámbulo</h2></header><div class="space-y-4 p-4 text-ink-soft sm:p-6"><p class="max-w-3xl leading-relaxed">Este campeonato de ámbito nacional fue creado por el actual presidente, director y máxima autoridad, Jose Alberto López Monreal, aquí en adelante “Bollo”.</p><p class="max-w-3xl leading-relaxed">El Mundial f1 Bollo fue creado gracias a una idea del gran presidente, el día 26 de marzo del año 2023, en una conversación con los otros 2 pilotos que conforman la cúpula del evento, el sr “Bubapu” y “Moraga”.</p><p class="max-w-3xl leading-relaxed">Este campeonato fue diseñado con el propósito de juntar a los mejores pilotos para que lucharan por la consecución del ansiado título de campeón bollo.</p><p class="max-w-3xl leading-relaxed">En sus inicios, el mundial estuvo constituido por 20 pilotos, 2 de ellos abandonaron la disciplina de sus escuderías y fueron sustituidos por los pilotos “AvantiFer” y “Albertomd”, del equipo Aston Martin y Williams Racing.</p><p class="max-w-3xl leading-relaxed">Los presentes estatutos fueron elaborados por nuestro majestuoso presidente, el señor Bollo, con la finalidad de dejar de forma escrita el estricto funcionamiento del torneo, para una mejor comprensión y visualización de las normativas y sanciones.</p></div></section></div></div></div></div>
+</template>
+<!-- startup-routes:end -->
+			<script id="startup-shell-select">
+				(function () {
+					var path = location.pathname === '/' ? '/home' : location.pathname;
+					document.querySelectorAll('template[data-shell-route]').forEach(function (template) {
+						if (template.dataset.shellRoute === path) {
+							document.getElementById('startup-content').replaceChildren(template.content.cloneNode(true));
+						}
+						template.remove();
+					});
+					var hero = path === '/home' && document.querySelector('[data-shell-hero]');
+					var preload = document.getElementById('home-hero-preload');
+					if (hero && preload) {
+						hero.setAttribute('sizes', preload.imageSizes);
+						hero.setAttribute('srcset', preload.imageSrcset);
+						hero.setAttribute('src', preload.href);
+					}
+				})();
+			</script>
+		</div>
+		<app-root aria-hidden="true" inert></app-root>
 	</body>
 </html>

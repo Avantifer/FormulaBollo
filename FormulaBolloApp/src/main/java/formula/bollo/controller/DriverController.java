@@ -2,6 +2,7 @@ package formula.bollo.controller;
 
 import java.util.List;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,6 +60,7 @@ public class DriverController {
     }
 
     @Operation(summary = "Get info of a driver", tags = Constants.TAG_DRIVER)
+    @Cacheable(cacheNames = Constants.CACHE_STATS, unless = "#result == null")
     @Transactional(readOnly = true)
     @GetMapping(path = "/infoDriverByName", produces = MediaType.APPLICATION_JSON_VALUE)
     public DriverInfoDTO getinfoDriverByName(@RequestParam(required = false) Integer season,

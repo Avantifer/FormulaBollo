@@ -112,4 +112,7 @@ jobs:
       # karma.ci.conf.js: ChromeHeadless sin sandbox (los runners de Ubuntu no dejan usar el sandbox de Chrome).
       # --code-coverage mide la cobertura; los umbrales de karma.ci.conf.js hacen fallar el job si baja.
       - run: npx ng test --watch=false --code-coverage --browsers=ChromeHeadlessCI --karma-config=karma.ci.conf.js
-      - run: npx ng build
+      - run: node --test scripts/modulepreload.test.mjs
+      - run: node --test scripts/image-variants.test.mjs
+      - run: node --test scripts/static-shell.test.mjs
+      - run: npm run build

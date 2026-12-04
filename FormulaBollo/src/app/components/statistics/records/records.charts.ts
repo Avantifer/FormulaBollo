@@ -1,7 +1,7 @@
 import { ChartData, ChartDataset, ChartOptions, Plugin, ScriptableContext } from 'chart.js';
 import ChartDataLabels, { Context } from 'chartjs-plugin-datalabels';
 import { StatisticsRecords } from '../../../../shared/models/statistics';
-import { colorsMappings } from '../../../constants';
+import { teamMarkColors } from '../../../constants';
 import { endLabelPlacement } from '../chart-labels';
 import { raceCodes } from '../evolution-stats/evolution-stats.charts';
 import { finalWins, recordValue, victoryLeaders } from './records.helpers';
@@ -9,11 +9,11 @@ import { finalWins, recordValue, victoryLeaders } from './records.helpers';
 export type RecordsPalette = Record<'ink' | 'soft' | 'rule' | 'panel' | 'pending', string>;
 export const RECORD_MARKERS = ['circle', 'rect', 'triangle', 'rectRot', 'cross'] as const;
 
-export function buildRecordsChart(progress: StatisticsRecords['victoryProgress'], seasons: StatisticsRecords['seasons'], mobile: boolean, palette: RecordsPalette) {
+export function buildRecordsChart(progress: StatisticsRecords['victoryProgress'], seasons: StatisticsRecords['seasons'], mobile: boolean, palette: RecordsPalette, dark = false) {
   const { races, series } = progress;
   const finals = series.map(entry => finalWins(entry.wins));
   const last = series.map(entry => entry.wins.reduce((last, value, index) => value === null ? last : index, -1));
-  const colors = series.map(entry => colorsMappings[entry.driver.team.name] ?? palette.soft);
+  const colors = series.map(entry => teamMarkColors(dark)[entry.driver.team.name] ?? palette.soft);
   const right = Math.min(mobile ? 125 : 250, Math.max(96, ...series.map(entry => entry.driver.name.length * 6.5 + 32)));
   const labelLength = Math.max(8, Math.floor((right - 24) / 6.5));
   const labels = series.map(entry => entry.driver.name.match(new RegExp('.{1,' + labelLength + '}(?:\\s|$)|.{1,' + labelLength + '}', 'g'))!.map(line => line.trim()));

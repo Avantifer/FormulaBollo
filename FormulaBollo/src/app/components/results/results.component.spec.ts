@@ -78,6 +78,35 @@ describe('ResultsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  for (const params of [
+    { name: 'Nadie_Xyz', season: '2' },
+    { name: 'Gran_Premio', season: '99' }
+  ]) {
+    it(`redirects an unknown race/season ${params.name}/${params.season} without loading substitute results`, () => {
+      fixture.destroy();
+      route.snapshot.paramMap = convertToParamMap(params);
+      const notice = spyOn(TestBed.inject(MessageInfoService), 'showWarn');
+      fixture = TestBed.createComponent(ResultsComponent);
+      component = fixture.componentInstance;
+      render();
+      expect(navigate).toHaveBeenCalledWith(['/results'], { replaceUrl: true });
+      expect(notice).toHaveBeenCalledWith('No se encontró la carrera en esa temporada.');
+      expect(results.getAllResultsPerRacePilots).not.toHaveBeenCalled();
+      expect(root().textContent).not.toContain('Resultados de Otra carrera');
+    });
+  }
+
+  it('uses the loaded race spelling in the title and canonical', () => {
+    fixture.destroy();
+    route.snapshot.paramMap = convertToParamMap({ name: 'gran_premio', season: '2' });
+    fixture = TestBed.createComponent(ResultsComponent);
+    component = fixture.componentInstance;
+    render();
+    expect(document.title).toBe('Resultados · Gran Premio · Temporada 2 · FormulaBollo');
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe('https://formulabollo.es/results/Gran_Premio/2');
+  });
+
   it('renders all three drivers in the team race breakdown', () => {
     const scoring = [25, 18, 15].map((points, index) => ({
       ...result, fastlap: 0, pole: 0,
@@ -716,12 +745,14 @@ describe('ResultsComponent', () => {
     expect(query('#results-panel-0 .empty-state')).not.toBeNull();
   });
 
-  it('updates the URL with replaceUrl after season or race changes and skips an identical URL', () => {
+  it('updates the URL after loading the new season race and skips an identical URL', () => {
     render();
     component.onRaceChange(race);
     component.onSeasonChange(season);
     expect(navigate).not.toHaveBeenCalled();
     component.onSeasonChange(new Season(43, 'Temporada 3', 3));
+    expect(navigate).not.toHaveBeenCalled();
+    component.onRaceChange({ ...race, season: new Season(43, 'Temporada 3', 3) });
     expect(navigate).toHaveBeenCalledWith(['/results', 'Gran_Premio', 3], { replaceUrl: true });
     route.snapshot.paramMap = convertToParamMap({ name: 'Gran_Premio', season: '3' });
     navigate.calls.reset();

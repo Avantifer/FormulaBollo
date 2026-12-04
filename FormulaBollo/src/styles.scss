@@ -48,6 +48,8 @@
 }
 
 :root {
+  --bottom-nav-height: 60px;
+  --bottom-nav-offset: calc(8px + env(safe-area-inset-bottom, 0px));
   --canvas: #EEF0F2;
   --panel: #FFFFFF;
   --panel-alt: #F6F7F8;
@@ -71,6 +73,12 @@
   --sector-flat: #646D79;
   --warn: #92400E;
   --focus: #E10600;
+}
+
+@media (width < 768px) {
+  html {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + var(--bottom-nav-offset) + 8px);
+  }
 }
 
 .dark {
@@ -126,6 +134,30 @@
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+// Explicitly scan the generated route templates, including skeleton-only utilities.
+@source "./index.html";
+
+// Angular can render and load the first lazy route behind the static shell.
+// Removing the shell releases the app in the same render, before the next paint.
+#startup-shell ~ app-root {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#startup-shell {
+  // Match the root component's inherited font, including its fallback before fonts load.
+  font-family: "Geist Variable", sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  .startup-header { @include meta.load-css("shared/components/header/header.component"); }
+  @include meta.load-css("app/components/home/home.component");
+  @include meta.load-css("app/components/statute/statute.component");
+  .startup-data-space { min-height: 32rem; }
+}
 
 body {
   font-family: var(--font-sans);

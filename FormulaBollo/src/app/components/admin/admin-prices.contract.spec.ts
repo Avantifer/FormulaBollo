@@ -45,7 +45,7 @@ describe('Precios Fantasy through the real admin routes and HTTP backend', () =>
         provideZonelessChangeDetection(), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
         provideRouter(routes), MessageService,
         { provide: AuthJWTService, useValue: { isLogged: () => true, checkAdmin: () => true } },
-        { provide: ImageService, useValue: { getImageUrl: () => 'assets/test.png' } },
+        { provide: ImageService, useFactory: () => Object.assign(new ImageService(), { getImageUrl: () => 'assets/test.png', getSrcset: () => null }) },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);

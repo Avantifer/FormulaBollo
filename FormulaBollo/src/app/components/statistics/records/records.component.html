@@ -227,7 +227,7 @@
 		@if (driver.driverImage && !failedImages().includes(driver.driverImage)) {
 			<img
 				class="avatar"
-				[src]="imageService.getImageUrl(driver.driverImage)"
+				[src]="imageService.getImageUrl(driver.driverImage)" [appImageVariants]="driver.driverImage" sizes="32px"
 				alt=""
 				width="32"
 				height="32"

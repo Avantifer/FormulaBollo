@@ -25,7 +25,7 @@
 								<span aria-hidden="true">→</span><span class="sr-only">luego</span>
 							}
 							<a class="team-link inline-flex min-h-11 min-w-0 items-center gap-3 rounded-row" [routerLink]="['/teams', team.name | SpaceToUnderscore]">
-								<img class="team-badge shrink-0 rounded-row object-contain" [src]="imageService.getImageUrl(team.logoImage)" alt="" width="32" height="32" />
+								<img class="team-badge shrink-0 rounded-row object-contain" [src]="imageService.getImageUrl(team.logoImage)" [appImageVariants]="team.logoImage" sizes="32px" alt="" width="32" height="32" />
 								<span [class.font-normal]="headerTeams().length > 1 && team.name !== effectiveTeam()?.name">{{ team.name }}</span>
 								@if (headerTeams().length > 1 && team.name === effectiveTeam()?.name) {
 									<span class="sr-only"> (equipo principal)</span>
@@ -43,7 +43,7 @@
 				@if (info.driver.driverImage && !photoFailed()) {
 					<img class="hero-photo absolute bottom-0 right-0 z-0 object-contain object-bottom"
 						[class.default-driver-photo]="info.driver.driverImage.includes('/default/')"
-						[src]="imageService.getImageUrl(info.driver.driverImage | SpaceToUnderscore)" alt="" width="360" height="360"
+						[src]="imageService.getImageUrl(info.driver.driverImage | SpaceToUnderscore)" [appImageVariants]="info.driver.driverImage | SpaceToUnderscore" sizes="(min-width: 1400px) 453.6px, (min-width: 1200px) 382.2px, (min-width: 992px) 324.8px, (min-width: 768px) 240.8px, (min-width: 640px) 177.8px, (min-width: 576px) 243.84px, calc(48vw - 15.36px)" alt="" width="360" height="360"
 						(error)="photoFailed.set(true)" />
 				}
 			</header>

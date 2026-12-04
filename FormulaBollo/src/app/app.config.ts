@@ -15,6 +15,7 @@ import type { ComponentsDesignTokens } from '@primeuix/themes/types';
 import { provideRouter, TitleStrategy, withInMemoryScrolling, withPreloading } from '@angular/router';
 import { SelectivePreloadStrategy } from '../shared/services/selective-preload.strategy';
 import { SeasonBootstrapService } from '../shared/services/season-bootstrap.service';
+import { StartupShellService } from '../shared/services/startup-shell.service';
 
 
 const palette = {
@@ -121,10 +122,11 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
     { provide: LOCALE_ID, useValue: 'es-ES' },
-    { provide: TitleStrategy, useClass: PageTitleStrategy },
+    { provide: TitleStrategy, useExisting: PageTitleStrategy },
     provideRouter(routes, withPreloading(SelectivePreloadStrategy), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
-    provideAppInitializer(() => inject(SeasonBootstrapService).load()),
+    provideAppInitializer(() => inject(StartupShellService).watch()),
+    provideAppInitializer(() => { inject(SeasonBootstrapService).load().subscribe(); }),
     providePrimeNG({
       translation: {
         aria: {

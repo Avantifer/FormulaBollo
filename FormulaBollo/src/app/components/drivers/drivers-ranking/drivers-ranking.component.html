@@ -15,8 +15,8 @@
 		@for (row of rows(); track row.driver.id) {
 			<li class="ranking-row border-b border-rule text-ink odd:bg-panel-alt" [attr.value]="row.position">
 				<span class="rank-position font-display tabular-nums text-2xl font-bold" [class.text-podium-1]="row.position === 1" [class.text-podium-2]="row.position === 2" [class.text-podium-3]="row.position === 3">{{ row.position.toString().padStart(2, '0') }}@if (row.tied) {<span class="sr-only"> empatado</span>}</span>
-				<img class="team-badge" [src]="imageService.getImageUrl(row.driver.team.logoImage)" alt="" width="32" height="32" loading="lazy" />
-				<img class="driver-photo rounded-full object-cover bg-panel" [class.default-driver-photo]="row.driver.driverImage.includes('/default/')" [src]="imageService.getImageUrl(row.driver.driverImage | SpaceToUnderscore)" alt="" width="32" height="32" loading="lazy" />
+				<img class="team-badge" [src]="imageService.getImageUrl(row.driver.team.logoImage)" [appImageVariants]="row.driver.team.logoImage" sizes="(min-width: 768px) 32px, 28px" alt="" width="32" height="32" loading="lazy" />
+				<img class="driver-photo rounded-full object-cover bg-panel" [class.default-driver-photo]="row.driver.driverImage.includes('/default/')" [src]="imageService.getImageUrl(row.driver.driverImage | SpaceToUnderscore)" [appImageVariants]="row.driver.driverImage | SpaceToUnderscore" sizes="(min-width: 768px) 32px, 28px" alt="" width="32" height="32" loading="lazy" />
 				<div class="driver-identity min-w-0">
 					<h3 class="truncate text-sm font-semibold"><a class="profile-link" [routerLink]="['/drivers', utilsService.spaceToUnderScore(row.driver.name)]" [queryParams]="{ season: season().number }"><span class="sr-only">Ver perfil de </span>{{ row.driver.name }}</a></h3>
 					<p class="truncate text-xs text-ink-soft">{{ row.driver.team.name }}</p>
@@ -54,7 +54,7 @@
 			<ul class="m-0 list-none p-0">
 				@for (row of vacancies(); track row.driver.id) {
 					<li class="vacancy-row border-b border-rule text-ink-soft">
-						<img class="team-badge" [src]="imageService.getImageUrl(row.driver.team.logoImage)" alt="" width="32" height="32" loading="lazy" />
+						<img class="team-badge" [src]="imageService.getImageUrl(row.driver.team.logoImage)" [appImageVariants]="row.driver.team.logoImage" sizes="32px" alt="" width="32" height="32" loading="lazy" />
 						<div class="min-w-0"><p class="text-sm font-semibold">Vacante</p><p class="truncate text-xs">{{ row.driver.team.name }}</p></div>
 					</li>
 				}

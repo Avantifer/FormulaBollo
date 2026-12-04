@@ -1,6 +1,6 @@
 import { ChartData, ChartDataset, ChartOptions, ChartType, Plugin, ScriptableContext } from 'chart.js';
 import { DriverStats, StatisticsOverview, TeamStats } from '../../../../shared/models/statistics';
-import { colorsMappings, getBarMobileChartOptions, getLineChartOptions, getPieChartOptions } from '../../../constants';
+import { teamMarkColors, getBarMobileChartOptions, getLineChartOptions, getPieChartOptions } from '../../../constants';
 import { endLabelPlacement, LINE_DASHES, LINE_PLOT_HEIGHT } from '../chart-labels';
 
 interface CenterTextOptions { value: string; label: string; color: string; soft: string }
@@ -62,7 +62,7 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
   const drivers = overview.drivers.filter(entry => !isVacant(entry.driver.name));
   const constructors = overview.teams;
   const cards: StatisticsChart[] = [];
-  const color = (entry: Entry): string => colorsMappings['driver' in entry ? entry.driver.team.name : entry.team.name] ?? palette.soft;
+  const color = (entry: Entry): string => teamMarkColors(dark)['driver' in entry ? entry.driver.team.name : entry.team.name] ?? palette.soft;
   const summary = (entries: Entry[], value: (entry: Entry) => number, suffix = '') =>
     entries.slice(0, 5).map(entry => ({ label: name(entry), value: format(value(entry)) + suffix, color: color(entry) }));
 
@@ -150,7 +150,7 @@ export function buildStatisticsCharts(overview: StatisticsOverview, teams: boole
     const source = teams ? overview.teamEvolution : overview.driverEvolution;
     const series = source.series.map(entry => {
       const entity = 'driver' in entry ? entry.driver : entry.team;
-      return { name: entity.name, color: colorsMappings['driver' in entry ? entry.driver.team.name : entry.team.name] ?? palette.soft, cumulative: entry.cumulative };
+      return { name: entity.name, color: teamMarkColors(dark)['driver' in entry ? entry.driver.team.name : entry.team.name] ?? palette.soft, cumulative: entry.cumulative };
     }).filter(entry => !isVacant(entry.name)).slice(0, mobile ? 5 : teams ? undefined : 8);
     const finals = series.map(entry => entry.cumulative.at(-1) ?? 0);
     const top = Math.max(1, ...finals) * 1.04;

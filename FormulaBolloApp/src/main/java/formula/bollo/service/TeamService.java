@@ -216,9 +216,7 @@ public class TeamService {
         List<Long> idsList = teams.stream().map(Team::getId).toList();
         int constructors = countConstructors(idsList).values().stream().mapToInt(Integer::intValue).sum();
 
-        List<Driver> allDrivers = teams.stream()
-                .flatMap(team -> this.driverRepository.findByTeamId(team.getId()).stream())
-                .toList();
+        List<Driver> allDrivers = this.driverRepository.findByTeamIdIn(idsList);
 
         DriverInfoDTO driverInfo = this.driverService.getAllInfoDriver(allDrivers);
 

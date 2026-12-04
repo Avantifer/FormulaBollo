@@ -345,7 +345,7 @@ describe('HeaderComponent navigation and layout', () => {
         for (const signedIn of fantasy ? [false, true] : [false]) {
           for (const showAdmin of fantasy ? [false] : [false, true]) {
           render(fantasy ? '/fantasy/team' : '/drivers', showAdmin, signedIn);
-          for (const width of [320, 360, 390, 768, 1440]) {
+          for (const width of [320, 360, 390, 767, 768, 1440]) {
             const frame = document.createElement('iframe');
             frame.style.width = `${width}px`;
             frame.style.height = '800px';
@@ -370,6 +370,13 @@ describe('HeaderComponent navigation and layout', () => {
               const topStyle = view.getComputedStyle(top);
               const desktop = doc.querySelector<HTMLElement>('nav[aria-label="Navegación principal"]')!;
               const bottom = doc.querySelector<HTMLElement>('nav[aria-label="Navegación inferior"]')!;
+              if (width < 768) {
+                const padding = parseFloat(view.getComputedStyle(doc.documentElement).scrollPaddingBottom);
+                const covered = view.innerHeight - bottom.getBoundingClientRect().top;
+                expect(padding).withContext(`WCAG 2.4.11 at ${width}px`).toBeGreaterThanOrEqual(covered + 8);
+              } else {
+                expect(view.getComputedStyle(doc.documentElement).scrollPaddingBottom).toBe('auto');
+              }
               const tabs = Array.from(bottom.querySelectorAll<HTMLElement>('a, button'));
               const context = `${fantasy ? 'Fantasy' : showAdmin ? 'Liga admin' : 'Liga usuario'}/${signedIn}/${width}`;
               const modeSwitch = doc.querySelector('.mode-switch')!.getBoundingClientRect();

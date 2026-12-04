@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -26,7 +27,7 @@ interface HowToPlayItem {
 
 @Component({
   selector: 'app-fantasy',
-  imports: [NgOptimizedImage, RouterLink],
+  imports: [ImageVariantsDirective, NgOptimizedImage, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './fantasy.component.html',
   styleUrl: './fantasy.component.scss'

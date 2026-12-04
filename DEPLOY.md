@@ -26,8 +26,22 @@ En tu equipo, desde una copia limpia de `master` (JDK 21 y Node 22):
 - [ ] El servidor web del frontend tiene que devolver `index.html` para las rutas que no son ficheros; si no, los
       enlaces de los correos (`/fantasy/confirmEmail/<token>`, `/fantasy/recoverPassword/<token>`) dan 404. En nginx:
       `try_files $uri $uri/ /index.html;`. **Sin comprobar qué servidor web usa producción.**
+- [ ] 404 real (paso opcional en el servidor): con ese respaldo, una dirección que no existe responde 200. La web
+      muestra «Página no encontrada» con `noindex`, pero devolver estado 404 solo puede hacerlo el servidor web, para
+      las rutas que no coincidan con las de `app.routes.ts`. Las fichas inexistentes dependen de los datos y se quedan
+      en 200 con `noindex`.
+- [ ] Vista previa al compartir: `index.html` apunta a `https://formulabollo.es/og-image.png` (va en el build). La
+      URL canónica y Open Graph usan `https://formulabollo.es`; si cambia el dominio, cambia `index.html` y
+      `page-title.strategy.ts`.
 
 La publicación se hace al final del paso 3.
+
+- [ ] **Antes de publicar este frontend**, genera las variantes WebP en la carpeta `images/` que sirve la API:
+      desde la raíz del repositorio, `node FormulaBollo/scripts/image-variants.mjs "/ruta/servidor/images"`.
+      Requiere Node 22 y Google Chrome local; `CHROME_PATH` permite indicar su ejecutable. No instala dependencias.
+      Puedes ejecutarlo sobre una copia y subir los originales y sus variantes al servidor. Repite el comando
+      después de añadir o cambiar imágenes: conserva originales y omite variantes actualizadas.
+      Sin este paso habrá 404 de variantes; el fallback muestra el original, pero cuesta una petición extra.
 
 ## 2. Configuración del servidor
 

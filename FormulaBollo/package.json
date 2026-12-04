@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build --configuration production",
-    "watch": "ng build --watch --configuration development",
+    "start": "node scripts/static-shell.mjs && ng serve",
+    "build": "node scripts/static-shell.mjs && ng build --configuration production && node scripts/modulepreload.mjs",
+    "watch": "node scripts/static-shell.mjs && ng build --watch --configuration development",
     "test": "ng test"
   },
   "private": true,

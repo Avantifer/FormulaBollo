@@ -28,14 +28,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private messageSubscription$: Subscription = new Subscription();
 
   retrySeason(): void {
-    const wasConfirmed = this.seasonBootstrap.confirmed();
-    this.messageSubscription$.add(this.seasonBootstrap.load().subscribe(() => {
-      if (!wasConfirmed && this.seasonBootstrap.confirmed()) this.reloadPage();
-    }));
-  }
-
-  reloadPage(): void {
-    window.location.reload();
+    this.messageSubscription$.add(this.seasonBootstrap.load().subscribe());
   }
 
   ngOnInit(): void {

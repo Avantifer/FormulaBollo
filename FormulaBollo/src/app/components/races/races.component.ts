@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../shared/services/cache.service';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
@@ -21,6 +22,7 @@ import { SkeletonItemsPipe } from '../../../shared/pipes/skeletonItems.pipe';
   selector: 'app-races',
   standalone: true,
   imports: [
+    ImageVariantsDirective,
     CommonModule,
     RaceDatePipe,
     RouterLink,

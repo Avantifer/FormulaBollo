@@ -92,6 +92,19 @@ describe('TeamsInfoComponent', () => {
     fixture.detectChanges();
   }
 
+  it('uses the official API spelling for the title and canonical, retaining only a content season', () => {
+    Object.assign(route.snapshot, { paramMap: convertToParamMap({ name: 'mclaren' }) });
+    params.next({ name: 'mclaren' });
+    create();
+    component['onSeasonChange'](season2);
+    expect(TestBed.inject(Title).getTitle()).toBe('McLaren · Temporada 2 · FormulaBollo');
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe('https://formulabollo.es/teams/McLaren?season=2');
+    component['onSeasonChange'](total);
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe('https://formulabollo.es/teams/McLaren');
+  });
+
   for (const failedRequest of ['info', 'drivers', 'points', 'standings'] as const) {
     it(`shows an error and retries the selected season when ${failedRequest} fails`, () => {
       infoRequest.and.returnValue(new Subject<TeamInfo>());
@@ -200,6 +213,61 @@ describe('TeamsInfoComponent', () => {
   function select(season = season1): void {
     component['onSeasonChange'](season);
     fixture.detectChanges();
+  }
+
+  for (const width of [390, 1024]) {
+    it(`reserves both driver rows through the roster and points requests at ${width}px`, async () => {
+      const roster = new Subject<DriverPoints['driver'][]>();
+      const points = new Subject<DriverPoints[]>();
+      driversRequest.and.returnValue(roster);
+      pointsRequest.and.returnValue(points);
+      create();
+      select();
+      const frame = document.createElement('iframe');
+      Object.assign(frame.style, { width: width + 'px', height: '1200px', border: '0' });
+      document.body.append(frame);
+      try {
+        const doc = frame.contentDocument!;
+        for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) {
+          doc.head.append(style.cloneNode(true));
+        }
+        doc.body.append(fixture.nativeElement);
+        await doc.fonts.ready;
+        const list: HTMLElement = doc.querySelector('.hero-drivers')!;
+        const reserved = list.getBoundingClientRect().height;
+        const carTop = doc.querySelector('.hero-car')!.getBoundingClientRect().top;
+        const statsTop = doc.querySelector('.team-stats')!.getBoundingClientRect().top;
+        expect(reserved).toBeGreaterThanOrEqual(width < 640 ? 105 : 89);
+        expect(list.querySelectorAll('a').length).toBe(0);
+        roster.next(drivers.map(point => point.driver));
+        fixture.detectChanges();
+        expect(list.getBoundingClientRect().height).toBe(reserved);
+        points.next(drivers);
+        fixture.detectChanges();
+        expect(list.querySelectorAll('a').length).toBe(2);
+        expect(list.getBoundingClientRect().height).toBe(reserved);
+        expect(doc.querySelector('.hero-car')!.getBoundingClientRect().top).toBe(carTop);
+        expect(doc.querySelector('.team-stats')!.getBoundingClientRect().top).toBe(statsTop);
+      } finally { frame.remove(); }
+    });
+  }
+
+  for (const fails of [false, true]) {
+    it(`removes reserved rows when driver points ${fails ? 'fail' : 'are empty'}`, () => {
+      const points = new Subject<DriverPoints[]>();
+      pointsRequest.and.returnValue(points);
+      create();
+      select();
+      expect(fixture.nativeElement.querySelectorAll('.hero-drivers > li').length).toBe(2);
+      if (fails) points.error(new Error('offline'));
+      else points.next([]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.hero-drivers > li').length).toBe(0);
+      expect(fixture.nativeElement.querySelector('header')).not.toBeNull();
+      const alert = fixture.nativeElement.querySelector('[role="alert"]');
+      if (fails) expect(alert?.textContent).toContain(ERROR_DRIVER_FETCH);
+      else expect(alert).toBeNull();
+    });
   }
 
   for (const tied of [false, true]) {
@@ -837,7 +905,12 @@ describe('TeamsInfoComponent', () => {
               }
               const bar = doc.querySelector<HTMLElement>('.points-bar')!;
               expect(bar.getBoundingClientRect().width).toBe(3);
-              expect(view.getComputedStyle(bar).backgroundColor).toBe(view.getComputedStyle(hero).backgroundColor);
+              if (dark) {
+                expect(view.getComputedStyle(bar).backgroundColor).toBe(view.getComputedStyle(hero).backgroundColor);
+              } else {
+                expect(contrast(view.getComputedStyle(bar).backgroundColor,
+                  view.getComputedStyle(doc.querySelector('.team-stats')!).backgroundColor)).toBeGreaterThanOrEqual(3);
+              }
               expect(doc.querySelectorAll('.points-bar').length).toBe(1);
               for (const target of Array.from(doc.querySelectorAll<HTMLElement>('a, button'))) {
                 const rect = target.getBoundingClientRect();

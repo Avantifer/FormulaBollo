@@ -57,10 +57,13 @@ describe('Season confirmation recovery', () => {
     ] });
     const originalSeason = environment.seasonActual;
     const fixture = TestBed.createComponent(AppComponent);
-    spyOn(fixture.componentInstance, 'reloadPage');
     const http = TestBed.inject(HttpTestingController);
     const url = `${environment.apiUrl}/seasons/actual`;
     try {
+      fixture.componentInstance.seasonBootstrap.load().subscribe();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[aria-label="Estado de la temporada"]')).toBeNull();
+      http.expectOne(url).flush(null);
       fixture.detectChanges();
       const retry = () => fixture.nativeElement.querySelector('[aria-label="Estado de la temporada"] button') as HTMLButtonElement;
       retry().click();
@@ -81,6 +84,7 @@ describe('Season confirmation recovery', () => {
     } finally {
       fixture.destroy();
       environment.seasonActual = originalSeason;
+      localStorage.clear();
       TestBed.inject(CacheService).clearCache();
     }
   });

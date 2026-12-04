@@ -5,7 +5,7 @@
 		</h1>
 	</div>
 	@if (!heroImageFailed()) {
-		<img [ngSrc]="imageService.getImageUrl('intro/introImage-v4.avif')" alt="" class="object-cover" fill priority (error)="heroImageFailed.set(true)" />
+		<img [ngSrc]="imageService.getImageUrl('intro/introImage-v4.avif')" [ngSrcset]="imageService.heroSrcset" [appImageVariants]="'intro/introImage-v4.avif'" [sizes]="imageService.heroSizes" alt="" class="object-cover" fill priority (error)="heroImageFailed.set(true)" />
 	}
 </div>
 <div class="bg-canvas text-ink">

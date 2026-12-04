@@ -66,6 +66,11 @@ export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {
           ? this.seasonApiService.getSeasonOfFantasy()
           : this.seasonApiService.getSeasons()).subscribe({
       next: seasons => {
+        if (!seasons.length && (this.driverName || this.teamName)) {
+          void this.router.navigate(['/not-found'], { skipLocationChange: true });
+          this.messageInfoService.showError(this.driverName ? ERROR_DRIVER_NAME_NOT_FOUND : ERROR_TEAM_NAME_NOT_FOUND, '');
+          return;
+        }
         const options = includeTotal ? [new Season(0, 'Total', 0), ...seasons] : seasons;
         this.seasons.set(options);
         const current = this.seasonForm.get('season')!.value as Season | null;
@@ -75,10 +80,6 @@ export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {
         this.seasonForm.get('season')!.setValue(selection ?? null, { emitEvent: false });
         if (selection && (!loaded || selection.number !== current?.number)) this.seasonChanged.emit(selection);
         loaded = true;
-        if (!seasons.length && (this.driverName || this.teamName)) {
-          void this.router.navigate([this.driverName ? '/drivers' : '/teams']);
-          this.messageInfoService.showError(this.driverName ? ERROR_DRIVER_NAME_NOT_FOUND : ERROR_TEAM_NAME_NOT_FOUND, '');
-        }
       },
       error: error => {
         this.loadError.set('No se pudieron cargar las temporadas');

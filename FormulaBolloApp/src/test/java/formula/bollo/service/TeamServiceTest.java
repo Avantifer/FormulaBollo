@@ -75,6 +75,21 @@ class TeamServiceTest {
                 teamRepository, driverService);
     }
 
+    @Test
+    void teamProfileLoadsDriversForEverySeasonInOneQuery() {
+        BatchFixture fixture = new BatchFixture();
+        List<Team> teams = fixture.teams.subList(0, 5);
+        List<Long> ids = teams.stream().map(Team::getId).toList();
+
+        TeamInfoDTO info = fixture.service.getAllInfoTeam(teams);
+
+        assertNotNull(info);
+        assertEquals(teams.getLast().getId(), info.getTeam().getId());
+        assertTrue(info.getTotalPoints() > 0);
+        verify(fixture.driversRepository).findByTeamIdIn(ids);
+        verify(fixture.driversRepository, never()).findByTeamId(any());
+    }
+
     @ParameterizedTest
     @ValueSource(ints = { 0, 1, 2, 3 })
     void getAllInfoTeamsMatchesSingletonsIncludingEmptyTeamsAndRetirements(int season) {
@@ -285,7 +300,7 @@ class TeamServiceTest {
         Result result = new Result(1L, new Race(1L, "Carrera", "", "", LocalDateTime.now(), season, 0), driver,
                 new Position(1L, 1, 25), 1, 1);
 
-        when(driverRepository.findByTeamId(1L)).thenReturn(List.of(driver));
+        when(driverRepository.findByTeamIdIn(List.of(1L))).thenReturn(List.of(driver));
         when(teamMapper.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Ferrari", "", "", null));
         when(constructorRepository.countByTeam(List.of(1L)))
                 .thenReturn(Collections.singletonList(new Object[] {1L, 2L}));
@@ -316,7 +331,7 @@ class TeamServiceTest {
         when(teamMapper.teamToTeamDTO(team)).thenReturn(new TeamDTO(1L, "Red Bull", "", "", null));
         when(constructorRepository.countByTeam(List.of(1L)))
                 .thenReturn(Collections.singletonList(new Object[] {1L, 1L}));
-        when(driverRepository.findByTeamId(1L)).thenReturn(Collections.emptyList());
+        when(driverRepository.findByTeamIdIn(List.of(1L))).thenReturn(Collections.emptyList());
         when(driverService.getAllInfoDriver(Collections.emptyList())).thenReturn(null);
 
         TeamInfoDTO info = teamService.getAllInfoTeam(List.of(team));

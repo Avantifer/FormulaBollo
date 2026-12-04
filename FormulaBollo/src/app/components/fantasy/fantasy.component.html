@@ -26,7 +26,7 @@
 							@for (pick of picks.drivers; track pick.id) {
 								<li class="col-span-2 max-xs:col-span-6 flex min-w-0 flex-col items-center gap-1 rounded-row border border-rule bg-panel p-2 text-center">
 									@if (pick.image) {
-										<img [src]="imageService.getImageUrl(pick.image)" alt="" width="40" height="40" loading="lazy" decoding="async" class="size-10 rounded-full border border-rule object-cover" />
+										<img [src]="imageService.getImageUrl(pick.image)" [appImageVariants]="pick.image" sizes="40px" alt="" width="40" height="40" loading="lazy" decoding="async" class="size-10 rounded-full border border-rule object-cover" />
 									}
 									<strong class="font-display text-sm uppercase leading-tight tracking-wide wrap-anywhere">{{ pick.name }}</strong>
 									<span class="text-xs text-ink-soft wrap-anywhere">{{ pick.detail }}</span>
@@ -36,7 +36,7 @@
 							@for (pick of picks.teams; track pick.id) {
 								<li class="col-span-3 max-xs:col-span-6 flex min-w-0 flex-col items-center gap-1 rounded-row border border-rule bg-panel p-2 text-center">
 									@if (pick.image) {
-										<img [src]="imageService.getImageUrl(pick.image)" alt="" width="135" height="40" loading="lazy" decoding="async" class="h-10 w-auto max-w-full object-contain" />
+										<img [src]="imageService.getImageUrl(pick.image)" [appImageVariants]="pick.image" sizes="135px" alt="" width="135" height="40" loading="lazy" decoding="async" class="h-10 w-auto max-w-full object-contain" />
 									}
 									<strong class="font-display text-sm uppercase leading-tight tracking-wide wrap-anywhere">{{ pick.name }}</strong>
 									<span class="font-display text-xl font-bold leading-none">{{ pick.count }} <small class="font-sans text-xs font-normal text-ink-soft">{{ pick.count === 1 ? 'vez' : 'veces' }}</small></span>

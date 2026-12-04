@@ -10,7 +10,7 @@ describe('HomeComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HomeComponent],
-      providers: provideComponentTesting(),
+      providers: [...provideComponentTesting(), { provide: ImageService, useClass: ImageService }],
     }).compileComponents();
 
     spyOn(TestBed.inject(ImageService), 'getImageUrl').and.callThrough();
@@ -41,12 +41,21 @@ describe('HomeComponent', () => {
     expect(image.loading).toBe('eager');
     expect(image.getAttribute('fetchpriority')).toBe('high');
     expect(image.getAttribute('alt')).toBe('');
+    expect(image.getAttribute('srcset')).toBe(TestBed.inject(ImageService).getSrcset('intro/introImage-v4.avif'));
+    expect(image.getAttribute('srcset')).toBe([...[640, 960, 1280, 1920]
+      .map(width => `${TestBed.inject(ImageService).getImageUrl(`intro/introImage-v4-${width}.webp`)} ${width}w`),
+      `${TestBed.inject(ImageService).getImageUrl('intro/introImage-v4.avif')} 2400w`].join(', '));
+    expect(image.getAttribute('sizes')).toBe('max(100vw, 598px)');
   });
 
   it('removes a failed hero image while preserving height, pit background and title in both themes', () => {
     const hero = fixture.nativeElement.querySelector('.principal-image') as HTMLElement;
     const height = hero.getBoundingClientRect().height;
     expect(height).toBeGreaterThan(0);
+    hero.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(hero.querySelector('img')).not.toBeNull();
+    expect(hero.querySelector('img')!.hasAttribute('srcset')).toBeFalse();
     hero.querySelector('img')!.dispatchEvent(new Event('error'));
     fixture.detectChanges();
     const root = document.documentElement;

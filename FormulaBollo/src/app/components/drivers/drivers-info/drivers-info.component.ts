@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
 import { Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
@@ -9,8 +10,7 @@ import { catchError, distinctUntilChanged, map, repeat, Subject, Subscription, t
 import { DriverInfo } from '../../../../shared/models/driverInfo';
 import { ERROR_DRIVER_INFO_FETCH } from '../../../constants';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
-import { Title } from '@angular/platform-browser';
-import { driverSeasonTitle } from '../../../../shared/services/page-title.strategy';
+import { PageTitleStrategy } from '../../../../shared/services/page-title.strategy';
 import { ImageService } from '../../../../shared/services/image.service';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { DriverTeamHistoryEntry } from '../../../../shared/models/driverTeamHistoryEntry';
@@ -23,6 +23,7 @@ import { driverPosition, isVacantDriver } from '../drivers-ranking/drivers-ranki
 @Component({
   selector: 'app-drivers-info',
   imports: [
+    ImageVariantsDirective,
     RouterModule,
     SpaceToUnderscorePipe,
     RaceDatePipe,
@@ -33,7 +34,7 @@ import { driverPosition, isVacantDriver } from '../drivers-ranking/drivers-ranki
 })
 export class DriversInfoComponent implements OnInit, OnDestroy {
   private readonly cache = inject(CacheService);
-  private readonly title = inject(Title);
+  private readonly pageTitle = inject(PageTitleStrategy);
   protected readonly activatedRoute: ActivatedRoute = inject(ActivatedRoute);
   protected readonly utilsService: UtilsService = inject(UtilsService);
   protected readonly imageService: ImageService = inject(ImageService);
@@ -101,7 +102,6 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
   protected onSeasonChange(newSeason: Season): void {
     const seasonNumber = newSeason?.number ?? 0;
     this.selectedSeasonNumber.set(seasonNumber);
-    this.title.setTitle(driverSeasonTitle(this.driverName, seasonNumber));
     this.resetSeasonDetails(false);
     this._getInfoByDriverName(seasonNumber);
     this.historySubscription = this.cache.refreshOnPublish(() => this.driverApiService.getTeamHistoryByDriverName(this.driverName)).pipe(
@@ -160,6 +160,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
       )
       .subscribe((driverInfo: DriverInfo) => { 
         this.driverInfo.set(driverInfo)
+        this.pageTitle.setLoadedPage('drivers', this.driverName, driverInfo.driver.name, seasonNumber);
         this._mapDriverStats(driverInfo);
       });
   }

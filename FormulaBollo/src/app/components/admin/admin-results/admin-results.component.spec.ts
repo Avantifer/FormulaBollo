@@ -70,6 +70,30 @@ describe('AdminResultsComponent', () => {
     spyOn(console, 'error');
   });
 
+  for (const sprint of [false, true]) {
+    it('gives every results selector a distinct descriptive accessible name, sprint=' + sprint, async () => {
+      component.isSprint = sprint;
+      component.retiredDrivers = [drivers[0], drivers[1]];
+      fixture.changeDetectorRef.markForCheck();
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+      const selectors = Array.from(root.querySelectorAll<HTMLElement>('select-races [role="combobox"], select-drivers [role="combobox"]'));
+      const expected = [
+        'Circuito', ...(!sprint ? ['Piloto con Vuelta Rápida', 'Piloto con la Pole'] : []),
+        ...component.driversSelected.map((_, index) => 'Piloto en posición ' + (index + 1)),
+        'Piloto que no terminó 1', 'Piloto que no terminó 2'
+      ];
+      expect(selectors.length).toBe(expected.length);
+      selectors.forEach((selector, index) => {
+        const labelledBy = selector.getAttribute('aria-labelledby');
+        const name = labelledBy
+          ? labelledBy.split(/\s+/).map(id => document.getElementById(id)?.textContent?.trim() ?? '').join(' ')
+          : selector.getAttribute('aria-label');
+        expect(name).withContext('selector ' + index + ', sprint=' + sprint).toBe(expected[index]);
+      });
+    });
+  }
+
   it('associates the race date label with its input', () => {
     const label = fixture.nativeElement.querySelector('label[for="race-date"]');
     const input = fixture.nativeElement.querySelector('input#race-date');

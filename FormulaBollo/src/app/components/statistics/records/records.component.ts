@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
@@ -11,13 +12,13 @@ import { StatisticsApiService } from '../../../../shared/services/api/statistics
 import { ImageService } from '../../../../shared/services/image.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
-import { colorsMappings } from '../../../constants';
+import { teamMarkColors } from '../../../constants';
 import { buildRecordsChart, RecordsPalette } from './records.charts';
 import { initials, recordValue, seasonRecords, standingNotes, victoryLeaders } from './records.helpers';
 
 @Component({
   selector: 'app-records',
-  imports: [NgTemplateOutlet, RouterLink, ChartModule, SkeletonModule],
+  imports: [ImageVariantsDirective, NgTemplateOutlet, RouterLink, ChartModule, SkeletonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './records.component.html',
   styleUrl: './records.component.scss'
@@ -61,7 +62,7 @@ export class RecordsComponent {
     const token = (name: string) => styles.getPropertyValue('--' + name).trim();
     return { ink: token('ink'), soft: token('ink-soft'), rule: token('rule'), panel: token('panel'), pending: token('panel-alt') };
   });
-  protected readonly chart = computed(() => buildRecordsChart(this.data()?.victoryProgress ?? { races: [], series: [] }, this.seasons(), this.mobile(), this.palette()));
+  protected readonly chart = computed(() => buildRecordsChart(this.data()?.victoryProgress ?? { races: [], series: [] }, this.seasons(), this.mobile(), this.palette(), this.theme.isDarkTheme()));
   protected readonly trajectory = computed(() => victoryLeaders(this.data()?.victoryProgress.series ?? []));
 
   constructor() {
@@ -75,7 +76,7 @@ export class RecordsComponent {
   }
 
   protected teamColor(team: Team): string {
-    return colorsMappings[team.name] ?? this.palette().soft;
+    return teamMarkColors(this.theme.isDarkTheme())[team.name] ?? this.palette().soft;
   }
 
   protected imageFailed(path: string): void {

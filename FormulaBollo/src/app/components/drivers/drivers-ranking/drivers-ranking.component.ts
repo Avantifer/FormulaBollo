@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -32,7 +33,7 @@ export function driverPosition(driver: DriverPoints): number {
   selector: 'app-drivers-ranking',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, SkeletonModule, SpaceToUnderscorePipe],
+  imports: [ImageVariantsDirective, RouterLink, SkeletonModule, SpaceToUnderscorePipe],
   templateUrl: './drivers-ranking.component.html',
   styleUrl: './drivers-ranking.component.scss'
 })

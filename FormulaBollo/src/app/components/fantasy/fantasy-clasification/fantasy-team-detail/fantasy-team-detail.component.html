@@ -38,7 +38,7 @@
 							<span class="team-stripe absolute" [class]="'bg-' + (pick.team | SpaceToUnderscore)" aria-hidden="true"></span>
 							<div class="pick-top flex items-start justify-between gap-1">
 								@if (pick.image && !failedImages().has(pick.image)) {
-									<img [src]="images.getImageUrl(pick.image | SpaceToUnderscore)" [alt]="pick.name" [class]="pick.kind === 'driver' ? 'photo' : 'car'" (error)="imageFailed(pick.image)" />
+									<img [src]="images.getImageUrl(pick.image | SpaceToUnderscore)" [appImageVariants]="pick.image | SpaceToUnderscore" [sizes]="pick.kind === 'driver' ? '(min-width: 1024px) 52px, 48px' : '(min-width: 1024px) 112px, 60px'" [alt]="pick.name" [class]="pick.kind === 'driver' ? 'photo' : 'car'" (error)="imageFailed(pick.image)" />
 								} @else {
 									<span class="photo avatar flex items-center justify-center border border-rule bg-panel" [attr.aria-label]="pick.name + ': sin foto'">{{ initials(pick.name) }}</span>
 								}

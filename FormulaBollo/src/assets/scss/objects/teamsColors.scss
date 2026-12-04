@@ -1,4 +1,22 @@
 @use "../settings/colors";
+@use "sass:color";
+
+// Panel marks only: .on-* surfaces retain the brand background and text pair.
+@each $team, $brand in (
+  "Mercedes": colors.$colorMercedes, "Red_Bull": colors.$colorRedBull,
+  "Ferrari": colors.$colorFerrari, "McLaren": colors.$colorMcLaren,
+  "Alpine": colors.$colorAlpine, "AlphaTauri": colors.$colorAlphaTauri,
+  "Aston_Martin": colors.$colorAston, "Alfa_Romeo": colors.$colorAlfa,
+  "Alfa_Romeo_Racing": colors.$colorAlfa, "Haas": colors.$colorHaas,
+  "Williams": colors.$colorWilliams, "RB": colors.$colorRB,
+  "Kick_Sauber": colors.$colorKickSauber
+) {
+  :root:not(.dark) {
+    .bg-#{$team}:not(.on-#{$team}):not(.bg-pit *) { background-color: color.mix($brand, black, 60%); }
+    .border-#{$team} { border-color: color.mix($brand, black, 60%) !important; }
+    .color-#{$team} { color: color.mix($brand, black, 60%); }
+  }
+}
 
 // Texto blanco o negro sobre el fondo de marca: todos superan WCAG AA (4.5:1).
 // Ferrari (5.19:1) y Aston Martin (5.16:1) usan negro para alcanzar el mínimo.

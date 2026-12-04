@@ -14,6 +14,7 @@ import { ERROR_PENALTIES_FETCH } from '../../../app/constants';
 export class SelectPenaltySeveritiesComponent implements OnInit {
   @Input() invalid = false;
   @Input() describedBy: string | undefined;
+  @Input() ariaLabel: string | undefined;
 
   private readonly penaltySeverityApiService: PenaltySeverityApiService = inject(PenaltySeverityApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);

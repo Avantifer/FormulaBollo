@@ -30,8 +30,10 @@
 					<router-outlet />
 				</div>
 			</div>
-			} @else {
+			} @else if (seasonBootstrap.failed()) {
 				<p class="rounded-panel border border-rule border-l-4 border-l-warn bg-panel-alt p-4 text-sm text-ink" role="status">No se puede editar ni guardar hasta confirmar la temporada actual.</p>
+			} @else {
+				<p role="status" class="text-sm text-ink">Confirmando la temporada actual…</p>
 			}
 		</div>
 	</div>

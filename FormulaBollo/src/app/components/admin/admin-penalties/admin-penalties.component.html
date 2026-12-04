@@ -2,18 +2,18 @@
 	<h2 class="font-display uppercase tracking-wide text-ink text-display-md mb-8">Gestión de Penalizaciones</h2>
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-5">
 		<div>
-			<p class="text-sm font-medium mb-2 text-ink-soft">Circuito</p>
-			<select-races [invalid]="submitted() && !raceSelected" [describedBy]="submitted() && !raceSelected ? 'penalty-race-error' : undefined" [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
+			<p id="penalty-race-label" class="text-sm font-medium mb-2 text-ink-soft">Circuito</p>
+			<select-races labelId="penalty-race-label" [invalid]="submitted() && !raceSelected" [describedBy]="submitted() && !raceSelected ? 'penalty-race-error' : undefined" [refreshOnPublish]="false" [season]="actualSeason" class="w-full" (raceChanged)="onRaceChange($event)" />
 			@if (submitted() && !raceSelected) { <p id="penalty-race-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner alguna carrera</p> }
 		</div>
 		<div>
 			<p class="text-sm font-medium mb-2 text-ink-soft">Piloto</p>
-			<select-drivers [invalid]="submitted() && !driverSelected" [describedBy]="submitted() && !driverSelected ? 'penalty-driver-error' : undefined" (driverChanged)="onDriverChange($event)" [season]="actualSeason" />
+			<select-drivers ariaLabel="Piloto penalizado" [invalid]="submitted() && !driverSelected" [describedBy]="submitted() && !driverSelected ? 'penalty-driver-error' : undefined" (driverChanged)="onDriverChange($event)" [season]="actualSeason" />
 			@if (submitted() && !driverSelected) { <p id="penalty-driver-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto</p> }
 		</div>
 		<div>
 			<p class="text-sm font-medium mb-2 text-ink-soft">Gravedad de la Penalización</p>
-			<select-penalty-severities [invalid]="submitted() && !penaltySeveritySelected" [describedBy]="submitted() && !penaltySeveritySelected ? 'penalty-severity-error' : undefined" (penaltySeverityChanged)="onPenaltySeverityChange($event)" />
+			<select-penalty-severities ariaLabel="Gravedad de la Penalización" [invalid]="submitted() && !penaltySeveritySelected" [describedBy]="submitted() && !penaltySeveritySelected ? 'penalty-severity-error' : undefined" (penaltySeverityChanged)="onPenaltySeverityChange($event)" />
 			@if (submitted() && !penaltySeveritySelected) { <p id="penalty-severity-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner alguna gravedad</p> }
 		</div>
 	</div>

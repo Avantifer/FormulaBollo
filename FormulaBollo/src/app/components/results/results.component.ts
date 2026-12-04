@@ -1,9 +1,12 @@
+import { ImageVariantsDirective } from '../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../shared/services/cache.service';
+import { PageTitleStrategy } from '../../../shared/services/page-title.strategy';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, signal, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RaceDatePipe } from '../../../shared/pipes/raceDate.pipe';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, EMPTY, Subscription } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, EMPTY, filter, Subscription } from 'rxjs';
 import { SkeletonModule } from 'primeng/skeleton';
 import { SelectSeasonsComponent } from '../../../shared/components/select-seasons/select-seasons.component';
 import { SelectRacesComponent } from '../../../shared/components/select-races/select-races.component';
@@ -25,13 +28,14 @@ type ResultsTab = 'Pilotos' | 'Equipos' | 'Penalizaciones';
 
 @Component({
   selector: 'app-results',
-  imports: [CommonModule, RaceDatePipe, RouterLink, SkeletonModule, SpaceToUnderscorePipe, SelectSeasonsComponent, SelectRacesComponent],
+  imports: [ImageVariantsDirective, CommonModule, RaceDatePipe, RouterLink, SkeletonModule, SpaceToUnderscorePipe, SelectSeasonsComponent, SelectRacesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './results.component.html',
   styleUrl: './results.component.scss'
 })
 export class ResultsComponent implements AfterViewInit, OnDestroy {
   private readonly cache = inject(CacheService);
+  private readonly pageTitle = inject(PageTitleStrategy);
   @ViewChild(SelectRacesComponent) selectRacesComponent!: SelectRacesComponent;
   @ViewChild(SelectSeasonsComponent) selectSeasonComponent!: SelectSeasonsComponent;
 
@@ -43,8 +47,8 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   protected readonly imageService = inject(ImageService);
   protected readonly utilsService = inject(UtilsService);
-  protected readonly initialSeasonNumber = Number(this.activatedRoute.snapshot.paramMap.get('season'));
-  private readonly initialRaceName = (this.activatedRoute.snapshot.paramMap.get('name') ?? '').replaceAll('_', ' ');
+  protected initialSeasonNumber = Number(this.activatedRoute.snapshot.paramMap.get('season'));
+  private initialRaceName = (this.activatedRoute.snapshot.paramMap.get('name') ?? '').replaceAll('_', ' ');
   protected seasonSelected = new Season(this.initialSeasonNumber, 'Temporada ' + this.initialSeasonNumber, this.initialSeasonNumber);
   protected raceSelected?: Race;
   protected readonly tabs: ResultsTab[] = ['Pilotos', 'Equipos', 'Penalizaciones'];
@@ -88,6 +92,22 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
   private penaltiesRequest?: Subscription;
 
   constructor() {
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
+      if (!this.viewReady()) return;
+      const params = this.activatedRoute.snapshot.paramMap;
+      const number = Number(params.get('season'));
+      const name = (params.get('name') ?? '').replaceAll('_', ' ');
+      if (number === this.initialSeasonNumber && name === this.initialRaceName) return;
+      this.initialSeasonNumber = number;
+      this.initialRaceName = name;
+      // Selector navigation has already loaded this race. Other URLs must be validated again.
+      if (this.raceSelected?.name.toLowerCase() === name.toLowerCase() && this.seasonSelected.number === number) return;
+      this.onRaceChange(undefined);
+      this.initialized = false;
+      this.seasonSelected = new Season(number, 'Temporada ' + number, number);
+      this.initializeRouteRace();
+      this.cdr.markForCheck();
+    });
     effect(() => {
       if (this.viewReady()) this.initializeRouteRace();
     });
@@ -105,16 +125,26 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
 
   private initializeRouteRace(): void {
     const races = this.selectRacesComponent.races();
-    if (this.initialized || !races.length) return;
-    const race = races.find(race => race.name === this.initialRaceName) ?? races[0];
+    if (this.initialized || this.selectRacesComponent.loading() || this.selectRacesComponent.loadError()) return;
+    if (this.selectRacesComponent.loadedSeasonNumber() !== this.initialSeasonNumber) return;
+    const race = races.find(race => race.name.toLowerCase() === this.initialRaceName.toLowerCase()
+      && race.season.number === this.initialSeasonNumber);
+    if (!race) {
+      this.initialized = true;
+      this.messageInfoService.showWarn('No se encontró la carrera en esa temporada.');
+      void this.router.navigate(['/results'], { replaceUrl: true });
+      return;
+    }
     this.selectRacesComponent.racesForm.get('race')!.setValue(race, { emitEvent: false });
     this.initialized = true;
     this.raceSelected = race;
+    this.pageTitle.setLoadedPage('results', this.initialRaceName, race.name, race.season.number);
     this.getResults();
     this.cdr.markForCheck();
   }
 
   onSeasonChange(season: Season): void {
+    if (!this.initialized && season.number !== this.initialSeasonNumber) return;
     if (this.seasonSelected.number !== season.number) {
       this.driversRequest?.unsubscribe();
       this.teamsRequest?.unsubscribe();
@@ -127,7 +157,6 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
       this.penaltiesError.set(false);
     }
     this.seasonSelected = season;
-    this.updateUrl();
   }
 
   onRaceChange(race: Race | undefined): void {
@@ -156,6 +185,7 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
 
   private updateUrl(): void {
     if (!this.initialized || !this.raceSelected) return;
+    this.pageTitle.setLoadedPage('results', this.raceSelected.name, this.raceSelected.name, this.seasonSelected.number);
     const name = this.utilsService.spaceToUnderScore(this.raceSelected.name);
     const params = this.activatedRoute.snapshot.paramMap;
     if (params.get('name') === name && Number(params.get('season')) === this.seasonSelected.number) return;

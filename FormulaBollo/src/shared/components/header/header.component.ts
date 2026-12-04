@@ -1,4 +1,4 @@
-import { AuthJWTService } from './../../services/authJWT.service';
+import { AuthJWTService, readSessionToken } from './../../services/authJWT.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, Signal, signal, WritableSignal, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
@@ -89,7 +89,7 @@ export class HeaderComponent implements OnInit {
   }
 
   putItemsHeader(): void {
-    const isAdmin: boolean = this.authJWTService.checkAdmin(localStorage.getItem('auth')!);
+    const isAdmin: boolean = this.authJWTService.checkAdmin(readSessionToken()!);
     const isLogged: boolean = this.authJWTService.isLogged();
 
     if (this.isFantasy()) {

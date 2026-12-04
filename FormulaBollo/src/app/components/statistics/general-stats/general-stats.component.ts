@@ -8,7 +8,7 @@ import { Season } from '../../../../shared/models/season';
 import { StatisticsOverview } from '../../../../shared/models/statistics';
 import { StatisticsApiService } from '../../../../shared/services/api/statistics-api.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
-import { colorsMappings } from '../../../constants';
+import { teamMarkColors } from '../../../constants';
 import { buildStatisticsCharts, centerTextPlugin, isVacant, StatisticsPalette } from './general-stats.charts';
 
 @Component({
@@ -75,7 +75,7 @@ export class GeneralStatsComponent implements OnChanges {
     const entries = this.drivers().slice(this.mobile() ? 5 : 10);
     return {
       count: entries.length, height: entries.length * 38 + 45,
-      data: { labels: entries.map(entry => entry.driver.name), datasets: [{ label: 'Puntos totales', data: entries.map(entry => entry.totalPoints), backgroundColor: entries.map(entry => colorsMappings[entry.driver.team.name] ?? this.palette().soft), barThickness: 14 }] },
+      data: { labels: entries.map(entry => entry.driver.name), datasets: [{ label: 'Puntos totales', data: entries.map(entry => entry.totalPoints), backgroundColor: entries.map(entry => teamMarkColors(this.theme.isDarkTheme())[entry.driver.team.name] ?? this.palette().soft), barThickness: 14 }] },
       text: entries.map(entry => entry.driver.name + ': ' + entry.totalPoints).join('; ')
     };
   });

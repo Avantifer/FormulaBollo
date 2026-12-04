@@ -1,3 +1,7 @@
+import { colorsMappings, teamMarkColors } from './app/constants';
+import { buildRecordsChart } from './app/components/statistics/records/records.charts';
+import { recordsFixture } from './app/components/statistics/statistics.fixture';
+
 describe('Design tokens', () => {
   const tokens = [
     'canvas', 'panel', 'panel-alt', 'rule', 'ink', 'ink-soft', 'pit', 'on-pit',
@@ -42,11 +46,56 @@ describe('Design tokens', () => {
     document.documentElement.classList.remove('dark');
   });
 
+  function paintedHex(value: string): string {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.fillStyle = value;
+    context.fillRect(0, 0, 1, 1);
+    return '#' + Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3)
+      .map(channel => channel.toString(16).padStart(2, '0')).join('');
+  }
+
   for (const mode of ['light', 'dark']) {
     describe(mode, () => {
       beforeEach(() => {
         document.documentElement.classList.toggle('dark', mode === 'dark');
       });
+
+      for (const [team, brand] of Object.entries(colorsMappings)) {
+        it(`paints accessible ${team} panel marks and preserves its header brand`, () => {
+          const name = team.replaceAll(' ', '_');
+          const host = document.createElement('div');
+          host.innerHTML = `<div class="points-track"><span class="bg-${name}"></span></div><span class="team-rule bg-${name}"></span><i class="border-${name}"></i><i class="color-${name}"></i><header class="bg-${name} on-${name}"></header><div class="bg-pit"><span class="bg-${name}"></span></div>`;
+          document.body.append(host);
+          try {
+            const root = getComputedStyle(document.documentElement);
+            const marks = [
+              getComputedStyle(host.querySelector('.points-track span')!).backgroundColor,
+              getComputedStyle(host.querySelector('.team-rule')!).backgroundColor,
+              getComputedStyle(host.querySelectorAll('i')[0]).borderLeftColor,
+              getComputedStyle(host.querySelectorAll('i')[1]).color
+            ];
+            const data = recordsFixture();
+            data.victoryProgress.series[0].driver.team.name = team;
+            const chart = buildRecordsChart(data.victoryProgress, data.seasons, false, {
+              ink: '#14171B', soft: '#4A525C', rule: '#DEE1E5', panel: '#FFFFFF', pending: '#F6F7F8'
+            }, mode === 'dark');
+            marks.push(chart.data.datasets[0].borderColor as string);
+            for (const mark of marks) expect(paintedHex(mark)).toBe(teamMarkColors(mode === 'dark')[team]);
+            if (mode === 'light') {
+              for (const mark of marks) {
+                for (const surface of ['panel', 'panel-alt', 'rule']) {
+                  expect(contrast(paintedHex(mark), root.getPropertyValue(`--${surface}`).trim()))
+                    .withContext(`${team}/${mark}/${surface}`).toBeGreaterThanOrEqual(3);
+                }
+              }
+            } else {
+              for (const mark of marks) expect(paintedHex(mark)).toBe(brand);
+            }
+            expect(paintedHex(getComputedStyle(host.querySelector('header')!).backgroundColor)).toBe(brand);
+            expect(paintedHex(getComputedStyle(host.querySelector('.bg-pit span')!).backgroundColor)).toBe(brand);
+          } finally { host.remove(); }
+        });
+      }
 
       it('defines every semantic token', () => {
         const styles = getComputedStyle(document.documentElement);

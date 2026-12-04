@@ -53,6 +53,43 @@ describe('DriversInfoComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('uses the loaded official driver spelling for title and canonical', () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    component['driverName'] = 'piloto de prueba';
+    component['onSeasonChange'](new Season(3, 'Temporada', 3));
+    expect(TestBed.inject(Title).getTitle()).toBe('Piloto de prueba · Temporada 3 · FormulaBollo');
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe('https://formulabollo.es/drivers/Piloto_de_prueba?season=3');
+  });
+
+  it('keeps the desktop back link and loading profile in place when seasons arrive', async () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { width: '1024px', height: '1200px', border: '0' });
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument!;
+      for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) {
+        doc.head.append(style.cloneNode(true));
+      }
+      doc.body.append(fixture.nativeElement);
+      await doc.fonts.ready;
+      const backTop = doc.querySelector('.back-link')!.getBoundingClientRect().top;
+      const loadingTop = doc.querySelector('.loading-profile')!.getBoundingClientRect().top;
+      TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith('/seasons/byDriverName'))
+        .flush([driverPointsFixture.driver.season]);
+      fixture.detectChanges();
+      expect(doc.querySelector('.back-link')!.getBoundingClientRect().top).toBe(backTop);
+      expect(doc.querySelector('.loading-profile')!.getBoundingClientRect().top).toBe(loadingTop);
+    } finally { frame.remove(); }
+  });
+
   for (const failedRequest of ['info', 'history', 'standings'] as const) {
     it(`shows an error and retries the selected season when ${failedRequest} fails`, () => {
       const infoRequest = spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
@@ -237,6 +274,9 @@ describe('DriversInfoComponent', () => {
   });
 
   it('updates the title when selecting a season or Total', () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
     spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     component['onSeasonChange'](new Season(3, 'Temporada', 3));
     expect(TestBed.inject(Title).getTitle()).toBe('Piloto de prueba · Temporada 3 · FormulaBollo');
@@ -361,6 +401,18 @@ describe('DriversInfoComponent', () => {
             doc.documentElement.classList.toggle('dark', dark);
             const view = frame.contentWindow!;
             const context = (total ? 'total/' : 'season/') + (dark ? 'dark' : 'light') + '/' + width;
+            // Match the containing block to vw, independently of the iframe's scrollbar gutter.
+            doc.body.style.width = '100vw';
+            const photo = doc.querySelector<HTMLImageElement>('.hero-photo')!;
+            const size = photo.sizes.split(', ').find(candidate =>
+              !candidate.startsWith('(') || view.matchMedia(candidate.slice(0, candidate.indexOf(')') + 1)).matches)!;
+            const slot = doc.createElement('div');
+            slot.style.width = size.replace(/^\([^)]+\)\s*/, '');
+            doc.body.append(slot);
+            expect(slot.getBoundingClientRect().width).withContext(context + '/photo sizes matches CSS')
+              .toBeCloseTo(photo.getBoundingClientRect().width, 1);
+            slot.remove();
+            doc.body.style.width = '';
             expect(doc.querySelectorAll('.team-link').length).toBe(total ? 5 : 1);
             expect(doc.querySelectorAll('.classification-stat').length).toBe(total ? 0 : 1);
             const cells = Array.from(doc.querySelectorAll<HTMLElement>('.key-stats > .stat'));
@@ -371,7 +423,12 @@ describe('DriversInfoComponent', () => {
             expect(bars[0].getBoundingClientRect().width).withContext(context + '/bar width').toBe(3);
             expect(bars[0].getBoundingClientRect().left).withContext(context + '/bar at left edge')
               .toBe(cells[0].getBoundingClientRect().left);
-            expect(view.getComputedStyle(bars[0]).backgroundColor).toBe(view.getComputedStyle(doc.querySelector('header')!).backgroundColor);
+            if (dark) {
+              expect(view.getComputedStyle(bars[0]).backgroundColor).toBe(view.getComputedStyle(doc.querySelector('header')!).backgroundColor);
+            } else {
+              expect(contrast(view.getComputedStyle(bars[0]).backgroundColor,
+                view.getComputedStyle(doc.querySelector('.driver-stats')!).backgroundColor)).toBeGreaterThanOrEqual(3);
+            }
             cells.forEach((cell, index) => {
               expect(cell.querySelectorAll('.points-bar').length).withContext(context + '/cell ' + index).toBe(index === 0 ? 1 : 0);
               expect(cell.querySelector('dt')!.getBoundingClientRect().left - cell.getBoundingClientRect().left)
