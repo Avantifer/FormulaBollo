@@ -2,6 +2,7 @@ package formula.bollo.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.aMapWithSize;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -188,10 +189,14 @@ class GetJsonContractJpaTest {
                 response.andExpect(jsonPath("$[0].race.id").value(nextRaceId.intValue()))
                         .andExpect(jsonPath("$[0].price").value(drivers ? 6_000_000 : 11_000_000));
                 response.andExpect(jsonPath("$[0].fantasyInfo.totalPoints").value(drivers ? 12 : 8))
-                        .andExpect(jsonPath("$[0].fantasyInfo.averagePoints").value(drivers ? 12.0 : 8.0))
+                        .andExpect(jsonPath("$[0].fantasyInfo.averagePoints").doesNotExist())
                         .andExpect(jsonPath("$[0].fantasyInfo.differencePrice").value(drivers ? 20.0 : 10.0));
             } else if (!prices) response.andExpect(jsonPath("$[0].points").value(drivers ? 12 : 8));
-            else fields(response, "$[0].fantasyInfo", "totalPoints", "averagePoints", "differencePrice");
+            if (prices) {
+                fields(response, "$[0].fantasyInfo", "totalPoints", "differencePrice");
+                response.andExpect(jsonPath("$[0].fantasyInfo", aMapWithSize(2)))
+                        .andExpect(jsonPath("$[0].fantasyInfo.averagePoints").doesNotExist());
+            }
         } else if (path.startsWith("/seasons/")) {
             String base = path.endsWith("/actual") ? "$" : "$[0]";
             if (!path.endsWith("/actual")) response.andExpect(jsonPath("$", hasSize(1)));

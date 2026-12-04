@@ -131,11 +131,10 @@ public class FantasyPriceService {
                 .toList();
     }
 
-    /** Puntos y media hasta antes de la carrera; la variación es el cambio del precio frente a la carrera anterior. */
-    private static FantasyInfoDTO fantasyInfo(int totalPoints, int finishedRaces, Integer previousPrice, int price) {
+    /** Puntos hasta antes de la carrera; la variación es el cambio del precio frente a la carrera anterior. */
+    private static FantasyInfoDTO fantasyInfo(int totalPoints, Integer previousPrice, int price) {
         FantasyInfoDTO info = new FantasyInfoDTO();
         info.setTotalPoints(totalPoints);
-        info.setAveragePoints(finishedRaces != 0 ? Math.round(totalPoints * 10.0 / finishedRaces) / 10.0 : 0);
         if (previousPrice != null && previousPrice != 0)
             info.setDifferencePrice((price - previousPrice) / (double) previousPrice * 100);
         return info;
@@ -144,12 +143,12 @@ public class FantasyPriceService {
     /**
      * Retrieves a list of all drivers' prices for a specific race, along with their
      * fantasy information,
-     * such as total points, average points, and price difference.
+     * such as total points and price difference.
      * 
      * @param raceId the ID of the race for which the drivers' fantasy prices and
      *               stats are fetched
      * @return a list of FantasyPriceDriverDTO containing drivers' prices, total
-     *         points, average points and price change percentage
+     *         points and price change percentage
      */
     public List<FantasyPriceDriverDTO> getAllDriverPrices(Integer raceId) {
         List<FantasyPriceDriverDTO> fantasyPriceDriverDTOs = this.fantasyPriceMapper
@@ -158,7 +157,6 @@ public class FantasyPriceService {
         // Puntos y variación de precio se calculan con las carreras anteriores de la temporada, no con todas.
         List<Race> previousRaces = this.raceRepository.findById(raceId.longValue()).map(this::racesBefore)
                 .orElse(List.of());
-        int finishedRaces = (int) previousRaces.stream().filter(race -> race.getFinished() == 1).count();
         List<Long> driverIds = fantasyPriceDriverDTOs.stream().map(dto -> dto.getDriver().getId()).toList();
 
         Map<Long, Integer> totalPoints = previousRaces.isEmpty() || driverIds.isEmpty() ? Map.of()
@@ -173,7 +171,7 @@ public class FantasyPriceService {
 
         for (FantasyPriceDriverDTO dto : fantasyPriceDriverDTOs) {
             Long driverId = dto.getDriver().getId();
-            dto.setFantasyInfo(fantasyInfo(totalPoints.getOrDefault(driverId, 0), finishedRaces,
+            dto.setFantasyInfo(fantasyInfo(totalPoints.getOrDefault(driverId, 0),
                     previousPrices.get(driverId), dto.getPrice()));
         }
 
@@ -186,12 +184,12 @@ public class FantasyPriceService {
     /**
      * Retrieves a list of all teams' prices for a specific race, along with their
      * fantasy information,
-     * such as total points, average points, and price difference.
+     * such as total points and price difference.
      * 
      * @param raceId the ID of the race for which the teams' fantasy prices and
      *               stats are fetched
      * @return a list of FantasyPriceTeamDTO containing teams' prices, total points,
-     *         average points and price change percentage
+     *         price change percentage
      */
     public List<FantasyPriceTeamDTO> getAllTeamPrices(Integer raceId) {
         List<FantasyPriceTeamDTO> fantasyPriceTeamDTOs = this.fantasyPriceMapper
@@ -199,7 +197,6 @@ public class FantasyPriceService {
         // Puntos y variación de precio se calculan con las carreras anteriores de la temporada, no con todas.
         List<Race> previousRaces = this.raceRepository.findById(raceId.longValue()).map(this::racesBefore)
                 .orElse(List.of());
-        int finishedRaces = (int) previousRaces.stream().filter(race -> race.getFinished() == 1).count();
         List<Long> teamIds = fantasyPriceTeamDTOs.stream().map(dto -> dto.getTeam().getId()).toList();
 
         Map<Long, Integer> totalPoints = previousRaces.isEmpty() || teamIds.isEmpty() ? Map.of()
@@ -214,7 +211,7 @@ public class FantasyPriceService {
 
         for (FantasyPriceTeamDTO dto : fantasyPriceTeamDTOs) {
             Long teamId = dto.getTeam().getId();
-            dto.setFantasyInfo(fantasyInfo(totalPoints.getOrDefault(teamId, 0), finishedRaces,
+            dto.setFantasyInfo(fantasyInfo(totalPoints.getOrDefault(teamId, 0),
                     previousPrices.get(teamId), dto.getPrice()));
         }
 

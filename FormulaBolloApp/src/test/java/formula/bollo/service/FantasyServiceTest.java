@@ -710,7 +710,7 @@ class FantasyOperationsTest {
         DriverDTO driverDTO = new DriverDTO(1L, "Avantifer", 2, "", seasonDTO, teamDTO);
         RaceDTO raceDTO = new RaceDTO(1L, "Francia", "", "", LocalDateTime.now(), seasonDTO, 0);
 
-        FantasyInfoDTO fantasyInfoDTO = new FantasyInfoDTO(100, 50, 2.5);
+        FantasyInfoDTO fantasyInfoDTO = new FantasyInfoDTO(100, 2.5);
         FantasyPriceDriverDTO fantasyPriceDriverDTO = new FantasyPriceDriverDTO(1L, driverDTO, raceDTO, 2000,
                 fantasyInfoDTO);
 
@@ -728,7 +728,7 @@ class FantasyOperationsTest {
         TeamDTO teamDTO = new TeamDTO(1L, "Haas", "", "", seasonDTO);
         RaceDTO raceDTO = new RaceDTO(1L, "Francia", "", "", LocalDateTime.now(), seasonDTO, 0);
 
-        FantasyInfoDTO fantasyInfoDTO = new FantasyInfoDTO(100, 50, 2.5);
+        FantasyInfoDTO fantasyInfoDTO = new FantasyInfoDTO(100, 2.5);
         FantasyPriceTeamDTO fantasyPriceDriverDTO = new FantasyPriceTeamDTO(1L, teamDTO, raceDTO, 2000,
                 fantasyInfoDTO);
 
@@ -1157,10 +1157,10 @@ class FantasyOperationsTest {
         when(fantasyPriceTeamRepository.findByRaceId(11)).thenReturn(List.of());
         when(fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceDriverDTO(3L, driverDTO, raceDTO, 1200,
-                        new FantasyInfoDTO(99, 99.0, 99.0)))));
+                        new FantasyInfoDTO(99, 99.0)))));
         when(fantasyPriceMapper.convertFantasyPriceTeamToFantasyPriceTeamDTO(anyList())).thenReturn(
                 new java.util.ArrayList<>(List.of(new FantasyPriceTeamDTO(3L, teamDTO, raceDTO, 800,
-                        new FantasyInfoDTO(99, 99.0, 99.0)))));
+                        new FantasyInfoDTO(99, 99.0)))));
         when(fantasyPriceDriverRepository.findByRaceId(10)).thenReturn(List.of(
                 new FantasyPriceDriver(1L, driver, previous, previousPrice),
                 new FantasyPriceDriver(2L, driver, previous, 2000)));
@@ -1179,16 +1179,13 @@ class FantasyOperationsTest {
         assertEquals(expectedTeamDifference, teams.getFirst().getFantasyInfo().getDifferencePrice(), 0.0001);
         assertEquals(0, drivers.getFirst().getFantasyInfo().getTotalPoints());
         assertEquals(0, teams.getFirst().getFantasyInfo().getTotalPoints());
-        assertEquals(0.0, drivers.getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
-        assertEquals(0.0, teams.getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
         verify(fantasyPriceDriverRepository).findByRaceId(10);
         verify(fantasyPriceTeamRepository).findByRaceId(10);
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 10, 0.0", "3, 10, 3.3", "3, 5, 1.7"})
-    void averagesUseTheFinishedRacesBeforeTheRequestedOneAndHandleNone(int finishedBefore, int totalPoints,
-            double expectedAverage) {
+    @CsvSource({"0, 10", "3, 10", "3, 5"})
+    void totalPointsIncludeEarlierRacesRegardlessOfFinishedCount(int finishedBefore, int totalPoints) {
         Season season = new Season(2L, "Anterior", 2, 2025);
         Team team = new Team(1L, "Haas", "", "", season);
         Driver driver = new Driver(1L, "Uno", 2, "", season, team);
@@ -1213,10 +1210,10 @@ class FantasyOperationsTest {
         when(fantasyPointsTeamRepository.findByTeamIdsAndRaceIds(List.of(1L), List.of(1L, 2L, 5L)))
                 .thenReturn(List.of(new FantasyPointsTeam(1L, team, earlier1, totalPoints)));
 
-        assertEquals(expectedAverage,
-                fantasyPriceService.getAllDriverPrices(3).getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
-        assertEquals(expectedAverage,
-                fantasyPriceService.getAllTeamPrices(3).getFirst().getFantasyInfo().getAveragePoints(), 0.0001);
+        assertEquals(totalPoints,
+                fantasyPriceService.getAllDriverPrices(3).getFirst().getFantasyInfo().getTotalPoints());
+        assertEquals(totalPoints,
+                fantasyPriceService.getAllTeamPrices(3).getFirst().getFantasyInfo().getTotalPoints());
     }
 
     @Test
@@ -1255,10 +1252,8 @@ class FantasyOperationsTest {
         FantasyInfoDTO teamInfo = fantasyPriceService.getAllTeamPrices(12).getFirst().getFantasyInfo();
 
         assertEquals(16, driverInfo.getTotalPoints());
-        assertEquals(8.0, driverInfo.getAveragePoints(), 0.0001);
         assertEquals(20.0, driverInfo.getDifferencePrice(), 0.0001); // 1000 -> 1200
         assertEquals(30, teamInfo.getTotalPoints());
-        assertEquals(15.0, teamInfo.getAveragePoints(), 0.0001);
         assertEquals(-20.0, teamInfo.getDifferencePrice(), 0.0001); // 2500 -> 2000
     }
 
@@ -1279,7 +1274,6 @@ class FantasyOperationsTest {
         FantasyInfoDTO info = fantasyPriceService.getAllDriverPrices(10).getFirst().getFantasyInfo();
 
         assertEquals(0, info.getTotalPoints());
-        assertEquals(0.0, info.getAveragePoints(), 0.0001);
         assertEquals(0.0, info.getDifferencePrice(), 0.0001);
         verify(fantasyPriceDriverRepository).findByRaceId(10); // solo sus propios precios, no los de otras carreras
         verifyNoInteractions(fantasyPointsDriverRepository);

@@ -27,11 +27,11 @@ const previous = { ...race, id: 2, name: 'Anterior', dateStart: new Date('2098-1
 
 const teamOf = (id: number, name: string) => ({ id, name, carImage: `${name}.avif`, logoImage: '', season });
 const driver = (id: number, name: string, teamName: string, price: number, points = 10, diff = 0) => ({
-  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: diff, averagePoints: 0 },
+  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: diff },
   driver: { id, name, number: id, driverImage: `${name}.webp`, season, team: teamOf(id, teamName) }
 }) as unknown as FantasyPricesDriver;
 const team = (id: number, name: string, price: number, points = 10) => ({
-  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: 0, averagePoints: 0 }, team: teamOf(id, name)
+  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: 0 }, team: teamOf(id, name)
 }) as unknown as FantasyPricesTeam;
 
 describe('FantasyTeamComponent', () => {
