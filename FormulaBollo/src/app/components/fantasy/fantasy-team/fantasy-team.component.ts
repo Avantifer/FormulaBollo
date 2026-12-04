@@ -206,9 +206,13 @@ export class FantasyTeamComponent implements OnDestroy {
     const names = this.missing().map(slot => this.slotLabel(slot));
     return names.length ? 'Faltan ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' y ' + names.at(-1) : names[0]) + '.' : '';
   });
-  readonly block = computed(() => !this.seasonBootstrap.confirmed() ? 'season' : this.electionEnabled() === null
+  private readonly blockTick = signal(0);
+  readonly block = computed(() => {
+    this.blockTick();
+    return !this.seasonBootstrap.confirmed() ? 'season' : this.electionEnabled() === null
     ? this.electionStatusError() ? 'unavailable' : 'checking'
-    : saveBlock(this.electionEnabled() === true, this.team(), this.raceSelected?.dateStart, new Date()));
+    : saveBlock(this.electionEnabled() === true, this.team(), this.raceSelected?.dateStart, new Date());
+  });
   readonly blockMessage = computed(() => {
     const block = this.block();
     if (block === 'season') return 'Es necesario confirmar la temporada actual antes de guardar.';
@@ -354,8 +358,12 @@ export class FantasyTeamComponent implements OnDestroy {
       || this.renderedSeason.number !== environment.seasonActual.number) return;
     if (!this.checkSession()) return;
     const race = this.raceSelected;
-    if (this.emailConfirmed() === false || this.saving() || !this.isLastRace() || !race
-        || saveBlock(this.electionEnabled() === true, this.team(), race.dateStart, new Date())) return;
+    if (this.emailConfirmed() === false || this.saving() || !this.isLastRace() || !race) return;
+    const block = saveBlock(this.electionEnabled() === true, this.team(), race.dateStart, new Date());
+    if (block) {
+      if (block === 'late') this.blockTick.update(tick => tick + 1);
+      return;
+    }
     const { drivers, teams } = this.team();
     this.saving.set(true);
     this.fantasyApiService.saveFantasyElection({

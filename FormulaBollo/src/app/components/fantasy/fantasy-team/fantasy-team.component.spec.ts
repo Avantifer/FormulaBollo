@@ -119,6 +119,26 @@ describe('FantasyTeamComponent', () => {
     expect(saveButton().disabled).toBeFalse();
   });
 
+  it('refreshes the deadline reason and disables saving when an untouched team expires', async () => {
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(new Date('2099-01-01T04:59:00Z'));
+      api.getElectionStatus.and.returnValue(of({ enabled: true }));
+      create(); await ready(); fillTeam();
+      const save = saveButton();
+      expect(save.disabled).toBeFalse();
+
+      jasmine.clock().mockDate(new Date('2099-01-01T05:01:00Z'));
+      press(save);
+
+      expect(api.saveFantasyElection).not.toHaveBeenCalled();
+      expect(text('#save-reason')).toContain('Demasiado tarde para guardar el equipo, el plazo son 12 horas antes de la carrera');
+      expect(save.disabled).toBeTrue();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('cannot save a draft from the old season before its view is recreated', async () => {
     await signedIn(); fillTeam();
     const original = environment.seasonActual;
