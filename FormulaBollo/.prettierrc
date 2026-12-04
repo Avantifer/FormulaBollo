@@ -14,5 +14,5 @@
   "embeddedLanguageFormatting": "auto",
   "singleAttributePerLine": false,
   "requirePragma": false,
-  "parser": "angular"
+  "overrides": [{ "files": "*.html", "options": { "parser": "angular" } }]
 }
