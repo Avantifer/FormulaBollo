@@ -63,7 +63,7 @@ test('CLI reports missing arguments, missing folders and invalid CHROME_PATH', a
 
 test('home preload uses the same responsive selection as the priority hero and only on home routes', async () => {
   const index = await readFile(new URL('../src/index.html', import.meta.url), 'utf8');
-  const preload = index.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const preload = index.match(/<script>([\s\S]*?)<\/script>/i)[1];
   for (const hostname of ['localhost', 'formulabollo.es']) {
     for (const pathname of ['/', '/home', '/races']) {
       const links = [];
