@@ -23,7 +23,7 @@ describe('ResultsComponent', () => {
   const race = new Race(17, 'Gran Premio', 'flag.png', 'circuit.png', new Date('2026-01-01T12:00:00Z'), season, 1);
   const otherRace = { ...race, id: 18, name: 'Otra carrera' };
   const driver = driverPointsFixture.driver;
-  const result = new Result(race, driver, new Position(1, 1, 25), 1, 1);
+  const result = { ...new Result(race, driver, new Position(1, 1, 25), 1, 1), points: 26 };
   const teamResult: ResultTeam = { id: 1, race, results: [result, { ...result }], totalPoints: 50, hasFastLap: true, hasPole: true };
   const penalty = new Penalty(1, race, driver, 'Contacto', { id: 1, severity: 'Leve' }, season);
   let fixture: ComponentFixture<ResultsComponent>;
@@ -78,6 +78,20 @@ describe('ResultsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  for (const tabIndex of [0, 1]) {
+    for (const points of [7, 0]) {
+      it(`paints API points ${points} without recomputing them in tab ${tabIndex}`, () => {
+        const apiResult = { ...result, points };
+        results.getAllResultsPerRacePilots.and.returnValue(of([apiResult]));
+        results.getAllResultsPerRaceTeams.and.returnValue(of([{ ...teamResult, results: [apiResult] }]));
+        render();
+        select(tabIndex);
+        const score = query('#results-panel-' + tabIndex).querySelector(tabIndex === 0 ? '.result-row .race-points' : '.driver-points');
+        expect(score?.textContent?.trim()).toBe('Puntos ' + points);
+      });
+    }
+  }
+
   for (const params of [
     { name: 'Nadie_Xyz', season: '2' },
     { name: 'Gran_Premio', season: '99' }
@@ -109,7 +123,7 @@ describe('ResultsComponent', () => {
 
   it('renders all three drivers in the team race breakdown', () => {
     const scoring = [25, 18, 15].map((points, index) => ({
-      ...result, fastlap: 0, pole: 0,
+      ...result, fastlap: 0, pole: 0, points,
       driver: { ...driver, id: index + 1, name: 'Scorer ' + index },
       position: new Position(index + 1, index + 1, points)
     }));
@@ -293,21 +307,21 @@ describe('ResultsComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/results', 'Otra_carrera', 2], { replaceUrl: true });
   });
 
-  for (const { position, fastlap, expected } of [
-    { position: new Position(1, 1, 25), fastlap: 1, expected: '26' },
-    { position: new Position(1, 1, 25), fastlap: 0, expected: '25' },
-    { position: new Position(6, 6, 8), fastlap: 1, expected: '9' },
-    { position: null, fastlap: 1, expected: 'DNF +1' },
-    { position: null, fastlap: 0, expected: 'DNF' },
-    { position: new Position(1, 1, 25), fastlap: null, expected: '25' },
-    { position: new Position(1, 1, 25), fastlap: undefined, expected: '25' }
+  for (const { position, fastlap, points, expected } of [
+    { position: new Position(1, 1, 25), fastlap: 1, points: 26, expected: '26' },
+    { position: new Position(1, 1, 25), fastlap: 0, points: 25, expected: '25' },
+    { position: new Position(6, 6, 8), fastlap: 1, points: 9, expected: '9' },
+    { position: null, fastlap: 1, points: 1, expected: 'DNF +1' },
+    { position: null, fastlap: 0, points: 0, expected: 'DNF' },
+    { position: new Position(1, 1, 25), fastlap: null, points: 25, expected: '25' },
+    { position: new Position(1, 1, 25), fastlap: undefined, points: 25, expected: '25' }
   ]) {
     it('renders race points ' + expected + ' for position ' + (position?.positionNumber ?? 'DNF') + ' and fastlap ' + fastlap, () => {
-      const raceResult = { ...result, position, fastlap } as Result;
+      const raceResult = { ...result, position, fastlap, points } as Result;
       results.getAllResultsPerRacePilots.and.returnValue(of([raceResult]));
       render();
       expect(query('.result-row .race-points').textContent!.trim()).toBe('Puntos ' + expected);
-      expect(raceResult).toEqual({ ...result, position, fastlap } as Result);
+      expect(raceResult).toEqual({ ...result, position, fastlap, points } as Result);
     });
   }
 
@@ -315,8 +329,8 @@ describe('ResultsComponent', () => {
     for (const fastlap of [0, 1]) {
       for (const dnfSlot of [0, 1]) {
         it(`shows ${fastlap ? 'DNF +1' : 'DNF'} in tab ${tabIndex}, driver slot ${dnfSlot}, agreeing with team points`, () => {
-          const finisher = { ...result, pole: 0, fastlap: 0 };
-          const dnf = { ...result, driver: { ...driver, id: 2, name: 'Retired driver' }, position: null, pole: 0, fastlap };
+          const finisher = { ...result, pole: 0, fastlap: 0, points: 25 };
+          const dnf = { ...result, driver: { ...driver, id: 2, name: 'Retired driver' }, position: null, pole: 0, fastlap, points: fastlap };
           const entries = dnfSlot === 0 ? [dnf, finisher] : [finisher, dnf];
           results.getAllResultsPerRacePilots.and.returnValue(of(entries));
           results.getAllResultsPerRaceTeams.and.returnValue(of([
@@ -456,10 +470,10 @@ describe('ResultsComponent', () => {
 
   it('renders every team result with photos, driver links, numbers and race points', () => {
     const pair = [
-      { ...result, fastlap: 0 },
-      { ...result, driver: { ...driver, id: 2, name: 'Segundo piloto' }, position: new Position(10, 10, 0), fastlap: 1 }
+      { ...result, fastlap: 0, points: 25 },
+      { ...result, driver: { ...driver, id: 2, name: 'Segundo piloto' }, position: new Position(10, 10, 0), fastlap: 1, points: 1 }
     ];
-    const third = { ...result, driver: { ...driver, id: 3, name: 'Tercer piloto' }, position: new Position(3, 3, 999), fastlap: 0 };
+    const third = { ...result, driver: { ...driver, id: 3, name: 'Tercer piloto' }, position: new Position(3, 3, 999), fastlap: 0, points: 999 };
     const apiTeam = { ...teamResult, totalPoints: 73, results: [...pair, third] };
     results.getAllResultsPerRaceTeams.and.returnValue(of([apiTeam]));
     render();
@@ -482,8 +496,8 @@ describe('ResultsComponent', () => {
   });
 
   it('shows zero points and DNF with a dash and dashed pilot cells without changing team points', () => {
-    const zero = { ...result, position: new Position(15, 15, 0), fastlap: 0 };
-    const dnf = { ...result, position: null, fastlap: 1 };
+    const zero = { ...result, position: new Position(15, 15, 0), fastlap: 0, points: 0 };
+    const dnf = { ...result, position: null, fastlap: 1, points: 1 };
     results.getAllResultsPerRaceTeams.and.returnValue(of([
       { ...teamResult, totalPoints: 0, results: [zero, dnf] },
       { ...teamResult, id: 2, totalPoints: 1, results: [dnf, dnf] }

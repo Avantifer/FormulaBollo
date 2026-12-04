@@ -67,7 +67,7 @@ const driver = driverPointsFixture.driver;
 const team = driver.team;
 const race = new Race(17, 'Gran Premio', 'flag.png', 'circuit.png', new Date('2026-01-01T12:00:00Z'), historical, 1);
 const otherRace = { ...race, id: 18, name: 'Otra carrera' };
-const result = new Result(race, driver, new Position(1, 1, 25), 1, 1);
+const result = { ...new Result(race, driver, new Position(1, 1, 25), 1, 1), points: 26 };
 const resultTeam = { id: 1, race, results: [result, { ...result }], totalPoints: 50, hasFastLap: true, hasPole: true };
 
 function seasonSelector(fixture: ViewFixture): SelectSeasonsComponent {

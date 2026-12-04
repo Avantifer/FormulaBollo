@@ -9,9 +9,9 @@ import {
 
 const M = 1_000_000;
 const driver = (id: number, name: string, price: number, points = 10, diff = 0) =>
-  ({ id, driver: { id, name }, price, fantasyInfo: { totalPoints: points, differencePrice: diff, averagePoints: 0 } }) as unknown as FantasyPricesDriver;
+  ({ id, driver: { id, name }, price, fantasyInfo: { totalPoints: points, differencePrice: diff } }) as unknown as FantasyPricesDriver;
 const team = (id: number, name: string, price: number, points = 10) =>
-  ({ id, team: { id, name }, price, fantasyInfo: { totalPoints: points, differencePrice: 0, averagePoints: 0 } }) as unknown as FantasyPricesTeam;
+  ({ id, team: { id, name }, price, fantasyInfo: { totalPoints: points, differencePrice: 0 } }) as unknown as FantasyPricesTeam;
 
 describe('Fantasy team helpers', () => {
   beforeAll(() => console.info('Race time tests browser zone:', Intl.DateTimeFormat().resolvedOptions().timeZone,

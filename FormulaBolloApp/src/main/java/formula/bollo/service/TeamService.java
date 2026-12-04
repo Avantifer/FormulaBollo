@@ -1,12 +1,10 @@
 package formula.bollo.service;
 
-import formula.bollo.utils.StatsMerge;
 import formula.bollo.utils.ResultPoints;
 
 import formula.bollo.utils.ChampionshipOrder;
 import formula.bollo.utils.ChampionshipOrder.Score;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -39,7 +37,6 @@ import formula.bollo.repository.ConstructorRepository;
 import formula.bollo.repository.DriverRepository;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
-import formula.bollo.repository.TeamRepository;
 
 @Service
 public class TeamService {
@@ -47,7 +44,6 @@ public class TeamService {
     private SprintRepository sprintRepository;
     private DriverRepository driverRepository;
     private ConstructorRepository constructorRepository;
-    private TeamRepository teamRepository;
 
     private TeamMapper teamMapper;
     private DriverMapper driverMapper;
@@ -60,7 +56,6 @@ public class TeamService {
             SprintRepository sprintRepository,
             DriverRepository driverRepository,
             ConstructorRepository constructorRepository,
-            TeamRepository teamRepository,
             TeamMapper teamMapper,
             DriverMapper driverMapper,
             ResultMapper resultMapper,
@@ -69,7 +64,6 @@ public class TeamService {
         this.sprintRepository = sprintRepository;
         this.driverRepository = driverRepository;
         this.constructorRepository = constructorRepository;
-        this.teamRepository = teamRepository;
         this.teamMapper = teamMapper;
         this.driverMapper = driverMapper;
         this.resultMapper = resultMapper;
@@ -161,8 +155,7 @@ public class TeamService {
         List<Sprint> sprints = sprintsByDriver.getOrDefault(driver.getId(), Collections.emptyList());
 
         return sprints.stream()
-                .filter(sprint -> sprint.getPosition() != null)
-                .mapToInt(sprint -> sprint.getPosition().getPoints())
+                .mapToInt(ResultPoints::calculate)
                 .sum();
     }
 
@@ -225,26 +218,35 @@ public class TeamService {
         return buildInfo(teams.getLast(), constructors, driverInfo, results);
     }
 
-    /** One DTO per team, in input order, with all database reads performed in bulk. */
-    public List<TeamInfoDTO> getAllInfoTeams(List<Team> teams) {
+    /** Contadores por nombre de equipo y puntos de cada registro (por id de equipo). */
+    record Totals(List<TeamInfoDTO> byName, Map<Long, Integer> pointsByTeamId) { }
+
+    /**
+     * Los contadores de la ficha para cada nombre de equipo, en el orden de entrada y con las
+     * lecturas en bloque. El equipo publicado es el último registro de cada nombre.
+     */
+    Totals totalsByName(List<Team> teams) {
         if (teams.isEmpty())
-            return List.of();
+            return new Totals(List.of(), Map.of());
 
-        List<Long> teamIds = teams.stream().map(Team::getId).toList();
-        // Fetch seasons separately so joins cannot change the original team ordering.
-        Map<Long, Team> loadedTeams = this.teamRepository.findWithSeasonByIdIn(teamIds).stream()
-                .collect(Collectors.toMap(Team::getId, team -> team));
-        Map<Long, Integer> constructors = countConstructors(teamIds);
-        List<Driver> drivers = this.driverRepository.findByTeamIdIn(teamIds);
-        List<Result> results = drivers.isEmpty() ? List.of() : this.resultRepository.findForTeamInfoByDriverIds(
-                drivers.stream().map(Driver::getId).toList());
-        Map<Long, DriverInfoDTO> driverInfoByTeam = this.driverService.getAllInfoDriversByTeam(drivers, results);
-        Map<Long, List<Result>> resultsByTeam = results.stream()
-                .collect(Collectors.groupingBy(result -> result.getDriver().getTeam().getId()));
+        List<Driver> drivers = this.driverRepository.findByTeamIdIn(teams.stream().map(Team::getId).toList());
+        DriverService.Rows rows = this.driverService.loadRows(drivers);
+        Map<Long, List<Driver>> driversByTeam = drivers.stream()
+                .collect(Collectors.groupingBy(driver -> driver.getTeam().getId()));
+        Map<Long, Integer> points = new HashMap<>();
+        driversByTeam.forEach((teamId, teamDrivers) -> points.put(teamId,
+                this.driverService.counters(teamDrivers, rows).getTotalPoints()));
 
-        return teams.stream().map(team -> buildInfo(loadedTeams.get(team.getId()),
-                constructors.getOrDefault(team.getId(), 0), driverInfoByTeam.get(team.getId()),
-                resultsByTeam.getOrDefault(team.getId(), List.of()))).toList();
+        List<TeamInfoDTO> byName = teams.stream()
+                .collect(Collectors.groupingBy(Team::getName, LinkedHashMap::new, Collectors.toList()))
+                .values().stream().map(records -> {
+                    TeamDTO teamDTO = this.teamMapper.teamToTeamDTO(records.getLast());
+                    List<Driver> members = records.stream()
+                            .flatMap(team -> driversByTeam.getOrDefault(team.getId(), List.of()).stream()).toList();
+                    return members.isEmpty() ? new TeamInfoDTO(teamDTO, 0)
+                            : new TeamInfoDTO(teamDTO, 0, this.driverService.counters(members, rows), null);
+                }).toList();
+        return new Totals(byName, points);
     }
 
     private Map<Long, Integer> countConstructors(List<Long> teamIds) {
@@ -319,59 +321,6 @@ public class TeamService {
     }
 
     /**
-     * Sums the statistics of duplicate teams based on their names in the provided
-     * list of TeamInfoDTO objects.
-     * 
-     * @param teamsInfoDTO a list of TeamInfoDTO objects containing team statistics
-     * @return a list of TeamInfoDTO objects with duplicate teams' statistics summed
-     */
-    public List<TeamInfoDTO> sumDuplicates(List<TeamInfoDTO> teamsInfoDTO) {
-        Map<String, TeamInfoDTO> resultMap = new LinkedHashMap<>();
-
-        for (TeamInfoDTO teamInfo : teamsInfoDTO) {
-            String teamName = teamInfo.getTeam().getName();
-
-            resultMap.merge(teamName, teamInfo, (existingTeamInfo, newTeamInfo) -> {
-                // La media y las últimas carreras se calculan antes de sumar los contadores.
-                existingTeamInfo.setAveragePosition(StatsMerge.weightedAverage(existingTeamInfo.getAveragePosition(),
-                        existingTeamInfo.getRacesFinished(), newTeamInfo.getAveragePosition(),
-                        newTeamInfo.getRacesFinished()));
-                existingTeamInfo.setLast5Results(
-                        latestRaces(existingTeamInfo.getLast5Results(), newTeamInfo.getLast5Results()));
-                existingTeamInfo.setTeam(newTeamInfo.getTeam());
-                existingTeamInfo.setPoles(existingTeamInfo.getPoles() + newTeamInfo.getPoles());
-                existingTeamInfo.setFastlaps(existingTeamInfo.getFastlaps() + newTeamInfo.getFastlaps());
-                existingTeamInfo.setRacesFinished(existingTeamInfo.getRacesFinished() + newTeamInfo.getRacesFinished());
-                existingTeamInfo.setTotalPoints(existingTeamInfo.getTotalPoints() + newTeamInfo.getTotalPoints());
-                existingTeamInfo.setConstructors(existingTeamInfo.getConstructors() + newTeamInfo.getConstructors());
-                existingTeamInfo.setPenalties(existingTeamInfo.getPenalties() + newTeamInfo.getPenalties());
-                existingTeamInfo.setBestPosition(
-                        StatsMerge.bestPosition(existingTeamInfo.getBestPosition(), newTeamInfo.getBestPosition()));
-                existingTeamInfo.setVictories(existingTeamInfo.getVictories() + newTeamInfo.getVictories());
-                existingTeamInfo.setPodiums(existingTeamInfo.getPodiums() + newTeamInfo.getPodiums());
-
-                return existingTeamInfo;
-            });
-        }
-
-        return new ArrayList<>(resultMap.values());
-    }
-
-    /** Las 5 carreras más recientes de la unión de dos listas ya agrupadas por carrera (más reciente primero). */
-    private static List<ResultTeamDTO> latestRaces(List<ResultTeamDTO> first, List<ResultTeamDTO> second) {
-        List<ResultTeamDTO> all = new ArrayList<>();
-        if (first != null)
-            all.addAll(first);
-        if (second != null)
-            all.addAll(second);
-        return all.stream()
-                .sorted(Comparator.comparing((ResultTeamDTO race) -> race.getRace().getDateStart(),
-                        Comparator.reverseOrder()))
-                .limit(5)
-                .toList();
-    }
-
-    /**
      * Calcula los cambios de posición de cada equipo en el ranking general tras una
      * carrera específica.
      *
@@ -392,7 +341,7 @@ public class TeamService {
 
         lastSprints.forEach(sprint -> {
             Long teamId = sprint.getDriver().getTeam().getId();
-            int points = sprint.getPosition() != null ? sprint.getPosition().getPoints() : 0;
+            int points = ResultPoints.calculate(sprint);
             pointsToReduce.merge(teamId, points, Integer::sum);
         });
 

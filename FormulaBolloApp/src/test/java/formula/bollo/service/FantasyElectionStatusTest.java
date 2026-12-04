@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import formula.bollo.controller.FantasyController;
 import formula.bollo.mapper.TeamMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
+import formula.bollo.mapper.FantasyPointsMapper;
 import formula.bollo.mapper.FantasyElectionMapper;
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.AccountMapper;
@@ -33,6 +34,7 @@ class FantasyElectionStatusTest {
             .withUserConfiguration(FantasyClasificationService.class, FantasyPriceService.class, FantasyElectionService.class)
             .withBean(AccountRepository.class, () -> mock(AccountRepository.class))
             .withBean(RaceRepository.class, () -> mock(RaceRepository.class))
+            .withBean(RaceService.class, () -> mock(RaceService.class))
             .withBean(ResultRepository.class, () -> mock(ResultRepository.class))
             .withBean(FantasyElectionRepository.class, () -> mock(FantasyElectionRepository.class))
             .withBean(FantasyPriceDriverRepository.class, () -> mock(FantasyPriceDriverRepository.class))
@@ -41,6 +43,8 @@ class FantasyElectionStatusTest {
             .withBean(FantasyPointsTeamRepository.class, () -> mock(FantasyPointsTeamRepository.class))
             .withBean(FantasyElectionMapper.class, () -> mock(FantasyElectionMapper.class))
             .withBean(FantasyPriceMapper.class, () -> mock(FantasyPriceMapper.class))
+            .withBean(FantasyPointsMapper.class,
+                    () -> mock(FantasyPointsMapper.class))
             .withBean(AccountMapper.class, () -> mock(AccountMapper.class))
             .withBean(DriverMapper.class, () -> mock(DriverMapper.class))
             .withBean(TeamMapper.class, () -> mock(TeamMapper.class))
@@ -86,8 +90,7 @@ class FantasyElectionStatusTest {
     @ValueSource(booleans = {false, true})
     void publicEndpointReflectsServiceConfiguration(boolean enabled) {
         context.withPropertyValues("fantasy.election.enabled=" + enabled).run(ctx -> {
-            FantasyController controller = new FantasyController(null, null, null, null, null, null,
-                    ctx.getBean(FantasyClasificationService.class), ctx.getBean(FantasyPriceService.class),
+            FantasyController controller = new FantasyController(ctx.getBean(FantasyClasificationService.class), ctx.getBean(FantasyPriceService.class),
                     ctx.getBean(FantasyElectionService.class));
             MockMvcBuilders.standaloneSetup(controller).build().perform(get("/fantasy/electionStatus"))
                     .andExpect(status().isOk())

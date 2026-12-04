@@ -35,6 +35,7 @@ describe('DriversInfoComponent', () => {
       },
       driver: driverPointsFixture.driver,
       position: { id: position, positionNumber: position, points: [8, 25, 25, 18, 18][index] },
+      points: [8, 26, 25, 19, 18][index],
       fastlap: index % 2, pole: 1 - index % 2
     })) as DriverInfo['last5Results']
   };
@@ -329,7 +330,7 @@ describe('DriversInfoComponent', () => {
         expect(badge.classList.contains('text-podium-' + podium)).toBe(index + 1 === podium);
       }
       expect(badge.classList.contains('bg-accent')).toBeFalse();
-      expect(row.querySelector('.race-points')?.textContent).toBe('Puntos +' + ((result.position?.points ?? 0) + (result.fastlap ?? 0)));
+      expect(row.querySelector('.race-points')?.textContent).toBe('Puntos +' + result.points);
       expect(row.querySelector('.timeline-dot')?.classList.contains('bg-Ferrari')).toBeTrue();
       const link = row.querySelector<HTMLAnchorElement>('a.results-link')!;
       expect(link.tagName).toBe('A');
@@ -339,18 +340,26 @@ describe('DriversInfoComponent', () => {
   });
 
   for (const testCase of [
-    { position: { id: 1, positionNumber: 1, points: 25 }, fastlap: 1, expected: '+26' },
-    { position: { id: 1, positionNumber: 1, points: 25 }, fastlap: 0, expected: '+25' },
-    { position: { id: 6, positionNumber: 6, points: 8 }, fastlap: 1, expected: '+9' },
-    { position: null, fastlap: 1, expected: '+1' },
-    { position: { id: 1, positionNumber: 1, points: null! }, fastlap: 1, expected: '+1' },
-    { position: { id: 1, positionNumber: 1, points: 25 }, fastlap: null!, expected: '+25' }
+    { position: { id: 1, positionNumber: 1, points: 25 }, fastlap: 1, points: 26, expected: '+26' },
+    { position: { id: 1, positionNumber: 1, points: 25 }, fastlap: 0, points: 25, expected: '+25' },
+    { position: { id: 6, positionNumber: 6, points: 8 }, fastlap: 1, points: 9, expected: '+9' },
+    { position: null, fastlap: 1, points: 1, expected: '+1' },
+    { position: null, fastlap: 0, points: 0, expected: '+0' },
+    { position: { id: 1, positionNumber: 1, points: null! }, fastlap: 1, points: 1, expected: '+1' },
+    { position: { id: 1, positionNumber: 1, points: 25 }, fastlap: null!, points: 25, expected: '+25' }
   ]) {
     it('renders race points ' + JSON.stringify(testCase), () => {
-      render({ ...info, last5Results: [{ ...info.last5Results[0], position: testCase.position, fastlap: testCase.fastlap }] });
+      render({ ...info, last5Results: [{ ...info.last5Results[0], position: testCase.position, fastlap: testCase.fastlap, points: testCase.points }] });
       const points: HTMLElement = fixture.nativeElement.querySelector('.race-points');
       expect(points.textContent).toBe('Puntos ' + testCase.expected);
       expect(points.querySelector('.sr-only')?.textContent).toBe('Puntos ');
+    });
+  }
+
+  for (const points of [7, 0]) {
+    it(`paints API race points ${points} without recomputing them`, () => {
+      render({ ...info, last5Results: [{ ...info.last5Results[0], points }] });
+      expect(fixture.nativeElement.querySelector('.race-points').textContent).toBe('Puntos +' + points);
     });
   }
 
@@ -820,7 +829,7 @@ describe('DriversInfoComponent team history and classification', () => {
         driver: { ...info.driver, team: transferHistory[2].team },
         last5Results: [{
           race: { id: 1, name: 'Carrera', flagImage: 'flag.png', dateStart: new Date(), season: transferHistory[2].season },
-          position: { positionNumber: 1, points: 25 }, pole: 0, fastlap: 0
+          position: { positionNumber: 1, points: 25 }, pole: 0, fastlap: 0, points: 25
         }] as DriverInfo['last5Results']
       };
       infoRequest.and.returnValue(of(transferredInfo));

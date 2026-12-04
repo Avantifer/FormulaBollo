@@ -277,6 +277,16 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   carrera llevan además su nombre). No afecta al backend.
 - CI: `.github/workflows/ci.yml` ejecuta los tests del backend (con H2, sin Docker) y del frontend, y compila el
   frontend, en cada PR. Los tests de repositorio usan H2 y no sustituyen a la prueba con MariaDB real del paso 4.
+- **Puntos ya calculados y campos retirados (backend y frontend a la vez).** Cada resultado de carrera llega con
+  `points` (posición más vuelta rápida) y la web solo lo pinta: un frontend nuevo con un backend antiguo enseñaría 0
+  puntos. `CACHE_SCHEMA` sube a 3 y cada navegador descarta las respuestas que tenía guardadas. Se retiran
+  `winStreak` y `currentPodiumStreak` de `GET /statistics/overview` y `averagePoints` de los precios Fantasy
+  (`fantasyInfo`); la web no los pintaba.
+- **Listas y respuestas que cambian.** El overview y las fichas usan el mismo cálculo; las cifras publicadas no
+  cambian. `GET /fantasy/driverPrice`, `driverPoints`, `teamPrice` y `teamPoints` salen en orden de calendario y solo
+  con carreras de la temporada del piloto o escudería. Borrar o cerrar una carrera de otra temporada responde `409`
+  «Solo se pueden modificar carreras de la temporada actual». Publica versión (`POST /cache/update`, §3) después de
+  desplegar.
 
 ## 2c. Endurecimiento de producción (auditoría)
 

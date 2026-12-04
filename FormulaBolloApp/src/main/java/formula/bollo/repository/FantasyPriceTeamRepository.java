@@ -3,6 +3,7 @@ package formula.bollo.repository;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -19,6 +20,7 @@ public interface FantasyPriceTeamRepository extends JpaRepository<FantasyPriceTe
     @Query(value = "SELECT fpt FROM FantasyPriceTeam fpt WHERE fpt.race.id = :raceId")
     List<FantasyPriceTeam> findByRaceId(int raceId);
 
+    @EntityGraph(attributePaths = {"team.season", "race.season"})
     @Query("SELECT fpt FROM FantasyPriceTeam fpt WHERE fpt.team.id = :teamId")
     List<FantasyPriceTeam> findByTeamId(int teamId);
 }

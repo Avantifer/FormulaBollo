@@ -38,7 +38,4 @@ export class UtilsService {
     return pointsFirst + pointsSecond;
   }
 
-  public isNegative(n: number): boolean {
-    return n < 0;
-  }
 }

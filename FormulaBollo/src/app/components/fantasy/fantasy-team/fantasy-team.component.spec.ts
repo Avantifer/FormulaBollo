@@ -27,11 +27,11 @@ const previous = { ...race, id: 2, name: 'Anterior', dateStart: new Date('2098-1
 
 const teamOf = (id: number, name: string) => ({ id, name, carImage: `${name}.avif`, logoImage: '', season });
 const driver = (id: number, name: string, teamName: string, price: number, points = 10, diff = 0) => ({
-  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: diff, averagePoints: 0 },
+  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: diff },
   driver: { id, name, number: id, driverImage: `${name}.webp`, season, team: teamOf(id, teamName) }
 }) as unknown as FantasyPricesDriver;
 const team = (id: number, name: string, price: number, points = 10) => ({
-  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: 0, averagePoints: 0 }, team: teamOf(id, name)
+  id, race, price, fantasyInfo: { totalPoints: points, differencePrice: 0 }, team: teamOf(id, name)
 }) as unknown as FantasyPricesTeam;
 
 describe('FantasyTeamComponent', () => {
@@ -117,6 +117,26 @@ describe('FantasyTeamComponent', () => {
     seasonConfirmed.set(true);
     await ready();
     expect(saveButton().disabled).toBeFalse();
+  });
+
+  it('refreshes the deadline reason and disables saving when an untouched team expires', async () => {
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(new Date('2099-01-01T04:59:00Z'));
+      api.getElectionStatus.and.returnValue(of({ enabled: true }));
+      create(); await ready(); fillTeam();
+      const save = saveButton();
+      expect(save.disabled).toBeFalse();
+
+      jasmine.clock().mockDate(new Date('2099-01-01T05:01:00Z'));
+      press(save);
+
+      expect(api.saveFantasyElection).not.toHaveBeenCalled();
+      expect(text('#save-reason')).toContain('Demasiado tarde para guardar el equipo, el plazo son 12 horas antes de la carrera');
+      expect(save.disabled).toBeTrue();
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
   it('cannot save a draft from the old season before its view is recreated', async () => {

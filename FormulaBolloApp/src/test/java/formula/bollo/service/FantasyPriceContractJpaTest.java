@@ -65,13 +65,15 @@ import jakarta.persistence.EntityManager;
         "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({FantasyController.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyPointsService.class, FantasyElectionService.class, CacheService.class, CacheNotifier.class,
+@Import({RaceService.class, FantasyController.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyPointsService.class, FantasyElectionService.class, CacheService.class, CacheNotifier.class,
         CacheVersionInterceptor.class, CacheVersionWebConfig.class, CacheConfig.class,
         FantasyPriceContractJpaTest.Config.class})
 @Isolated
 class FantasyPriceContractJpaTest {
     @TestConfiguration
     static class Config {
+        @Bean RaceMapper raceMapper() { return Mappers.getMapper(RaceMapper.class); }
+        @Bean SeasonMapper seasonMapper() { return Mappers.getMapper(SeasonMapper.class); }
         @Bean Clock clock() { return Clock.fixed(Instant.parse("2025-01-01T00:00:00Z"), ZoneOffset.UTC); }
         @Bean CacheManager cacheManager() { return new ConcurrentMapCacheManager(Constants.CACHE_STATS); }
         @Bean CacheWebSocketHandler socket() { return mock(CacheWebSocketHandler.class); }

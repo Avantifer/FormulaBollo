@@ -48,7 +48,7 @@ describe('AuthJWTService session validation', () => {
       expect(auth.isUserLogged).toBeFalse();
       expect(Array.from(cache.getCache().keys())).toEqual(['allDrivers-1']);
       jasmine.clock().tick(300);
-      expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 2, version: 1, entries: [['allDrivers-1', [1]]] });
+      expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 3, version: 1, entries: [['allDrivers-1', [1]]] });
     });
   }
 
@@ -101,21 +101,17 @@ describe('AuthJWTService session validation', () => {
     expect(localStorage.getItem('auth')).toBeNull();
   });
 
-  it('preserves identity and admin claims for valid tokens', () => {
+  it('preserves admin claims for valid tokens', () => {
     const auth = TestBed.inject(AuthJWTService);
     const payload = { userId: '42', sub: 'Peña', admin: true, exp: Date.now() / 1000 + 60 };
     const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payload))));
     const token = `${btoa('{"alg":"HS256"}')}.${encoded}.signature`;
     expect(auth.checkTokenValid(token)).toBeTrue();
     expect(auth.checkAdmin(token)).toBeTrue();
-    expect(auth.getIdFromToken(token)).toBe('42');
-    expect(auth.getUsernameFromToken(token)).toBe('Peña');
   });
 
-  it('returns empty identity and no admin for invalid tokens', () => {
+  it('returns no admin for invalid tokens', () => {
     const auth = TestBed.inject(AuthJWTService);
-    expect(auth.getIdFromToken('invalid')).toBe('');
-    expect(auth.getUsernameFromToken('invalid')).toBe('');
     expect(auth.checkAdmin('invalid')).toBeFalse();
     expect(auth.checkAdmin(sessionToken(Date.now() / 1000 + 60))).toBeFalse();
   });

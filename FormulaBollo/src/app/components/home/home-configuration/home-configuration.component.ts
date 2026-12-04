@@ -7,7 +7,6 @@ import { environment } from '../../../../environments/environment';
 import { ERROR_CONFIGURATION_FETCH } from '../../../constants';
 import { SkeletonModule } from 'primeng/skeleton';
 
-import { ImageService } from '../../../../shared/services/image.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { UtilsService } from '../../../../shared/services/utils.service';
 import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';
@@ -25,7 +24,6 @@ export class HomeConfigurationComponent {
   private readonly cache = inject(CacheService);
   private readonly configurationApiService: ConfigurationApiService = inject(ConfigurationApiService);
   private readonly utilsService: UtilsService = inject(UtilsService);
-  protected readonly imageService: ImageService = inject(ImageService);
   protected readonly loading = signal(true);
 
   protected configurations: Signal<Configuration[]> = toSignal(

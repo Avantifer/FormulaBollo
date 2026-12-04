@@ -2,6 +2,7 @@ package formula.bollo.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.aMapWithSize;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -45,13 +46,15 @@ import jakarta.persistence.EntityManager;
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa",
         "spring.datasource.password=", "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never",
-        "spring.jpa.open-in-view=false", "fantasy.election.enabled=true"
+        "spring.jpa.open-in-view=false", "fantasy.election.enabled=true",
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=OFF"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Execution(ExecutionMode.SAME_THREAD)
 @Import({PenaltyController.class, FantasyController.class, SeasonController.class, TeamController.class,
-        RaceController.class, ResultController.class, PenaltySeverityController.class, CacheController.class,
+        RaceController.class, ResultController.class, DriverController.class, PenaltySeverityController.class, CacheController.class,
         PenaltyService.class, FantasyElectionService.class, FantasyPriceService.class, FantasyClasificationService.class,
         TeamService.class, DriverService.class, RaceService.class, ResultService.class, CacheService.class,
         StatisticsRequestValidator.class, GetJsonContractJpaTest.Config.class})
@@ -64,6 +67,7 @@ class GetJsonContractJpaTest {
     @Autowired TeamController teams;
     @Autowired RaceController races;
     @Autowired ResultController results;
+    @Autowired DriverController drivers;
     @Autowired PenaltySeverityController severities;
     @Autowired CacheController cache;
     MockMvc mvc;
@@ -111,7 +115,7 @@ class GetJsonContractJpaTest {
             severityId = severity.getId();
         });
         // No surrounding test transaction and no OpenEntityManagerInViewFilter: lazy mapping belongs to the controllers.
-        mvc = MockMvcBuilders.standaloneSetup(penalties, fantasy, seasons, teams, races, results, severities, cache).build();
+        mvc = MockMvcBuilders.standaloneSetup(penalties, fantasy, seasons, teams, races, results, drivers, severities, cache).build();
     }
 
     @ParameterizedTest(name = "GET {0} matches the frontend JSON model")
@@ -123,7 +127,8 @@ class GetJsonContractJpaTest {
             "/seasons/all", "/seasons/actual", "/seasons/byTeamName", "/seasons/byDriverName", "/seasons/fantasy",
             "/teams/all", "/teams/withDrivers", "/teams/infoTeamByName",
             "/races/all", "/races/allFinishedAndActual", "/races/actual",
-            "/results/totalPerDriver", "/penaltiesSeverity/all", "/cache/current"
+            "/results/totalPerDriver", "/results/raceByPilots", "/results/raceByTeams",
+            "/drivers/infoDriverByName", "/penaltiesSeverity/all", "/cache/current"
     })
     void getSerializesSeededDataWithTheFieldsReadByTheFrontend(String path) throws Exception {
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
@@ -184,10 +189,14 @@ class GetJsonContractJpaTest {
                 response.andExpect(jsonPath("$[0].race.id").value(nextRaceId.intValue()))
                         .andExpect(jsonPath("$[0].price").value(drivers ? 6_000_000 : 11_000_000));
                 response.andExpect(jsonPath("$[0].fantasyInfo.totalPoints").value(drivers ? 12 : 8))
-                        .andExpect(jsonPath("$[0].fantasyInfo.averagePoints").value(drivers ? 12.0 : 8.0))
+                        .andExpect(jsonPath("$[0].fantasyInfo.averagePoints").doesNotExist())
                         .andExpect(jsonPath("$[0].fantasyInfo.differencePrice").value(drivers ? 20.0 : 10.0));
             } else if (!prices) response.andExpect(jsonPath("$[0].points").value(drivers ? 12 : 8));
-            else fields(response, "$[0].fantasyInfo", "totalPoints", "averagePoints", "differencePrice");
+            if (prices) {
+                fields(response, "$[0].fantasyInfo", "totalPoints", "differencePrice");
+                response.andExpect(jsonPath("$[0].fantasyInfo", aMapWithSize(2)))
+                        .andExpect(jsonPath("$[0].fantasyInfo.averagePoints").doesNotExist());
+            }
         } else if (path.startsWith("/seasons/")) {
             String base = path.endsWith("/actual") ? "$" : "$[0]";
             if (!path.endsWith("/actual")) response.andExpect(jsonPath("$", hasSize(1)));
@@ -210,7 +219,9 @@ class GetJsonContractJpaTest {
             fields(response, "$.last5Results[0]", "hasFastLap", "hasPole");
             race(response, "$.last5Results[0].race");
             driver(response, "$.last5Results[0].results[0].driver");
-            fields(response, "$.last5Results[0].results[0]", "pole", "fastlap");
+            fields(response, "$.last5Results[0].results[0]", "pole", "fastlap", "points");
+            response.andExpect(jsonPath("$.last5Results[0].results[?(@.driver.name == 'Ana')].points",
+                    org.hamcrest.Matchers.contains(26)));
             // The frontend explicitly permits null positions for a team with no classified results.
             ResultActions empty = mvc.perform(get(path).param("season", String.valueOf(Constants.ACTUAL_SEASON))
                     .param("teamName", "Unclassified")).andExpect(status().isOk());
@@ -219,6 +230,16 @@ class GetJsonContractJpaTest {
                     .andExpect(jsonPath("$.bestPosition").value(org.hamcrest.Matchers.nullValue()))
                     .andExpect(jsonPath("$.averagePosition").hasJsonPath())
                     .andExpect(jsonPath("$.averagePosition").value(org.hamcrest.Matchers.nullValue()));
+        } else if (path.equals("/drivers/infoDriverByName")) {
+            response.andExpect(jsonPath("$.totalPoints").value(26))
+                    .andExpect(jsonPath("$.last5Results[0].points").value(26));
+            fields(response, "$.last5Results[0]", "pole", "fastlap", "position");
+        } else if (path.equals("/results/raceByPilots") || path.equals("/results/raceByTeams")) {
+            String rows = path.endsWith("raceByTeams") ? "$[0].results" : "$";
+            response.andExpect(jsonPath(rows, hasSize(2)))
+                    .andExpect(jsonPath(rows + "[0].points").value(26))
+                    .andExpect(jsonPath(rows + "[1].points").value(0));
+            fields(response, rows + "[0]", "id", "race", "driver", "position", "fastlap", "pole");
         } else if (path.equals("/teams/all")) {
             response.andExpect(jsonPath("$", hasSize(2)));
             team(response, "$[0]");
@@ -239,6 +260,51 @@ class GetJsonContractJpaTest {
             response.andExpect(content().string("7"));
         }
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driverPrice", "driverPoints", "teamPrice", "teamPoints"})
+    void fantasyHistoryUsesSubjectSeasonAndCalendarOrder(String route) throws Exception {
+        List<Long> expected = new TransactionTemplate(transactions).execute(status -> {
+            Driver driver = em.find(Driver.class, driverId);
+            Team team = em.find(Team.class, teamId);
+            Race race = em.find(Race.class, raceId);
+            Race next = em.find(Race.class, nextRaceId);
+            Race early = persist(new Race(null, "Early", "flag.png", "circuit.png",
+                    race.getDateStart().minusDays(7), race.getSeason(), 1));
+            Race tie = persist(new Race(null, "Same date", "flag.png", "circuit.png",
+                    early.getDateStart(), race.getSeason(), 1));
+            Season other = persist(new Season(null, "Other", Constants.ACTUAL_SEASON + 1, 2027));
+            Race foreign = persist(new Race(null, "Foreign", "flag.png", "circuit.png",
+                    early.getDateStart().minusDays(7), other, 1));
+            for (Race value : List.of(tie, early, foreign)) {
+                persist(new FantasyPriceDriver(null, driver, value, 7_000_000));
+                persist(new FantasyPriceTeam(null, team, value, 12_000_000));
+                persist(new FantasyPointsDriver(null, driver, value, 15));
+                persist(new FantasyPointsTeam(null, team, value, 10));
+            }
+            persist(new FantasyPointsDriver(null, driver, next, 16));
+            persist(new FantasyPointsTeam(null, team, next, 11));
+            return List.of(early.getId(), tie.getId(), raceId, nextRaceId);
+        });
+
+        var statistics = em.getEntityManagerFactory().unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.clear();
+        ResultActions response = mvc.perform(get("/fantasy/" + route).param("driverId", driverId.toString())
+                        .param("teamId", teamId.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(expected.size())));
+        for (int i = 0; i < expected.size(); i++) {
+            response.andExpect(jsonPath("$[" + i + "].race.id").value(expected.get(i).intValue()));
+        }
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driverPrice", "driverPoints", "teamPrice", "teamPoints"})
+    void fantasyHistoryOfUnknownSubjectIsEmpty(String route) throws Exception {
+        mvc.perform(get("/fantasy/" + route).param("driverId", "2147483647")
+                        .param("teamId", "2147483647"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
 
     private void teamInfo(ResultActions response) throws Exception {

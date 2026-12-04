@@ -32,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class FantasyPointsService {
+    private final RaceService raceService;
     private FantasyPriceService fantasyPriceService;
     private ResultRepository resultRepository;
     private FantasyPointsDriverRepository fantasyPointsDriverRepository;
@@ -41,7 +42,9 @@ public class FantasyPointsService {
             ResultRepository resultRepository,
             FantasyPointsDriverRepository fantasyPointsDriverRepository,
             FantasyPointsTeamRepository fantasyPointsTeamRepository,
-            FantasyPriceService fantasyPriceService) {
+            FantasyPriceService fantasyPriceService,
+            RaceService raceService) {
+        this.raceService = raceService;
         this.fantasyPriceService = fantasyPriceService;
         this.resultRepository = resultRepository;
         this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
@@ -57,7 +60,7 @@ public class FantasyPointsService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveDriverTeamPoints(int raceId) {
-        fantasyPriceService.requireCurrentSeasonRace(raceId);
+        raceService.requireCurrentSeasonRace(raceId);
         List<Result> results = this.resultRepository.findByRaceId(raceId);
         fantasyPriceService.validateResults(results);
         List<FantasyPointsDriver> fantasyDriversPrevious = this.fantasyPointsDriverRepository.findByRaceId(raceId);

@@ -105,8 +105,6 @@ class RepositoryQueriesTest {
 
     @Test
     void raceQueriesFilterBySeasonAndOrderByDate() {
-        assertThat(races.findByNameAndSeason("Latest", 2)).contains(latest);
-        assertThat(races.findByNameAndSeason("Latest", 1)).isEmpty();
         assertThat(races.findBySeason(2)).hasSize(5).allMatch(r -> r.getSeason().getNumber() == 2);
         assertThat(races.findAllFinished(2)).extracting(Race::getName).containsExactly("Earlier", "Retired", "Latest");
         assertThat(races.findActualBySeason(1)).contains(oldNext);

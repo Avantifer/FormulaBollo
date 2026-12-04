@@ -26,9 +26,6 @@ public interface RaceRepository extends JpaRepository<Race, Long> {
             """)
     List<Race> findForStatistics(int season);
     
-    @Query("SELECT r FROM Race r WHERE r.name = :name AND r.season.number = :seasonNumber")
-    Optional<Race> findByNameAndSeason(String name, int seasonNumber);
-
     @Query("SELECT r FROM Race r WHERE r.season.number = :seasonNumber")
     List<Race> findBySeason(int seasonNumber);
 

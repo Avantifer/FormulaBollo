@@ -1,6 +1,6 @@
 package formula.bollo.service;
 
-import static formula.bollo.service.FantasyPriceService.CALENDAR_ORDER;
+import static formula.bollo.service.RaceService.CALENDAR_ORDER;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;

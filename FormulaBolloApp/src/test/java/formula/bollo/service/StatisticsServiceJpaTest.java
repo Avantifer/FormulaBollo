@@ -91,7 +91,7 @@ class StatisticsServiceJpaTest {
         resultService = new ResultService(results, sprints, resultMapper, driverMapper, races, drivers, positions);
         driverService = new DriverService(results, championships, penalties, sprints, driverMapper, resultMapper,
                 resultService);
-        teamService = new TeamService(results, sprints, drivers, constructors, teams, teamMapper,
+        teamService = new TeamService(results, sprints, drivers, constructors, teamMapper,
                 driverMapper, resultMapper, driverService);
         service = new StatisticsService(drivers, teams, races, results, sprints, penalties,
                 driverService, teamService);
@@ -145,8 +145,8 @@ class StatisticsServiceJpaTest {
     }
 
     @ParameterizedTest(name = "DNF fast lap: {0}")
-    @ValueSource(strings = {"classification", "specific classification", "driver profile", "bulk driver profiles",
-            "team ranking", "team profile", "bulk team profiles", "team history", "bulk team history",
+    @ValueSource(strings = {"classification", "specific classification", "driver profile",
+            "team ranking", "team profile", "team history",
             "race results by team", "driver evolution", "team evolution", "statistics", "records", "agreement"})
     void dnfFastLapCountsInEveryPublishedPointsOutput(String output) {
         Season season = season(1);
@@ -176,8 +176,6 @@ class StatisticsServiceJpaTest {
             case "specific classification" -> assertThat(resultService.getTotalResultsSpecificPerDriver(1, List.of(ana.getId())))
                     .singleElement().extracting(DriverPointsDTO::getTotalPoints).isEqualTo(26);
             case "driver profile" -> assertThat(driverService.getAllInfoDriver(List.of(ana)).getTotalPoints()).isEqualTo(26);
-            case "bulk driver profiles" -> assertThat(driverService.getAllInfoDrivers(List.of(ana)))
-                    .singleElement().extracting(DriverInfoDTO::getTotalPoints).isEqualTo(26);
             case "team ranking" -> {
                 TeamWithDriversDTO ranking = teamService.getTeamWithDriversDTO(List.of(ana, bea)).getFirst();
                 org.junit.jupiter.api.Assertions.assertAll(
@@ -186,11 +184,8 @@ class StatisticsServiceJpaTest {
                         () -> assertThat(ranking.getDrivers().get(0).getTotalPoints()).isEqualTo(43));
             }
             case "team profile" -> assertThat(teamService.getAllInfoTeam(List.of(alpha)).getTotalPoints()).isEqualTo(69);
-            case "bulk team profiles" -> assertThat(teamService.getAllInfoTeams(List.of(alpha)))
-                    .singleElement().extracting(TeamInfoDTO::getTotalPoints).isEqualTo(69);
-            case "team history", "bulk team history" -> {
-                TeamInfoDTO info = output.equals("team history") ? teamService.getAllInfoTeam(List.of(alpha))
-                        : teamService.getAllInfoTeams(List.of(alpha)).getFirst();
+            case "team history" -> {
+                TeamInfoDTO info = teamService.getAllInfoTeam(List.of(alpha));
                 assertThat(info.getLast5Results()).extracting(ResultTeamDTO::getTotalPoints).containsExactly(26, 43);
                 assertThat(info.getLast5Results().getFirst().getHasFastLap()).isEqualTo(1);
             }
@@ -236,13 +231,13 @@ class StatisticsServiceJpaTest {
                         .filter(row -> row.getResults().getFirst().getDriver().getTeam().getId().equals(alpha.getId()))
                         .mapToInt(ResultTeamDTO::getTotalPoints).sum()).sum();
                 StatisticsOverviewDTO overview = service.getOverview(1);
-                var profiles = teamService.getAllInfoTeams(List.of(alpha)).getFirst();
+                var profiles = teamService.getAllInfoTeam(List.of(alpha));
                 Map<String, Integer> published = new java.util.LinkedHashMap<>();
                 published.put("race results by team", raceTotal);
                 published.put("classification", resultService.getTotalResultsSpecificPerDriver(1, List.of(ana.getId(), bea.getId()))
                         .stream().mapToInt(DriverPointsDTO::getTotalPoints).sum());
-                published.put("driver profiles", driverService.getAllInfoDrivers(List.of(ana, bea)).stream()
-                        .mapToInt(DriverInfoDTO::getTotalPoints).sum());
+                published.put("driver profiles", java.util.stream.Stream.of(ana, bea)
+                        .mapToInt(row -> driverService.getAllInfoDriver(List.of(row)).getTotalPoints()).sum());
                 published.put("team ranking", teamService.getTeamWithDriversDTO(List.of(ana, bea)).getFirst().getTotalPoints());
                 published.put("team profile", profiles.getTotalPoints());
                 published.put("team history", profiles.getLast5Results().stream().mapToInt(ResultTeamDTO::getTotalPoints).sum());
@@ -321,8 +316,7 @@ class StatisticsServiceJpaTest {
         for (JsonNode expected : fixture.get("expected")) {
             DriverStatsDTO actual = driver(overview, expected.get("name").asText());
             JsonNode actualJson = json.valueToTree(actual);
-            for (String field : List.of("races", "dnfs", "poleWins", "hatTricks", "podiumStreak",
-                    "winStreak", "currentPodiumStreak", "posStd")) {
+            for (String field : List.of("races", "dnfs", "poleWins", "hatTricks", "podiumStreak", "posStd")) {
                 assertThat(actualJson.get(field)).as(actual.getDriver().getName() + "." + field)
                         .isEqualTo(expected.get(field));
             }
@@ -335,7 +329,7 @@ class StatisticsServiceJpaTest {
         DriverStatsDTO smoking = driver(overview, "SmokingWeed");
         assertThat(Math.round(1000d * smoking.getDnfs() / smoking.getRaces()) / 1000d).isEqualTo(0.132);
         assertThat(driver(overview, "Robe").getRaces()).isEqualTo(68);
-        assertLegacyFields(0, overview);
+        assertMatchesFiche(0, overview);
         assertThat(overview.getDriverEvolution().getSeries()).allSatisfy(series -> {
             DriverStatsDTO stats = driver(overview, series.getDriver().getName());
             assertThat(series.getCumulative().getLast()).isEqualTo(stats.getTotalPoints());
@@ -368,9 +362,7 @@ class StatisticsServiceJpaTest {
         StatisticsOverviewDTO overview = service.getOverview(0);
         DriverStatsDTO stats = driver(overview, "Ana");
         assertThat(stats.getDriver().getSeason().getNumber()).isEqualTo(2);
-        assertThat(stats.getWinStreak()).isEqualTo(2);
         assertThat(stats.getPodiumStreak()).isEqualTo(3);
-        assertThat(stats.getCurrentPodiumStreak()).isEqualTo(1);
         assertThat(stats.getPoleWins()).isEqualTo(2);
         assertThat(stats.getHatTricks()).isEqualTo(1);
         assertThat(stats.getPosStd()).isNull();
@@ -421,7 +413,7 @@ class StatisticsServiceJpaTest {
         assertThat(overview.getSummary().getDnfRate()).isEqualTo(0.75);
         assertThat(overview.getTeamEvolution().getSeries()).filteredOn(s -> s.getTeam().getName().equals("Ferrari"))
                 .singleElement().satisfies(s -> assertThat(s.getCumulative()).containsExactly(0, 0, 0));
-        assertLegacyFields(3, overview);
+        assertMatchesFiche(3, overview);
     }
 
     @Test
@@ -572,8 +564,6 @@ class StatisticsServiceJpaTest {
                             .filteredOn(dto -> dto.getDriver().getName().equals("Ana")).singleElement()
                             .extracting(DriverPointsDTO::getPositionChange).isEqualTo(formula.bollo.enums.PositionChange.SAME),
                     () -> assertThat(driverService.getAllInfoDriver(List.of(ana)).getTotalPoints()).isEqualTo(points),
-                    () -> assertThat(driverService.getAllInfoDrivers(List.of(ana))).singleElement()
-                            .extracting(DriverInfoDTO::getTotalPoints).isEqualTo(points),
                     () -> assertThat(teamService.getTeamWithDriversDTO(List.of(ana, bea)))
                             .filteredOn(dto -> dto.getTeam().getName().equals("Alpha")).singleElement()
                             .extracting(TeamWithDriversDTO::getTotalPoints).isEqualTo(points),
@@ -581,8 +571,6 @@ class StatisticsServiceJpaTest {
                             .filteredOn(dto -> dto.getTeam().getName().equals("Alpha")).singleElement()
                             .extracting(TeamWithDriversDTO::getPositionChange).isEqualTo(formula.bollo.enums.PositionChange.SAME),
                     () -> assertThat(teamService.getAllInfoTeam(List.of(alpha)).getTotalPoints()).isEqualTo(points),
-                    () -> assertThat(teamService.getAllInfoTeams(List.of(alpha))).singleElement()
-                            .extracting(TeamInfoDTO::getTotalPoints).isEqualTo(points),
                     () -> assertThat(driver(overview, "Ana").getTotalPoints()).isEqualTo(points),
                     () -> assertThat(team(overview, "Alpha").getTotalPoints()).isEqualTo(points),
                     () -> assertThat(overview.getSummary().getMargin()).isEqualTo(points - 18),
@@ -618,8 +606,8 @@ class StatisticsServiceJpaTest {
                 () -> assertThat(teamService.getTeamWithDriversDTO(List.of(ana))).singleElement()
                         .extracting(TeamWithDriversDTO::getTotalPoints).isEqualTo(8),
                 () -> assertThat(teamService.getAllInfoTeam(List.of(team)).getTotalPoints()).isEqualTo(8),
-                () -> assertThat(teamService.getAllInfoTeams(List.of(team))).singleElement()
-                        .extracting(TeamInfoDTO::getTotalPoints).isEqualTo(8));
+                () -> assertThat(driver(service.getOverview(scope), "Ana").getTotalPoints()).isEqualTo(8),
+                () -> assertThat(team(service.getOverview(scope), "Alpha").getTotalPoints()).isEqualTo(8));
     }
 
     @Test
@@ -652,8 +640,6 @@ class StatisticsServiceJpaTest {
             var cachedStats = context.getBean(StatisticsService.class);
             var raceWriter = context.getBean(RaceService.class);
             var prices = mock(FantasyPriceService.class);
-            when(prices.requireCurrentSeasonRace(pending.getId().intValue()))
-                    .thenAnswer(call -> races.findById(pending.getId()).orElseThrow());
             when(prices.saveDriverTeamPrices(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
             var fantasyPoints = mock(FantasyPointsService.class);
             when(fantasyPoints.saveDriverTeamPoints(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
@@ -730,8 +716,7 @@ class StatisticsServiceJpaTest {
         assertThat(overview.getDrivers()).singleElement().satisfies(dto -> {
             assertThat(dto.getDriver().getName()).isEqualTo("VaCaNtE12");
             assertThat(dto.getDnfs()).isEqualTo(1);
-            assertThat(dto.getWinStreak()).isZero();
-            assertThat(dto.getCurrentPodiumStreak()).isZero();
+            assertThat(dto.getPodiumStreak()).isZero();
         });
         assertThat(overview.getTeams().getFirst().getPointsShare()).isZero();
         assertThat(overview.getTeams().getFirst().getDuels()).isEmpty();
@@ -749,7 +734,8 @@ class StatisticsServiceJpaTest {
         statistics.clear();
         StatisticsOverviewDTO overview = service.getOverview(0);
         json.writeValueAsString(overview);
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(17);
+        // Sin las consultas de campeonatos y constructores, que el overview no publica.
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(13);
         System.out.println("statistics/overview: " + count + " teams, "
                 + statistics.getPrepareStatementCount() + " SELECTs");
     }
@@ -764,7 +750,7 @@ class StatisticsServiceJpaTest {
         result(a, race(second, 1, 1), position(2, 18), 1, 1);
         flushAndClear();
         StatisticsOverviewDTO overview = service.getOverview(scope);
-        assertLegacyFields(scope, overview);
+        assertMatchesFiche(scope, overview);
         assertThat(overview.getDrivers()).allSatisfy(dto ->
                 assertThat(dto.getPointsBySeason().values().stream().mapToInt(Integer::intValue).sum())
                         .isEqualTo(dto.getTotalPoints()));
@@ -1194,25 +1180,30 @@ class StatisticsServiceJpaTest {
         return boards.stream().filter(board -> board.getKey().equals(key)).findFirst().orElseThrow();
     }
 
-    private void assertLegacyFields(int season, StatisticsOverviewDTO overview) {
+    /** Cada nombre del overview publica las mismas cifras que su ficha. */
+    private void assertMatchesFiche(int season, StatisticsOverviewDTO overview) {
         List<String> fields = List.of("poles", "fastlaps", "racesFinished", "totalPoints", "penalties",
                 "victories", "podiums", "averagePosition");
-        var oldDrivers = driverService.sumDuplicates(driverService.getAllInfoDrivers(
-                season == 0 ? drivers.findAll() : drivers.findAllBySeason(season)));
-        oldDrivers.forEach(expected -> {
-            JsonNode actual = json.valueToTree(driver(overview, expected.getDriver().getName()));
-            JsonNode legacy = json.valueToTree(expected);
+        var driversByName = (season == 0 ? drivers.findAll() : drivers.findAllBySeason(season)).stream()
+                .collect(java.util.stream.Collectors.groupingBy(Driver::getName));
+        assertThat(overview.getDrivers()).hasSize(driversByName.size());
+        driversByName.forEach((name, records) -> {
+            JsonNode actual = json.valueToTree(driver(overview, name));
+            JsonNode fiche = json.valueToTree(driverService.getAllInfoDriver(records));
             for (String field : fields)
-                assertThat(actual.get(field)).as(expected.getDriver().getName() + "." + field).isEqualTo(legacy.get(field));
-            assertThat(actual.get("driver")).isEqualTo(legacy.get("driver"));
+                assertThat(actual.get(field)).as(name + "." + field).isEqualTo(fiche.get(field));
+            assertThat(actual.get("driver")).isEqualTo(fiche.get("driver"));
         });
-        var oldTeams = teamService.sumDuplicates(teamService.getAllInfoTeams(
-                season == 0 ? teams.findAll() : teams.findBySeason(season)));
-        oldTeams.forEach(expected -> {
-            JsonNode actual = json.valueToTree(team(overview, expected.getTeam().getName()));
-            JsonNode legacy = json.valueToTree(expected);
+        var teamsByName = (season == 0 ? teams.findAll() : teams.findBySeason(season)).stream()
+                .sorted(java.util.Comparator.comparing(Team::getId))
+                .collect(java.util.stream.Collectors.groupingBy(Team::getName));
+        assertThat(overview.getTeams()).hasSize(teamsByName.size());
+        teamsByName.forEach((name, records) -> {
+            JsonNode actual = json.valueToTree(team(overview, name));
+            JsonNode fiche = json.valueToTree(teamService.getAllInfoTeam(records));
             for (String field : fields)
-                assertThat(actual.get(field)).as(expected.getTeam().getName() + "." + field).isEqualTo(legacy.get(field));
+                assertThat(actual.get(field)).as(name + "." + field).isEqualTo(fiche.get(field));
+            assertThat(actual.get("team")).isEqualTo(fiche.get("team"));
         });
     }
 
@@ -1500,7 +1491,7 @@ class StatisticsServiceJpaTest {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 3})
-    void onlyAbandonmentsPublishNullPositionsInProfilesMergesAndStatistics(int scope) throws Exception {
+    void onlyAbandonmentsPublishNullPositionsInProfilesAndStatistics(int scope) throws Exception {
         Team first = team("Team", season(2));
         Team latest = team("Team", season(3));
         Driver older = driver("Ana", first);
@@ -1512,9 +1503,7 @@ class StatisticsServiceJpaTest {
         List<Team> selectedTeams = teams.findForStatistics(scope);
         var profile = driverService.getAllInfoDriver(roster);
         var teamProfile = teamService.getAllInfoTeam(selectedTeams);
-        var mergedDriver = driverService.sumDuplicates(driverService.getAllInfoDrivers(roster)).getFirst();
-        var mergedTeam = teamService.sumDuplicates(teamService.getAllInfoTeams(selectedTeams)).getFirst();
-        for (Object info : List.of(profile, teamProfile, mergedDriver, mergedTeam)) {
+        for (Object info : List.of(profile, teamProfile)) {
             JsonNode wire = json.readTree(json.writeValueAsString(info));
             assertThat(wire.has("bestPosition")).isTrue();
             assertThat(wire.path("bestPosition").isNull()).isTrue();

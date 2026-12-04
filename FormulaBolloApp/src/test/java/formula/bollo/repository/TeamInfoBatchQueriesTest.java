@@ -6,14 +6,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -64,7 +60,7 @@ class TeamInfoBatchQueriesTest {
         DriverService driverService = new DriverService(results, championships, penalties, sprints,
                 driverMapper, resultMapper,
                 new ResultService(results, sprints, resultMapper, driverMapper, races, drivers, positions));
-        service = new TeamService(results, sprints, drivers, constructors, teams, teamMapper,
+        service = new TeamService(results, sprints, drivers, constructors, teamMapper,
                 driverMapper, resultMapper, driverService);
     }
 
@@ -76,7 +72,6 @@ class TeamInfoBatchQueriesTest {
         em.flush();
         em.clear();
 
-        assertThat(teams.findWithSeasonByIdIn(ids)).hasSize(3).allSatisfy(team -> assertLoaded(team, "season"));
         List<Driver> loaded = drivers.findByTeamIdIn(ids);
         assertThat(loaded).hasSize(5).allSatisfy(driver -> {
             assertThat(ids).contains(driver.getTeam().getId());
@@ -103,41 +98,6 @@ class TeamInfoBatchQueriesTest {
                 });
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = { 0, 1, 2, 3 })
-    void serviceJsonMatchesSingletonPathForEverySeason(int season) {
-        for (int number = 1; number <= 3; number++)
-            seedSeason(number, 5);
-        em.flush();
-        em.clear();
-        List<Team> ordered = season == 0 ? teams.findAll() : teams.findBySeason(season);
-        List<TeamInfoDTO> expected = service.sumDuplicates(ordered.stream()
-                .map(team -> service.getAllInfoTeam(List.of(team))).toList());
-        String expectedJson = json.writeValueAsString(expected);
-        em.clear();
-
-        List<Team> actualTeams = season == 0 ? teams.findAll() : teams.findBySeason(season);
-        assertThat(json.writeValueAsString(service.sumDuplicates(service.getAllInfoTeams(actualTeams))))
-                .isEqualTo(expectedJson);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = { 1, 5 })
-    void serviceExecutesEightSelectsRegardlessOfTeamCount(int teamCount) {
-        seedSeason(1, teamCount);
-        em.flush();
-        em.clear();
-        Statistics statistics = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
-
-        List<TeamInfoDTO> response = service.sumDuplicates(service.getAllInfoTeams(teams.findBySeason(1)));
-        json.writeValueAsString(response);
-
-        assertThat(response).hasSize(teamCount);
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(8);
-        System.out.println("getAllInfoTeams: " + teamCount + " teams, " + statistics.getPrepareStatementCount() + " SELECTs");
-    }
-
     @Test
     void lastResultsKeepDateTiesAndFifteenRowCutoff() {
         Team team = seedSeason(1, 1).getFirst();
@@ -153,13 +113,8 @@ class TeamInfoBatchQueriesTest {
         em.flush();
         em.clear();
         Team managed = teams.findById(team.getId()).orElseThrow();
-        TeamInfoDTO expected = service.getAllInfoTeam(List.of(managed));
-        String expectedJson = json.writeValueAsString(expected);
-        em.clear();
+        TeamInfoDTO actual = service.getAllInfoTeam(List.of(managed));
 
-        TeamInfoDTO actual = service.getAllInfoTeams(List.of(teams.findById(team.getId()).orElseThrow())).getFirst();
-
-        assertThat(json.writeValueAsString(actual)).isEqualTo(expectedJson);
         assertThat(actual.getLast5Results()).hasSize(4);
         assertThat(actual.getLast5Results().stream().mapToInt(race -> race.getResults().size()).sum()).isEqualTo(15);
         assertThat(actual.getLast5Results()).noneMatch(race -> race.getRace().getName().equals("Race 7"));

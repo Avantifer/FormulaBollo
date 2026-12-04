@@ -184,7 +184,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
   }
 
   protected racePoints(result: Result): number {
-    return (result.position?.points ?? 0) + (result.fastlap ?? 0);
+    return result.points ?? 0;
   }
 
   ngOnDestroy(): void {

@@ -127,9 +127,12 @@ class StatsCacheTest {
         @Bean
         StatisticsService statisticsService(ResultRepository results, SprintRepository sprints,
                 DriverRepository drivers, RaceRepository races, PenaltyRepository penalties) {
+            TeamService teams = mock(TeamService.class);
+            when(teams.totalsByName(org.mockito.ArgumentMatchers.anyList())).thenReturn(
+                    new TeamService.Totals(java.util.List.of(), java.util.Map.of()));
             return new StatisticsService(drivers,
                     mock(TeamRepository.class), races, results, sprints,
-                    penalties, mock(DriverService.class), mock(TeamService.class));
+                    penalties, mock(DriverService.class), teams);
         }
 
         @Bean
@@ -207,11 +210,10 @@ class StatsCacheTest {
             AccountMapper accountMapper = mock(AccountMapper.class);
             ResultRepository results = mock(ResultRepository.class);
             FantasyPriceService priceService = new FantasyPriceService(races, results,
-                    driverPrices, teamPrices, driverPoints, teamPoints, priceMapper);
+                    driverPrices, teamPrices, driverPoints, teamPoints, priceMapper, mock(FantasyPointsMapper.class), mock(RaceService.class));
             FantasyElectionService electionService = new FantasyElectionService(accounts, races, elections,
                     driverPrices, teamPrices, mock(FantasyElectionMapper.class), accountMapper, Clock.systemUTC(), true);
-            return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints, priceMapper,
-                    mock(FantasyPointsMapper.class), clasificationService, priceService, electionService);
+            return new FantasyController(clasificationService, priceService, electionService);
         }
 
         @Bean

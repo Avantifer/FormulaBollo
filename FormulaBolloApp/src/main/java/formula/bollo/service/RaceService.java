@@ -1,5 +1,7 @@
 package formula.bollo.service;
 
+import java.util.Comparator;
+
 import org.springframework.cache.annotation.CacheEvict;
 
 import org.springframework.dao.ConcurrencyFailureException;
@@ -25,6 +27,9 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class RaceService {
 
+    public static final Comparator<Race> CALENDAR_ORDER = Comparator.comparing(Race::getDateStart)
+            .thenComparing(Race::getId);
+
     private SeasonRepository seasonRepository;
     private RaceRepository raceRepository;
 
@@ -37,6 +42,14 @@ public class RaceService {
         this.raceRepository = raceRepository;
         this.seasonMapper = seasonMapper;
         this.raceMapper = raceMapper;
+    }
+
+    public Race requireCurrentSeasonRace(int raceId) {
+        Race race = raceRepository.findWithSeasonById(raceId).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se ha encontrado la carrera"));
+        if (race.getSeason().getNumber() != Constants.ACTUAL_SEASON)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se pueden modificar carreras de la temporada actual");
+        return race;
     }
 
     /**
