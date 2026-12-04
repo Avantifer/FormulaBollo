@@ -2,6 +2,7 @@ package formula.bollo.controller;
 
 import java.util.List;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,6 +57,7 @@ public class TeamController {
     }
 
     @Operation(summary = "Get all teams with their drivers", tags = Constants.TAG_TEAM)
+    @Cacheable(cacheNames = Constants.CACHE_STATS)
     @Transactional(readOnly = true)
     @GetMapping(path = "/withDrivers", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<TeamWithDriversDTO> getAllTeamsWithDrivers(@RequestParam Integer season) {
@@ -64,6 +66,7 @@ public class TeamController {
     }
 
     @Operation(summary = "Get info of a team", tags = Constants.TAG_TEAM)
+    @Cacheable(cacheNames = Constants.CACHE_STATS, unless = "#result == null")
     @Transactional(readOnly = true)
     @GetMapping(path = "/infoTeamByName", produces = MediaType.APPLICATION_JSON_VALUE)
     public TeamInfoDTO getInfoTeamByName(@RequestParam(required = false) Integer season,
