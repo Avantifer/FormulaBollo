@@ -17,7 +17,7 @@ describe('Route guards', () => {
     localStorage.clear();
     auth = jasmine.createSpyObj('AuthJWTService', ['isLogged', 'checkAdmin', 'checkTokenValid']);
     router = jasmine.createSpyObj('Router', ['navigate']);
-    messages = jasmine.createSpyObj('MessageInfoService', ['showError', 'showWarn']);
+    messages = jasmine.createSpyObj('MessageInfoService', ['showError', 'showWarn', 'showInfo']);
     TestBed.configureTestingModule({ providers: [
       { provide: AuthJWTService, useValue: auth },
       { provide: Router, useValue: router },
@@ -97,6 +97,7 @@ describe('Route guards', () => {
       expect(run(recoverPasswordGuard, 'valid-token', `/fantasy/recoverPassword/valid-token${suffix}`)).toBeTrue();
       expect(auth.checkTokenValid).not.toHaveBeenCalled();
       expect(router.navigate).not.toHaveBeenCalled();
+      expect(messages.showInfo).not.toHaveBeenCalled();
     });
   }
 
@@ -112,5 +113,6 @@ describe('Route guards', () => {
     auth.isLogged.and.returnValue(true);
     expect(run(recoverPasswordGuard)).toBeFalse();
     expect(router.navigate).toHaveBeenCalledWith(['/fantasy']);
+    expect(messages.showInfo).toHaveBeenCalledOnceWith('Ya tienes la sesión iniciada. Ciérrala para usar el enlace de recuperación.');
   });
 });

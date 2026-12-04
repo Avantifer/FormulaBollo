@@ -6,7 +6,7 @@ import { DriversInfoComponent } from './drivers-info.component';
 import { ImageService } from '../../../../shared/services/image.service';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { By, Title } from '@angular/platform-browser';
-import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, defer, of, Subject, throwError } from 'rxjs';
 import { Season } from '../../../../shared/models/season';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
 import { SeasonApiService } from '../../../../shared/services/api/season-api.service';
@@ -53,6 +53,54 @@ describe('DriversInfoComponent', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  it('toasts once per consecutive standings failure and resets on retry or season change', () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    const error = new Error('standings unavailable');
+    const request = spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(throwError(() => error));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const toast = spyOn(TestBed.inject(UtilsService), 'handleError').and.callThrough();
+    const log = spyOn(console, 'error');
+    component['onSeasonChange'](new Season(3, 'Temporada', 3));
+    TestBed.inject(CacheService).retryRefresh();
+    TestBed.inject(CacheService).retryRefresh();
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(log.calls.allArgs()).toEqual([[error], [error], [error]]);
+    expect(component['standingsError']()).toBeTrue();
+    expect(component['loadError']()).toBe('No se pudo cargar el puesto en el campeonato');
+    expect(component['championshipPosition']()).toBeUndefined();
+    component['retry']();
+    expect(toast).toHaveBeenCalledTimes(2);
+    component['onSeasonChange'](new Season(4, 'Otra temporada', 4));
+    expect(toast).toHaveBeenCalledTimes(3);
+    request.and.returnValue(of([driverPointsFixture]));
+    TestBed.inject(CacheService).retryRefresh();
+    expect(component['standingsError']()).toBeFalse();
+    expect(component['loadError']()).toBeNull();
+    expect(component['championshipPosition']()?.position).toBe(1);
+  });
+
+  it('toasts a new standings failure after a successful load', () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    const request = spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(throwError(() => new Error('offline')));
+    // Isolate the component's error handling from the cache's background retry policy.
+    spyOn(TestBed.inject(CacheService), 'refreshOnPublish').and.callFake(load => defer(() => load(false)));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const toast = spyOn(TestBed.inject(UtilsService), 'handleError').and.callThrough();
+    spyOn(console, 'error');
+    component['onSeasonChange'](new Season(3, 'Temporada', 3));
+    request.and.returnValue(of([driverPointsFixture]));
+    TestBed.inject(CacheService).retryRefresh();
+    expect(component['standingsError']()).toBeFalse();
+    request.and.returnValue(throwError(() => new Error('offline again')));
+    TestBed.inject(CacheService).retryRefresh();
+    TestBed.inject(CacheService).retryRefresh();
+    expect(toast).toHaveBeenCalledTimes(2);
+    expect(component['standingsError']()).toBeTrue();
+  });
 
   it('uses the loaded official driver spelling for title and canonical', () => {
     spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));

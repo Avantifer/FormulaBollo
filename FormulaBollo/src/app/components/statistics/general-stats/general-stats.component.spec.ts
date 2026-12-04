@@ -26,6 +26,43 @@ describe('GeneralStatsComponent', () => {
     render();
     return data;
   };
+  it('uses at least 12px for every explicit chart font size', () => {
+    const checkFonts = (value: unknown): void => {
+      if (!value || typeof value !== 'object') return;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === 'font') expect(child).toEqual(jasmine.objectContaining({ size: jasmine.any(Number) }));
+        if (key === 'font') expect((child as { size: number }).size).toBeGreaterThanOrEqual(12);
+        else checkFonts(child);
+      }
+    };
+    for (const teams of [false, true]) {
+      checkFonts(buildStatisticsCharts(statisticsFixture(), teams, false, false, component['palette']()));
+    }
+  });
+
+  it('reserves at least 44px on the right for horizontal bar chart labels', () => {
+    for (const teams of [false, true]) {
+      const charts = buildStatisticsCharts(statisticsFixture(), teams, false, false, component['palette']());
+      for (const chart of charts.filter(chart => chart.type === 'bar')) {
+        const padding = chart.options.layout?.padding as number | { right?: number } | undefined;
+        const right = typeof padding === 'number' ? padding : padding?.right;
+        expect(right).withContext(chart.id).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+
+  it('leaves room for 12px final labels when evolution totals are tied', () => {
+    const data = statisticsFixture();
+    data.driverEvolution.series.forEach(entry => entry.cumulative = entry.cumulative.map(() => 100));
+    const evolution = buildStatisticsCharts(data, false, false, false, component['palette']()).find(chart => chart.id === 'evolution')!;
+    const centers = evolution.data.datasets.map(dataset => {
+      const label = dataset.datalabels as { align: number; offset: number };
+      return Math.sin(label.align * Math.PI / 180) * label.offset;
+    }).sort((a, b) => a - b);
+    expect(centers.length).toBeGreaterThan(1);
+    centers.slice(1).forEach((center, index) => expect(center - centers[index]).toBeGreaterThan(12 * 1.2));
+  });
+
   const selectTeams = (): void => { fixture.componentRef.setInput('typeSelected', 'Equipos'); render(); };
   const resize = (width: number): void => {
     viewportWidth = width;

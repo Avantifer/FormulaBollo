@@ -107,8 +107,8 @@ jobs:
           cache: npm
           cache-dependency-path: FormulaBollo/package-lock.json
       - run: npm ci
-      # Solo lo que llega a producción; las herramientas de desarrollo las vigila Dependabot.
-      - run: npm audit --omit=dev --audit-level=high
+      # Producción y herramientas de desarrollo: un aviso alto o crítico en cualquiera de las dos para la CI.
+      - run: npm audit --audit-level=high
       # karma.ci.conf.js: ChromeHeadless sin sandbox (los runners de Ubuntu no dejan usar el sandbox de Chrome).
       # --code-coverage mide la cobertura; los umbrales de karma.ci.conf.js hacen fallar el job si baja.
       - run: npx ng test --watch=false --code-coverage --browsers=ChromeHeadlessCI --karma-config=karma.ci.conf.js
