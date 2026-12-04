@@ -1,7 +1,7 @@
 import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { UtilsService } from './../../../../shared/services/utils.service';
-import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Team } from '../../../../shared/models/team';
 import { Subscription } from 'rxjs';
 import { RouterModule } from '@angular/router';
@@ -22,6 +22,7 @@ import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';
     SkeletonItemsPipe,
     SpaceToUnderscorePipe
 ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './home-teams.component.html'
 })
 export class HomeTeamsComponent implements OnInit, OnDestroy {

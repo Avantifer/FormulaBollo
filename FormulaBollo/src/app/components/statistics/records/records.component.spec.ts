@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { UIChart } from 'primeng/chart';
+import type { ChartData } from 'chart.js';
 import { provideComponentTesting } from '../../../../testing/component-test-providers';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
@@ -93,12 +94,13 @@ describe('RecordsComponent', () => {
   it('provides the chart, five continuous series, distinct teammate markers, accessible values and pending rows', () => {
     load();
     const chart = fixture.debugElement.query(By.directive(UIChart)).componentInstance as UIChart;
-    expect(chart.type).toBe('line');
-    expect(chart.data.datasets.length).toBe(5);
-    expect(chart.data.datasets.every((dataset: { borderDash: number[] }) => dataset.borderDash.length === 0)).toBeTrue();
-    expect(chart.data.datasets[2].borderColor).toBe(chart.data.datasets[3].borderColor);
-    expect(chart.data.datasets[2].pointStyle).not.toBe(chart.data.datasets[3].pointStyle);
-    expect(chart.data.datasets[0].data.slice(-6)).toEqual(Array(6).fill(null));
+    expect(chart.type()).toBe('line');
+    const data = chart.data()! as ChartData<'line'>;
+    expect(data.datasets.length).toBe(5);
+    expect(data.datasets.every(dataset => dataset.borderDash!.length === 0)).toBeTrue();
+    expect(data.datasets[2].borderColor).toBe(data.datasets[3].borderColor);
+    expect(data.datasets[2].pointStyle).not.toBe(data.datasets[3].pointStyle);
+    expect(data.datasets[0].data.slice(-6)).toEqual(Array(6).fill(null));
     expect(root().querySelector('[role="img"]')!.getAttribute('aria-label')).toContain('Victorias acumuladas');
     expect(root().querySelectorAll('.chart-values li').length).toBe(5);
     const table = root().querySelector('div.sr-only > table')!;

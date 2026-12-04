@@ -1,6 +1,7 @@
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
-import { ChartData, ChartDataset, ChartOptions } from 'chart.js';
+import { ChartDataset } from 'chart.js';
+import { UIChart } from 'primeng/chart';
 import { provideComponentTesting } from '../../../../testing/component-test-providers';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ThemeService } from '../../../../shared/services/theme.service';
@@ -443,8 +444,8 @@ describe('GeneralStatsComponent', () => {
 
   it('exposes valid real Chart.js data and options through p-chart', () => {
     load();
-    const chart = fixture.debugElement.queryAll(element => element.name === 'p-chart')[0].componentInstance as { data: ChartData; options: ChartOptions };
-    expect(chart.data).toBe(card('evolution').data);
-    expect(chart.options).toBe(card('evolution').options);
+    const chart = fixture.debugElement.queryAll(element => element.name === 'p-chart')[0].componentInstance as UIChart;
+    expect(chart.data()).toBe(card('evolution').data);
+    expect(chart.options()).toBe(card('evolution').options);
   });
 });

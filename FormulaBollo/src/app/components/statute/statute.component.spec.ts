@@ -47,6 +47,7 @@ describe('StatuteComponent', () => {
       takeRecords: () => [],
       root: null,
       rootMargin: '',
+      scrollMargin: '',
       thresholds: [0]
     };
     spyOn(window, 'IntersectionObserver').and.callFake(function(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {

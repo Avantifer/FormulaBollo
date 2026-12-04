@@ -42,7 +42,9 @@ describe('HomeDriversComponent ranking and retry', () => {
     const response = new Subject<DriverPoints[]>();
     points.getAllDriverPoints.and.returnValue(response);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('p-skeleton')).not.toBeNull();
+    const skeletons = fixture.nativeElement.querySelectorAll('p-skeleton[height="4.25rem"]') as NodeListOf<HTMLElement>;
+    expect(skeletons.length).toBe(10);
+    for (const skeleton of Array.from(skeletons)) expect(skeleton.classList.contains('mt-3')).toBeTrue();
     response.next(ranking);
     await fixture.whenStable();
     expect(points.getAllDriverPoints).toHaveBeenCalledOnceWith(environment.seasonActual.number, 10);

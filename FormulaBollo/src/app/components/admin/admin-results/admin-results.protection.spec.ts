@@ -1,7 +1,7 @@
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { NEVER, of } from 'rxjs';
 import { Toast } from 'primeng/toast';
 import { driverPointsFixture, provideComponentTesting } from '../../../../testing/component-test-providers';
@@ -16,6 +16,7 @@ import { environment } from '../../../../environments/environment';
 
 @Component({
   imports: [AdminResultsComponent, Toast],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '<p-toast /><app-admin-results />',
 })
 class ResultsProtectionHost {}

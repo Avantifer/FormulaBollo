@@ -1,4 +1,4 @@
-import { ApplicationInitStatus, Component } from '@angular/core';
+import { ApplicationInitStatus, Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, RouterOutlet, ROUTES } from '@angular/router';
@@ -11,13 +11,15 @@ import { appConfig } from './app.config';
 import { AppComponent } from './app.component';
 import { AdminComponent } from './components/admin/admin.component';
 
-@Component({ template: '<button>Guardar resultados</button>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<button>Guardar resultados</button>' })
 class AdminEditorProbe {
   static creations = 0;
   constructor() { AdminEditorProbe.creations++; }
 }
 
-@Component({ template: '<p>Pagina publica</p>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<p>Pagina publica</p>' })
 class PublicPageProbe {
   static creations = 0;
   static destructions = 0;
@@ -26,7 +28,8 @@ class PublicPageProbe {
   ngOnDestroy() { PublicPageProbe.destructions++; }
 }
 
-@Component({ imports: [RouterOutlet], template: '<span>{{ season.name }}</span><router-outlet />' })
+@Component({ imports: [RouterOutlet], changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<span>{{ season.name }}</span><router-outlet />' })
 class SeasonHolderProbe {
   readonly season = environment.seasonActual;
 }

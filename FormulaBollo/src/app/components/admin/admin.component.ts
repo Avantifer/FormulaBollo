@@ -1,5 +1,5 @@
 import { MenuModule } from 'primeng/menu';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { DividerModule } from 'primeng/divider';
 import { MenuItem } from 'primeng/api';
@@ -15,6 +15,7 @@ import { SeasonBootstrapService } from '../../../shared/services/season-bootstra
     RouterModule
   ],
   templateUrl: './admin.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin.component.scss'
 })
 export class AdminComponent {

@@ -1,6 +1,6 @@
 import { CacheService } from '../../services/cache.service';
 import { UtilsService } from './../../services/utils.service';
-import { Component, EventEmitter, inject, input, Output, InputSignal, effect, Input, signal, WritableSignal, untracked, OnInit, OnDestroy } from '@angular/core';
+import { Component, EventEmitter, inject, input, Output, InputSignal, effect, Input, signal, WritableSignal, untracked, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { Race } from '../../models/race';
@@ -14,6 +14,7 @@ import { catchError, Subscription } from 'rxjs';
 @Component({
     selector: 'select-races',
     imports: [ReactiveFormsModule, SelectModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './select-races.component.html'
 })
 export class SelectRacesComponent implements OnInit, OnDestroy {

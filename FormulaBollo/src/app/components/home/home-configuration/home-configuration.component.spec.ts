@@ -27,6 +27,15 @@ describe('HomeConfigurationComponent', () => {
     fixture?.destroy();
   });
 
+  it('keeps spacing classes on the loading skeleton hosts', () => {
+    const circles = fixture.nativeElement.querySelectorAll('p-skeleton[shape="circle"]') as NodeListOf<HTMLElement>;
+    const labels = fixture.nativeElement.querySelectorAll('p-skeleton[width="8rem"]') as NodeListOf<HTMLElement>;
+    expect(circles.length).toBe(3);
+    expect(labels.length).toBe(18);
+    for (const circle of Array.from(circles)) expect(circle.classList.contains('mr-2')).toBeTrue();
+    for (const label of Array.from(labels)) expect(label.classList.contains('mb-2')).toBeTrue();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

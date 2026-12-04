@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Season } from '../../../shared/models/season';
@@ -9,6 +9,7 @@ import { DriversRankingComponent } from './drivers-ranking/drivers-ranking.compo
 @Component({
   selector: 'app-drivers',
   imports: [SelectSeasonsComponent, TeamsFiltersComponent, DriversRankingComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './drivers.component.html'
 })
 export class DriversComponent {

@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -34,7 +34,7 @@ describe('API session header contract', () => {
     localStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideZonelessChangeDetection(),
-      provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      provideHttpClient(withXhr(), withInterceptors([authInterceptor])), provideHttpClientTesting(),
       provideRouter([]), MessageService
     ] });
     http = TestBed.inject(HttpTestingController);

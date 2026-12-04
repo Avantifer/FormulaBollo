@@ -34,6 +34,21 @@ describe('SelectSeasonsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('renders the custom season items in the open select overlay', async () => {
+    fixture.componentRef.setInput('initialSeasonNumber', first.number);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[role="combobox"]').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const options = fixture.nativeElement.querySelectorAll('[role="option"]') as NodeListOf<HTMLElement>;
+    expect(options.length).toBe(2);
+    expect(Array.from(options, option => option.querySelector('div.flex')?.textContent?.trim())).toEqual([first.name, last.name]);
+    expect(options[0].querySelector('i.pi-check')).not.toBeNull();
+    expect(options[1].querySelector('i.pi-check')).toBeNull();
+    expect(options[1].querySelector('div.w-\\[14px\\]')).not.toBeNull();
+  });
+
   for (const variant of ['tabs', 'pill', 'row'] as const) {
     it(`keeps ${variant} height while seasons are pending or empty`, async () => {
       const response = new Subject<Season[]>();

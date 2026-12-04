@@ -16,6 +16,7 @@ import { provideRouter, TitleStrategy, withInMemoryScrolling, withPreloading } f
 import { SelectivePreloadStrategy } from '../shared/services/selective-preload.strategy';
 import { SeasonBootstrapService } from '../shared/services/season-bootstrap.service';
 import { StartupShellService } from '../shared/services/startup-shell.service';
+import { environment } from '../environments/environment';
 
 
 const palette = {
@@ -128,6 +129,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => inject(StartupShellService).watch()),
     provideAppInitializer(() => { inject(SeasonBootstrapService).load().subscribe(); }),
     providePrimeNG({
+      license: environment.primengLicense,
       translation: {
         aria: {
           trueLabel: 'Verdadero',

@@ -1,6 +1,6 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { Component, inject, provideZonelessChangeDetection, signal, Type } from '@angular/core';
+import { Component, inject, provideZonelessChangeDetection, signal, Type, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterOutlet, Routes } from '@angular/router';
@@ -32,6 +32,7 @@ class PublishViewData {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <p data-testid="visit">Visit {{ visit }}</p>
     <p data-testid="standings">{{ standings() }}</p>
@@ -59,6 +60,7 @@ class PublishViewComponent {
 
 @Component({
   imports: [RouterOutlet],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '<label>Parent draft <input aria-label="Parent draft" /></label><router-outlet />'
 })
 class PublishParentComponent {}
@@ -94,7 +96,7 @@ describe('AppComponent routed view on data publication', () => {
     TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
-        provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(),
+        provideZonelessChangeDetection(), provideHttpClient(withXhr()), provideHttpClientTesting(),
         provideRouter(testRoutes), MessageService,
         { provide: PublishViewData, useValue: data },
         { provide: ImageService, useFactory: () => Object.assign(new ImageService(), { getImageUrl: () => 'assets/test.png', getSrcset: () => null }) },

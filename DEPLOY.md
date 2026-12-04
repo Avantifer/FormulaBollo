@@ -1,4 +1,4 @@
-# Despliegue (Spring Boot 4 + Angular 21)
+# Despliegue (Spring Boot 4 + Angular 22)
 
 Lista de comprobación para publicar la rama `master` en producción. Hazla primero en un entorno de pruebas con
 un **volcado reciente** de producción y repite en producción, en este orden: 1, 1b, 2, 2a, 2c, 3, 4 y 5.
@@ -17,7 +17,11 @@ cada una cuando la hagas.
 
 ## 1b. Construir
 
-En tu equipo, desde una copia limpia de `master` (JDK 21 y Node 22):
+En tu equipo, desde una copia limpia de `master` (JDK 21 y Node 22.22.3 o posterior de la 22, 24.15 o posterior de la 24, o 26+):
+
+- [ ] Clave PrimeUI (PrimeNG 22): saca la licencia Community en <https://primeui.dev/licenses/community> y ponla en
+      `primengLicense` de `FormulaBollo/src/environments/environment.prod.ts` (y `environment.ts` en local). Viaja en
+      el bundle, así que es pública. Caduca a los 12 meses; sin clave válida PrimeNG muestra un aviso de licencia.
 
 - [ ] Backend: `cd FormulaBolloApp && sh ./mvnw -B clean verify` (en Windows, `.\mvnw.cmd`). El jar queda en
       `FormulaBolloApp/target/bollo-1.0.0.jar`.

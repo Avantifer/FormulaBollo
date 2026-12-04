@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { By } from '@angular/platform-browser';
@@ -302,7 +302,8 @@ describe('DriversComponent', () => {
   });
 });
 
-@Component({ template: '<h1>Perfil de prueba</h1>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<h1>Perfil de prueba</h1>' })
 class ProfileStubComponent {}
 
 describe('Drivers route history', () => {

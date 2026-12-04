@@ -1,6 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ChartData, ChartDataset, ChartOptions } from 'chart.js';
+import { ChartDataset } from 'chart.js';
+import { UIChart } from 'primeng/chart';
 import { provideComponentTesting } from '../../../../testing/component-test-providers';
 import { Season } from '../../../../shared/models/season';
 import { StatisticsOverview } from '../../../../shared/models/statistics';
@@ -203,10 +204,10 @@ describe('EvolutionStatsComponent', () => {
     expect(root().querySelector('h3')!.textContent).toBe('Puntos acumulados');
     expect(root().textContent).not.toMatch(/Distancia al líder|Posición en el campeonato/);
     expect(card().data.datasets.map(dataset => dataset.data)).toEqual([[25, 50], [24, 49], [23, 49], [22, 47]]);
-    const chart = fixture.debugElement.query(element => element.name === 'p-chart').componentInstance as { data: ChartData; options: ChartOptions; plugins: { id: string }[] };
-    expect(chart.data).toBe(card().data);
-    expect(chart.options).toBe(card().options);
-    expect(chart.plugins.some(plugin => plugin.id === 'evolutionCursor')).toBeTrue();
+    const chart = fixture.debugElement.query(element => element.name === 'p-chart').componentInstance as UIChart;
+    expect(chart.data()).toBe(card().data);
+    expect(chart.options()).toBe(card().options);
+    expect(chart.plugins().some(plugin => plugin.id === 'evolutionCursor')).toBeTrue();
     const image = root().querySelector('[role="img"]')!;
     expect(image.getAttribute('aria-label')).toContain('Líder: Piloto 01 con 50 pts');
     expect(image.getAttribute('aria-describedby')).toBe(root().querySelector('ul')!.id);

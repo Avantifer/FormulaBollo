@@ -108,7 +108,7 @@
 				</div>
 				<ol class="results-list team-results m-0 min-w-0 list-none overflow-hidden rounded-panel border border-rule p-0" aria-label="Clasificación de equipos" role="list">
 					@for (team of resultsTeams(); track $index; let index = $index) {
-						@let teamName = team.results[0]?.driver?.team?.name;
+						@let teamName = $safeNavigationMigration(team.results[0]?.driver?.team?.name);
 						<li class="result-row team-result min-w-0 border-b border-l-4 border-rule bg-panel last:border-b-0" [class]="teamName ? 'border-' + (teamName | SpaceToUnderscore) : 'border-rule'">
 							<ng-container [ngTemplateOutlet]="position" [ngTemplateOutletContext]="{ $implicit: { position: { positionNumber: index + 1 } } }" />
 							<span class="team-label flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">

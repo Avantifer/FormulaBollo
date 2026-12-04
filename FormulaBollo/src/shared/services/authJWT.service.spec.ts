@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { CacheService } from './cache.service';
 import { AuthJWTService } from './authJWT.service';
 import { MessageInfoService } from './toastInfo.service';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
 import { authInterceptor, WITH_SESSION } from './auth.interceptor';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -19,7 +19,7 @@ describe('AuthJWTService session validation', () => {
     localStorage.clear();
     jasmine.clock().install();
     TestBed.configureTestingModule({ providers: [
-    provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(), provideRouter([]),
+    provideHttpClient(withXhr(), withInterceptors([authInterceptor])), provideHttpClientTesting(), provideRouter([]),
     { provide: MessageInfoService, useValue: { showInfo: () => {}, showWarn: () => {}, showError: () => {} } }
     ] });
   });

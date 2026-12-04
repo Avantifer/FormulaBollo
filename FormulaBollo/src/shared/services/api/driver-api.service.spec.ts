@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { DriverApiService } from './driver-api.service';
@@ -9,7 +9,7 @@ import { driverPointsFixture } from '../../../testing/component-test-providers';
 describe('DriverApiService team history', () => {
   it('sends the original name as a GET parameter and caches histories independently of driver info', () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     TestBed.inject(CacheService).updateVersion(1);
     const http = TestBed.inject(HttpTestingController);
     const api = TestBed.inject(DriverApiService);

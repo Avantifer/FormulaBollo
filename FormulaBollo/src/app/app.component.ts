@@ -1,6 +1,6 @@
 import { CacheApiService } from './../shared/services/api/cache-api.service';
 import { CacheService } from './../shared/services/cache.service';
-import { Component, inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { HeaderComponent } from "../shared/components/header/header.component";
 import { ToastModule } from 'primeng/toast';
@@ -12,6 +12,7 @@ import { SeasonBootstrapService } from '../shared/services/season-bootstrap.serv
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     RouterModule,
     ToastModule,

@@ -1,8 +1,8 @@
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -13,7 +13,8 @@ import { SeasonApiService } from '../../../../shared/services/api/season-api.ser
 import { authInterceptor } from '../../../../shared/services/auth.interceptor';
 import { routes } from '../../../app.routes';
 
-@Component({ template: '<p>Otra pagina</p>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<p>Otra pagina</p>' })
 class OtherPageProbe {}
 
 describe('Password recovery URL safety contract', () => {
@@ -28,7 +29,7 @@ describe('Password recovery URL safety contract', () => {
     localStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideZonelessChangeDetection(),
-      provideHttpClient(withInterceptors([authInterceptor])),
+      provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
       provideHttpClientTesting(),
       provideRouter([
         ...routes.filter(route => route.path?.startsWith('fantasy/recoverPassword')),

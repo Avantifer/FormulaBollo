@@ -33,6 +33,20 @@ describe('SelectRacesComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('renders the custom race items in the open select overlay', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[role="combobox"]').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const options = fixture.nativeElement.querySelectorAll('[role="option"]') as NodeListOf<HTMLElement>;
+    expect(options.length).toBe(2);
+    expect(Array.from(options, option => option.querySelector('div.flex')?.textContent?.trim())).toEqual([first.name, last.name]);
+    expect(options[0].querySelector('i.pi-check')).not.toBeNull();
+    expect(options[1].querySelector('i.pi-check')).toBeNull();
+    expect(options[1].querySelector('div.w-\\[14px\\]')).not.toBeNull();
+  });
+
   it('loads by season number and emits each form choice once', () => {
     fixture.detectChanges();
     expect(api.getAllRaces).toHaveBeenCalledOnceWith(2);

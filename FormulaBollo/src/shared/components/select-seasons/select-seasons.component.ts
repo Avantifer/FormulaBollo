@@ -1,6 +1,6 @@
 import { CacheService } from '../../services/cache.service';
 import { Subscription } from 'rxjs';
-import { Component, EventEmitter, inject, input, Input, Output, SimpleChanges, signal, WritableSignal, OnInit, OnChanges, OnDestroy } from '@angular/core';
+import { Component, EventEmitter, inject, input, Input, Output, SimpleChanges, signal, WritableSignal, OnInit, OnChanges, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Season } from '../../models/season';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
@@ -13,6 +13,7 @@ import { ERROR_DRIVER_NAME_NOT_FOUND, ERROR_TEAM_NAME_NOT_FOUND } from '../../..
 @Component({
     selector: 'select-seasons',
     imports: [ReactiveFormsModule, SelectModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './select-seasons.component.html'
 })
 export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {

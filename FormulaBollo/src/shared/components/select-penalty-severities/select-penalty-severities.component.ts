@@ -1,4 +1,4 @@
-import { Component, EventEmitter, inject, Input, Output, signal, WritableSignal, OnInit } from '@angular/core';
+import { Component, EventEmitter, inject, Input, Output, signal, WritableSignal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { PenaltySeverityApiService } from '../../services/api/penalty-severity-api.service';
@@ -9,6 +9,7 @@ import { ERROR_PENALTIES_FETCH } from '../../../app/constants';
 @Component({
   selector: 'select-penalty-severities',
   imports: [ReactiveFormsModule, SelectModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './select-penalty-severities.component.html'
 })
 export class SelectPenaltySeveritiesComponent implements OnInit {

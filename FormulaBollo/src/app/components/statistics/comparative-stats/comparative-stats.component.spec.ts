@@ -106,7 +106,7 @@ describe('ComparativeStatsComponent', () => {
       expect(text('.metric-heading > span')).toEqual([a.name, 'Estadística', b.name]);
       const duel = component['duel']()!;
       const controls = fixture.debugElement.queryAll(By.directive(Select)).map(element => element.componentInstance as Select);
-      expect(controls.map(control => control.ariaLabel)).toEqual([a, b].map(entry => 'Cambiar ' + kind.toLowerCase() + ' (' + entry.name + ')'));
+      expect(controls.map(control => control.ariaLabel())).toEqual([a, b].map(entry => 'Cambiar ' + kind.toLowerCase() + ' (' + entry.name + ')'));
       expect(root().querySelector('.duel-metrics')!.getAttribute('aria-label')).toBe('Estadísticas enfrentadas de ' + a.name + ' y ' + b.name);
       expect(root().querySelector('.result-bar')!.getAttribute('aria-label')).toContain('para ' + a.name + ', 1 para ' + b.name);
       expect(root().querySelector('.result-bar')!.getAttribute('aria-label')).toContain(duel.comparable + ' comparables de ' + duel.races.length + ' comunes' + (mode === 'teams' ? '.' : ' · ' + duel.bothDnf + ' excluidas por doble abandono.'));
@@ -189,11 +189,11 @@ describe('ComparativeStatsComponent', () => {
     load();
     const controls = fixture.debugElement.queryAll(By.directive(Select)).map(element => element.componentInstance as Select);
     expect(controls.length).toBe(2);
-    expect(controls.map(control => control.ariaLabel)).toEqual(['Cambiar piloto (Piloto 01)', 'Cambiar piloto (Piloto 02)']);
-    expect(controls.every(control => control.filter)).toBeTrue();
-    expect(controls[0].filterBy).toBe('name,team');
-    expect(controls[0].options!.length).toBe(12);
-    expect(controls[0].options![0]).toEqual(jasmine.objectContaining({ name: 'Piloto 01', team: 'McLaren' }));
+    expect(controls.map(control => control.ariaLabel())).toEqual(['Cambiar piloto (Piloto 01)', 'Cambiar piloto (Piloto 02)']);
+    expect(controls.every(control => control.filter())).toBeTrue();
+    expect(controls[0].filterBy()).toBe('name,team');
+    expect(controls[0].options()!.length).toBe(12);
+    expect(controls[0].options()![0]).toEqual(jasmine.objectContaining({ name: 'Piloto 01', team: 'McLaren' }));
     const swap = root().querySelector<HTMLButtonElement>('.swap-button')!;
     expect(swap.type).toBe('button');
     expect(swap.textContent).toContain('Intercambiar');
@@ -206,7 +206,7 @@ describe('ComparativeStatsComponent', () => {
     request.flush(headToHeadFixture(3, 'Piloto 02', 'Piloto 01'));
     render();
     expect(root().querySelector('[aria-live="polite"]')!.textContent).toBe(root().querySelector('.duel-headline')!.textContent);
-    expect(controls.map(control => control.ariaLabel)).toEqual(['Cambiar piloto (Piloto 02)', 'Cambiar piloto (Piloto 01)']);
+    expect(controls.map(control => control.ariaLabel())).toEqual(['Cambiar piloto (Piloto 02)', 'Cambiar piloto (Piloto 01)']);
   });
 
   it('swaps a duplicate choice on either side and permits an independent new choice', () => {
@@ -435,7 +435,7 @@ describe('ComparativeStatsComponent', () => {
     expect(root().querySelector('.duel-headline')!.getAttribute('aria-label')).toBe(root().querySelector('.duel-headline')!.textContent);
     expect(root().querySelector('.versus .help')).toBeNull();
     const controls = fixture.debugElement.queryAll(By.directive(Select)).map(element => element.componentInstance as Select);
-    expect(controls[1].ariaLabel).toBe('Cambiar escudería (Mercedes)');
+    expect(controls[1].ariaLabel()).toBe('Cambiar escudería (Mercedes)');
   });
 
   it('shows skeletons during overview and duel loading, without hiding the chart while the duel loads', () => {

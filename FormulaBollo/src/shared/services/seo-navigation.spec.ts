@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -19,7 +19,8 @@ import { TeamApiService } from './api/team-api.service';
 import { DriverApiService } from './api/driver-api.service';
 import { teamPointsFixture } from '../../testing/component-test-providers';
 
-@Component({ template: '<h1>Listado</h1>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<h1>Listado</h1>' })
 class ListComponent {}
 
 describe('SEO navigation with real detail routes', () => {
@@ -30,7 +31,7 @@ describe('SEO navigation with real detail routes', () => {
   beforeEach(async () => {
     raceResponse = new Subject<Race[]>();
     TestBed.configureTestingModule({ providers: [
-      provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), MessageService,
+      provideZonelessChangeDetection(), provideHttpClient(withXhr()), provideHttpClientTesting(), MessageService,
       provideRouter([
         { path: 'home', title: 'Inicio', component: ListComponent },
         { path: 'results', title: 'Resultados', component: ListComponent },

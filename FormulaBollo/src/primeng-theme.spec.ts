@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { providePrimeNG } from 'primeng/config';
@@ -10,6 +10,7 @@ import { FormulaBolloPreset } from './app/app.config';
 @Component({
   standalone: true,
   imports: [FormsModule, SelectModule, SelectButtonModule, ButtonModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <p-select [options]="options" [(ngModel)]="selected" />
     <p-selectbutton [options]="options" [(ngModel)]="selected" />

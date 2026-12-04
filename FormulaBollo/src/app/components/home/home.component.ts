@@ -1,5 +1,5 @@
 import { ImageVariantsDirective } from '../../../shared/directives/image-variants.directive';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { HomeDriversComponent } from "./home-drivers/home-drivers.component";
 import { HomeTeamsComponent } from "./home-teams/home-teams.component";
 import { IMAGE_LOADER, NgOptimizedImage } from '@angular/common';
@@ -17,6 +17,7 @@ import { HomeConfigurationComponent } from "./home-configuration/home-configurat
     HomeConfigurationComponent
   ],
   templateUrl: './home.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home.component.scss'
 })
 export class HomeComponent {

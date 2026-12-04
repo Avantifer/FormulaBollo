@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -42,7 +42,7 @@ describe('Precios Fantasy through the real admin routes and HTTP backend', () =>
     harness = undefined;
     await TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+        provideZonelessChangeDetection(), provideHttpClient(withXhr(), withInterceptors([authInterceptor])), provideHttpClientTesting(),
         provideRouter(routes), MessageService,
         { provide: AuthJWTService, useValue: { isLogged: () => true, checkAdmin: () => true } },
         { provide: ImageService, useFactory: () => Object.assign(new ImageService(), { getImageUrl: () => 'assets/test.png', getSrcset: () => null }) },

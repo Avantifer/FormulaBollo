@@ -14,12 +14,12 @@
 		@if (!isSprint) {
 			<div>
 				<p class="text-sm font-medium mb-2 text-ink-soft">Piloto con Vuelta Rápida</p>
-				<select-drivers ariaLabel="Piloto con Vuelta Rápida" [invalid]="submitted() && !fastlapDriver()" [describedBy]="submitted() && !fastlapDriver() ? 'result-fastlap-error' : undefined" (driverChanged)="onDriverChangeFastLap($event)" [season]="actualSeason" [driverId]="fastlapDriver()?.id" />
+				<select-drivers ariaLabel="Piloto con Vuelta Rápida" [invalid]="submitted() && !fastlapDriver()" [describedBy]="submitted() && !fastlapDriver() ? 'result-fastlap-error' : undefined" (driverChanged)="onDriverChangeFastLap($event)" [season]="actualSeason" [driverId]="$safeNavigationMigration(fastlapDriver()?.id)" />
 				@if (submitted() && !fastlapDriver()) { <p id="result-fastlap-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto con la vuelta rápida</p> }
 			</div>
 			<div>
 				<p class="text-sm font-medium mb-2 text-ink-soft">Piloto con la Pole</p>
-				<select-drivers ariaLabel="Piloto con la Pole" [invalid]="submitted() && !poleDriver()" [describedBy]="submitted() && !poleDriver() ? 'result-pole-error' : undefined" (driverChanged)="onDriverChangePole($event)" [season]="actualSeason" [driverId]="poleDriver()?.id" />
+				<select-drivers ariaLabel="Piloto con la Pole" [invalid]="submitted() && !poleDriver()" [describedBy]="submitted() && !poleDriver() ? 'result-pole-error' : undefined" (driverChanged)="onDriverChangePole($event)" [season]="actualSeason" [driverId]="$safeNavigationMigration(poleDriver()?.id)" />
 				@if (submitted() && !poleDriver()) { <p id="result-pole-error" role="alert" class="mt-2 text-sm text-sector-down">Necesitas poner el piloto con la pole</p> }
 			</div>
 		}
@@ -37,7 +37,7 @@
 			<div class="flex items-center gap-2 min-w-0">
 				<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ $index + 1 }}</p>
 				<select-drivers (driverChanged)="onDriverChangeResult($event, $index)"
-					[season]="actualSeason" [driverId]="driver?.id"
+					[season]="actualSeason" [driverId]="$safeNavigationMigration(driver?.id)"
 					[ariaLabel]="'Piloto en posición ' + ($index + 1)" class="flex-1 min-w-0" />
 				<p-button icon="pi pi-times" [text]="true" [ariaLabel]="'Vaciar posición ' + ($index + 1)"
 					(onClick)="onDriverChangeResult(null, $index)" />
@@ -50,7 +50,7 @@
 		@for (driver of retiredDrivers; track $index) {
 			<div class="flex items-center gap-2 min-w-0">
 				<select-drivers (driverChanged)="retiredDrivers[$index] = $event"
-					[season]="actualSeason" [driverId]="driver?.id"
+					[season]="actualSeason" [driverId]="$safeNavigationMigration(driver?.id)"
 					[ariaLabel]="'Piloto que no terminó ' + ($index + 1)" class="flex-1 min-w-0" />
 				<p-button icon="pi pi-trash" [text]="true" [ariaLabel]="'Quitar abandono ' + ($index + 1)"
 					(onClick)="removeRetiredDriver($index)" />

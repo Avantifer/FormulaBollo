@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { forkJoin, lastValueFrom, of, Subject, throwError } from 'rxjs';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DriverApiService } from './api/driver-api.service';
 import { CacheService } from './cache.service';
@@ -17,7 +17,7 @@ describe('Public API cache', () => {
     jasmine.clock().install();
     localStorage.removeItem('apiCache');
     TestBed.configureTestingModule({ providers: [
-      provideHttpClient(), provideHttpClientTesting(),
+      provideHttpClient(withXhr()), provideHttpClientTesting(),
       { provide: MessageInfoService, useValue: { showInfo: () => {} } }
     ] });
     cache = TestBed.inject(CacheService);

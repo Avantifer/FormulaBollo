@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, Signal, WritableSignal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, Signal, WritableSignal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AuthJWTService } from '../../services/authJWT.service';
@@ -7,6 +7,7 @@ import { AuthJWTService } from '../../services/authJWT.service';
   selector: 'app-footer',
   imports: [RouterModule],
   templateUrl: './footer.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./footer.component.scss']
 })
 export class FooterComponent implements OnInit {

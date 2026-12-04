@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AccountApiService } from './account-api.service';
@@ -11,7 +11,7 @@ describe('AccountApiService', () => {
   for (const operation of ['login', 'changePassword', 'deleteAccount'] as const) {
     for (const device of [null, 'remembered-device']) {
       it(`${operation} envía el dispositivo si existe y conserva el cuerpo de respuesta`, () => {
-        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+        TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
         const http = TestBed.inject(HttpTestingController);
         const service = TestBed.inject(AccountApiService);
         if (device) localStorage.setItem('device', device);
@@ -32,7 +32,7 @@ describe('AccountApiService', () => {
     }
 
     it(`${operation} conserva el dispositivo cuando falla la petición`, () => {
-      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
       const http = TestBed.inject(HttpTestingController);
       const service = TestBed.inject(AccountApiService);
       localStorage.setItem('device', 'remembered-device');
@@ -50,7 +50,7 @@ describe('AccountApiService', () => {
 
   for (const operation of ['login', 'changePassword'] as const) {
     it(`${operation} conserva el dispositivo si no recibe la cabecera`, () => {
-      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
       const http = TestBed.inject(HttpTestingController);
       const service = TestBed.inject(AccountApiService);
       localStorage.setItem('device', 'remembered-device');
@@ -63,7 +63,7 @@ describe('AccountApiService', () => {
   }
   for (const operation of ['confirmEmail', 'resendConfirmation', 'me', 'deleteAccount', 'logout'] as const) {
     it(`respeta el contrato de ${operation}`, () => {
-      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
       const http = TestBed.inject(HttpTestingController);
       const service = TestBed.inject(AccountApiService);
       const response = jasmine.createSpy('response');
@@ -86,7 +86,7 @@ describe('AccountApiService', () => {
   }
 
   it('envía el correo de recuperación en el cuerpo JSON sin parámetros en la URL', () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
     const email = 'ana+fantasy@example.com';
 
@@ -103,7 +103,7 @@ describe('AccountApiService', () => {
   });
 
   it('envía la contraseña por JSON y el token por Authorization, sin parámetros en la URL', () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
 
     TestBed.inject(AccountApiService).changePassword('secreto & nuevo', 'recovery-token').subscribe();

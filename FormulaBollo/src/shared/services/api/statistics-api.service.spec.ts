@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { headToHeadFixture, recordsFixture, statisticsFixture } from '../../../app/components/statistics/statistics.fixture';
@@ -12,7 +12,7 @@ describe('StatisticsApiService', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     TestBed.inject(CacheService).updateVersion(1);
     service = TestBed.inject(StatisticsApiService);
     http = TestBed.inject(HttpTestingController);

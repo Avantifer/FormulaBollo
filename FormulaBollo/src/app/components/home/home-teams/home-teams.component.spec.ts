@@ -78,7 +78,9 @@ describe('HomeTeamsComponent', () => {
   });
 
   it('shows skeletons while the request is pending', () => {
-    expect(fixture.nativeElement.querySelectorAll('p-skeleton').length).toBe(10);
+    const skeletons = fixture.nativeElement.querySelectorAll('p-skeleton') as NodeListOf<HTMLElement>;
+    expect(skeletons.length).toBe(10);
+    for (const skeleton of Array.from(skeletons)) expect(skeleton.classList.contains('rounded-panel')).toBeTrue();
     expect(fixture.nativeElement.querySelector('[role="status"], [role="alert"]')).toBeNull();
   });
 

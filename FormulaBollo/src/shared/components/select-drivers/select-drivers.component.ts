@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, EventEmitter, inject, Input, input, InputSignal, Output, signal, WritableSignal, OnInit } from '@angular/core';
+import { Component, effect, EventEmitter, inject, Input, input, InputSignal, Output, signal, WritableSignal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DriverApiService } from '../../services/api/driver-api.service';
 import { MessageInfoService } from '../../services/toastInfo.service';
 import { Driver } from '../../models/driver';
@@ -18,6 +18,7 @@ import { SpaceToUnderscorePipe } from '../../pipes/spaceToUnderscore.pipe';
     SelectModule,
     SpaceToUnderscorePipe
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './select-drivers.component.html'
 })
 export class SelectDriversComponent implements OnInit {

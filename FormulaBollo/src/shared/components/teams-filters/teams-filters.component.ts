@@ -1,6 +1,6 @@
 import { CacheService } from '../../services/cache.service';
 import { CommonModule } from '@angular/common';
-import { Component, effect, EventEmitter, inject, input, InputSignal, Output, signal, untracked, WritableSignal } from '@angular/core';
+import { Component, effect, EventEmitter, inject, input, InputSignal, Output, signal, untracked, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
 import { ChipModule } from 'primeng/chip';
 import { UtilsService } from '../../services/utils.service';
 import { TeamApiService } from '../../services/api/team-api.service';
@@ -20,6 +20,7 @@ import { ImageService } from '../../services/image.service';
     SpaceToUnderscorePipe
   ],
   templateUrl: './teams-filters.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './teams-filters.component.scss'
 })
 export class TeamsFiltersComponent {

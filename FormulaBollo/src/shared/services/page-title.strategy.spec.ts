@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router, TitleStrategy } from '@angular/router';
@@ -7,7 +7,8 @@ import { routes } from '../../app/app.routes';
 import { PageTitleStrategy, teamSeasonTitle } from './page-title.strategy';
 import { environment } from '../../environments/environment';
 
-@Component({ template: '' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '' })
 class PageComponent {}
 
 describe('profile season titles', () => {

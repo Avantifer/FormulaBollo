@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { authInterceptor, WITH_SESSION, withSession } from './auth.interceptor';
@@ -21,7 +21,7 @@ describe('Opt-in session authorization', () => {
     localStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideZonelessChangeDetection(),
-      provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      provideHttpClient(withXhr(), withInterceptors([authInterceptor])), provideHttpClientTesting(),
       provideRouter([]), MessageService
     ] });
     client = TestBed.inject(HttpClient);

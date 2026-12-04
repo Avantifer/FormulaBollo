@@ -1,10 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ImageVariantsDirective } from './image-variants.directive';
 import { ImageService } from '../services/image.service';
 
 @Component({
   imports: [ImageVariantsDirective],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<img [src]="images.getImageUrl(path)" [appImageVariants]="path" sizes="32px" (error)="errors = errors + 1" />`,
 })
 class ImageHost {

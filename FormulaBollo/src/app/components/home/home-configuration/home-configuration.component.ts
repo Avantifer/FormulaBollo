@@ -1,5 +1,5 @@
 import { CacheService } from '../../../../shared/services/cache.service';
-import { Component, inject, signal, Signal } from '@angular/core';
+import { Component, inject, signal, Signal, ChangeDetectionStrategy } from '@angular/core';
 import { ConfigurationApiService } from '../../../../shared/services/api/configuration-api.service';
 import { Configuration } from '../../../../shared/models/configuration';
 import { catchError, tap } from 'rxjs';
@@ -18,6 +18,7 @@ import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';
     SkeletonItemsPipe,
     SkeletonModule
 ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './home-configuration.component.html'
 })
 export class HomeConfigurationComponent {

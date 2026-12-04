@@ -1,13 +1,15 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, provideRouter, Router, RouterOutlet } from '@angular/router';
 import { Subject } from 'rxjs';
 import { StartupShellService } from './startup-shell.service';
 
-@Component({ template: '<h1>Lazy route is rendered</h1>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<h1>Lazy route is rendered</h1>' })
 class LazyPage {}
 
-@Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+@Component({ imports: [RouterOutlet], changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<router-outlet />' })
 class ShellHost {}
 
 describe('Static startup shell handoff', () => {

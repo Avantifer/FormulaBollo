@@ -26,7 +26,7 @@
 		[dt]="variant() === 'pill' || variant() === 'row' ? { root: { borderRadius: variant() === 'row' ? 'var(--radius-row)' : '9999px', background: 'var(--panel)', borderColor: 'var(--rule)', color: 'var(--ink)' }, dropdown: { color: 'var(--ink-soft)' } } : undefined"
 		[style.min-height]="variant() === 'pill' || variant() === 'row' ? '2.75rem' : null"
 		class="text-sm w-full xs:min-w-[150px]">
-		<ng-template pTemplate="item" let-season>
+		<ng-template #item let-season>
 			<div class="flex items-center gap-2">
 				@if (season.name === seasonForm.get('season')?.value.name) {
 					<i class="pi pi-check" style="font-size: 14px"></i>

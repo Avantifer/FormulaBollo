@@ -1,7 +1,7 @@
 import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
-import { Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
+import { Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { SelectSeasonsComponent } from "../../../../shared/components/select-seasons/select-seasons.component";
 import { Season } from '../../../../shared/models/season';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -30,6 +30,7 @@ import { driverPosition, isVacantDriver } from '../drivers-ranking/drivers-ranki
     SelectSeasonsComponent
   ],
   templateUrl: './drivers-info.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './drivers-info.component.scss'
 })
 export class DriversInfoComponent implements OnInit, OnDestroy {
