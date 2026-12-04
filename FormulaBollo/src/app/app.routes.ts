@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { nameTitleResolver, resultsTitleResolver } from '../shared/services/page-title.strategy';
 import { HomeComponent } from './components/home/home.component';
 import { adminGuard } from '../shared/guards/AdminGuard';
 import { loginGuard } from '../shared/guards/LoginGuard';
@@ -25,7 +24,7 @@ export const routes: Routes = [
   },
   {
     path: 'drivers/:name',
-    title: nameTitleResolver,
+    title: 'Piloto',
     data: { preload: true },
     loadComponent: () => import('./components/drivers/drivers-info/drivers-info.component').then(m => m.DriversInfoComponent)
   },
@@ -37,7 +36,7 @@ export const routes: Routes = [
   },
   {
     path: 'teams/:name',
-    title: nameTitleResolver,
+    title: 'Escudería',
     data: { preload: true },
     loadComponent: () => import('./components/teams/teams-info/teams-info.component').then(m => m.TeamsInfoComponent)
   },
@@ -49,7 +48,7 @@ export const routes: Routes = [
   },
   {
     path: 'results/:name/:season',
-    title: resultsTitleResolver,
+    title: 'Resultados',
     data: { preload: true },
     loadComponent: () => import('./components/results/results.component').then(m => m.ResultsComponent)
   },

@@ -2,7 +2,6 @@ import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
-import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, repeat, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { SelectSeasonsComponent } from '../../../../shared/components/select-seasons/select-seasons.component';
@@ -16,7 +15,7 @@ import { DriverApiService } from '../../../../shared/services/api/driver-api.ser
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
 import { ImageService } from '../../../../shared/services/image.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
-import { teamSeasonTitle } from '../../../../shared/services/page-title.strategy';
+import { PageTitleStrategy } from '../../../../shared/services/page-title.strategy';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { ERROR_DRIVER_FETCH, ERROR_TEAM_INFO_FETCH } from '../../../constants';
 import { isVacantDriver } from '../../drivers/drivers-ranking/drivers-ranking.component';
@@ -34,7 +33,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
   protected readonly imageService = inject(ImageService);
   protected readonly utilsService = inject(UtilsService);
   protected readonly router = inject(Router);
-  private readonly title = inject(Title);
+  private readonly pageTitle = inject(PageTitleStrategy);
   private readonly teamApiService = inject(TeamApiService);
   private readonly driverApiService = inject(DriverApiService);
   private readonly resultApiService = inject(ResultApiService);
@@ -111,7 +110,6 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     this.standings.set([]);
     this.standingsError.set(false);
     this.loadError.set(null);
-    this.title.setTitle(teamSeasonTitle(this.teamName, seasonNumber));
     this.infoSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getInfoTeamByName(this.teamName, seasonNumber)).pipe(
       takeUntil(this.destroy$),
       catchError(error => {
@@ -120,6 +118,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
       })
     ).subscribe(info => {
       this.teamInfo.set(info);
+      this.pageTitle.setLoadedPage('teams', this.teamName, info.team.name, seasonNumber);
       this._mapTeamStats(info);
     });
     this.driversSubscription = this.cache.refreshOnPublish(() =>

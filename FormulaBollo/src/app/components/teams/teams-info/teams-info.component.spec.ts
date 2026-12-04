@@ -92,6 +92,19 @@ describe('TeamsInfoComponent', () => {
     fixture.detectChanges();
   }
 
+  it('uses the official API spelling for the title and canonical, retaining only a content season', () => {
+    Object.assign(route.snapshot, { paramMap: convertToParamMap({ name: 'mclaren' }) });
+    params.next({ name: 'mclaren' });
+    create();
+    component['onSeasonChange'](season2);
+    expect(TestBed.inject(Title).getTitle()).toBe('McLaren · Temporada 2 · FormulaBollo');
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe('https://formulabollo.es/teams/McLaren?season=2');
+    component['onSeasonChange'](total);
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe('https://formulabollo.es/teams/McLaren');
+  });
+
   for (const failedRequest of ['info', 'drivers', 'points', 'standings'] as const) {
     it(`shows an error and retries the selected season when ${failedRequest} fails`, () => {
       infoRequest.and.returnValue(new Subject<TeamInfo>());

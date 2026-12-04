@@ -53,6 +53,18 @@ describe('DriversInfoComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('uses the loaded official driver spelling for title and canonical', () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    component['driverName'] = 'piloto de prueba';
+    component['onSeasonChange'](new Season(3, 'Temporada', 3));
+    expect(TestBed.inject(Title).getTitle()).toBe('Piloto de prueba · Temporada 3 · FormulaBollo');
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe('https://formulabollo.es/drivers/Piloto_de_prueba?season=3');
+  });
+
   it('keeps the desktop back link and loading profile in place when seasons arrive', async () => {
     spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
     spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
@@ -262,6 +274,9 @@ describe('DriversInfoComponent', () => {
   });
 
   it('updates the title when selecting a season or Total', () => {
+    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(of(info));
+    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
     spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     component['onSeasonChange'](new Season(3, 'Temporada', 3));
     expect(TestBed.inject(Title).getTitle()).toBe('Piloto de prueba · Temporada 3 · FormulaBollo');

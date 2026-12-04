@@ -19,6 +19,12 @@ describe('NotFoundComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
+  it('adds noindex only while the not-found view is mounted', () => {
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    fixture.destroy();
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+  });
+
   it('renders a single not-found heading and explanation', () => {
     const headings = fixture.nativeElement.querySelectorAll('h1');
     expect(headings.length).toBe(1);

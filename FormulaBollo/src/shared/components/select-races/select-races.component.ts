@@ -32,6 +32,7 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
   readonly refreshOnPublish = input(true);
   readonly loading = signal(true);
   readonly loadError = signal(false);
+  readonly loadedSeasonNumber = signal<number | undefined>(undefined);
   private loadSubscription?: Subscription;
   private selectionSubscription?: Subscription;
 
@@ -115,6 +116,7 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
   }
 
   private setRaceOptions(races: Race[]): void {
+    this.loadedSeasonNumber.set(this.season().number);
     this.loading.set(false);
     this.loadError.set(false);
     const total = new Race(0, 'Total', '', '', new Date(), this.season(), 0);

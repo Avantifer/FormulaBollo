@@ -250,8 +250,24 @@ describe('SelectSeasonsComponent', () => {
       const notify = spyOn(TestBed.inject(MessageInfoService), 'showError');
       fixture.componentRef.setInput(`${entity}Name`, 'Ausente');
       fixture.detectChanges();
-      expect(navigate).toHaveBeenCalledOnceWith([entity === 'driver' ? '/drivers' : '/teams']);
+      expect(navigate).toHaveBeenCalledOnceWith(['/not-found'], { skipLocationChange: true });
       expect(notify).toHaveBeenCalledOnceWith(entity === 'driver' ? ERROR_DRIVER_NAME_NOT_FOUND : ERROR_TEAM_NAME_NOT_FOUND, '');
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it(`keeps an API failure for ${entity} retryable instead of showing not-found`, () => {
+      const request = entity === 'driver' ? api.getSeasonByDriverName : api.getSeasonByTeamName;
+      request.and.returnValue(throwError(() => new Error('offline')));
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      fixture.componentRef.setInput(`${entity}Name`, 'Ausente');
+      fixture.detectChanges();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('No se pudieron cargar las temporadas');
+      request.and.returnValue(of([first]));
+      fixture.nativeElement.querySelector('button').click();
+      fixture.detectChanges();
+      expect(emit).toHaveBeenCalledOnceWith(component.seasons()[0]);
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
     });
   }
 
