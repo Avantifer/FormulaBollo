@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
@@ -56,6 +57,8 @@ import formula.bollo.entity.Result;
 import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
 import formula.bollo.mapper.AccountMapper;
+import formula.bollo.mapper.RaceMapper;
+import formula.bollo.mapper.SeasonMapper;
 import formula.bollo.mapper.FantasyElectionMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.AccountDTO;
@@ -76,6 +79,7 @@ import formula.bollo.repository.FantasyPriceDriverRepository;
 import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.ResultRepository;
+import formula.bollo.repository.SeasonRepository;
 
 @ExtendWith(MockitoExtension.class)
 class FantasyOperationsTest {
@@ -103,11 +107,13 @@ class FantasyOperationsTest {
 
     @BeforeEach
     void createService() {
+        RaceService raceService = new RaceService(mock(SeasonRepository.class), raceRepository,
+                mock(SeasonMapper.class), mock(RaceMapper.class));
         fantasyPriceService = new FantasyPriceService(raceRepository, resultRepository,
                 fantasyPriceDriverRepository, fantasyPriceTeamRepository, fantasyPointsDriverRepository,
-                fantasyPointsTeamRepository, fantasyPriceMapper);
+                fantasyPointsTeamRepository, fantasyPriceMapper, raceService);
         fantasyPointsService = new FantasyPointsService(resultRepository,
-                fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyPriceService);
+                fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyPriceService, raceService);
         fantasyElectionService = new FantasyElectionService(accountRepository, raceRepository,
                 fantasyElectionRepository, fantasyPriceDriverRepository, fantasyPriceTeamRepository,
                 fantasyElectionMapper, accountMapper, clock, true);

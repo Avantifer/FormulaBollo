@@ -1,5 +1,7 @@
 package formula.bollo.service;
 
+import static formula.bollo.service.RaceService.CALENDAR_ORDER;
+
 import formula.bollo.utils.ChampionshipOrder;
 import formula.bollo.utils.ChampionshipOrder.Score;
 
@@ -39,9 +41,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class StatisticsService {
-    private static final Comparator<Race> CHRONOLOGICAL = Comparator.comparing(Race::getDateStart)
-            .thenComparing(Race::getId);
-
     private final DriverRepository driverRepository;
     private final TeamRepository teamRepository;
     private final RaceRepository raceRepository;
@@ -70,7 +69,7 @@ public class StatisticsService {
         int scope = Math.max(0, season);
         var drivers = driverRepository.findForStatistics(scope);
         var teams = teamRepository.findForStatistics(scope);
-        List<Race> races = raceRepository.findForStatistics(scope).stream().sorted(CHRONOLOGICAL).toList();
+        List<Race> races = raceRepository.findForStatistics(scope).stream().sorted(CALENDAR_ORDER).toList();
         List<Result> original = resultRepository.findForStatistics(scope);
         List<Sprint> sprints = sprintRepository.findForStatistics(scope);
         List<Penalty> penalties = penaltyRepository.findForStatistics(scope);
@@ -155,7 +154,7 @@ public class StatisticsService {
         log.info("Se coge la informacion de records de estadisticas");
         var drivers = driverRepository.findForStatistics(0).stream()
                 .filter(driver -> !vacancy(driver.getName())).toList();
-        List<Race> races = raceRepository.findForStatistics(0).stream().sorted(CHRONOLOGICAL).toList();
+        List<Race> races = raceRepository.findForStatistics(0).stream().sorted(CALENDAR_ORDER).toList();
         List<Result> rows = deduplicate(resultRepository.findForStatistics(0).stream()
                 .filter(row -> row.getRace().getFinished() == 1 && !vacancy(row.getDriver().getName())).toList());
         List<Sprint> sprints = sprintRepository.findForStatistics(0).stream()
@@ -357,7 +356,7 @@ public class StatisticsService {
         }
         Map<String, Map<Long, Integer>> points = racePoints(rows, sprintRepository.findForStatistics(season), false);
         List<Result> common = byA.values().stream().filter(row -> byB.containsKey(row.getRace().getId()))
-                .sorted(Comparator.comparing(Result::getRace, CHRONOLOGICAL)).toList();
+                .sorted(Comparator.comparing(Result::getRace, CALENDAR_ORDER)).toList();
         for (Result rowA : common) {
             Race race = rowA.getRace();
             Result rowB = byB.get(race.getId());
@@ -395,7 +394,7 @@ public class StatisticsService {
         Map<DriverRace, Result> unique = new HashMap<>();
         rows.forEach(row -> unique.merge(new DriverRace(row.getDriver().getName(), row.getRace().getId()), row,
                 (first, second) -> preferred.compare(first, second) <= 0 ? first : second));
-        return unique.values().stream().sorted(Comparator.comparing(Result::getRace, CHRONOLOGICAL)
+        return unique.values().stream().sorted(Comparator.comparing(Result::getRace, CALENDAR_ORDER)
                 .thenComparing(Result::getId)).toList();
     }
 

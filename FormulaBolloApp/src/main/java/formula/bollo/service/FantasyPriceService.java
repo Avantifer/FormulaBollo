@@ -1,5 +1,7 @@
 package formula.bollo.service;
 
+import static formula.bollo.service.RaceService.CALENDAR_ORDER;
+
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.cache.annotation.CacheEvict;
@@ -49,9 +51,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class FantasyPriceService {
-    public static final Comparator<Race> CALENDAR_ORDER = Comparator.comparing(Race::getDateStart)
-            .thenComparing(Race::getId);
-
+    private final RaceService raceService;
     private RaceRepository raceRepository;
     private ResultRepository resultRepository;
     private FantasyPriceDriverRepository fantasyPriceDriverRepository;
@@ -68,7 +68,9 @@ public class FantasyPriceService {
             FantasyPriceTeamRepository fantasyPriceTeamRepository,
             FantasyPointsDriverRepository fantasyPointsDriverRepository,
             FantasyPointsTeamRepository fantasyPointsTeamRepository,
-            FantasyPriceMapper fantasyPriceMapper) {
+            FantasyPriceMapper fantasyPriceMapper,
+            RaceService raceService) {
+        this.raceService = raceService;
         this.raceRepository = raceRepository;
         this.resultRepository = resultRepository;
         this.fantasyPriceDriverRepository = fantasyPriceDriverRepository;
@@ -242,17 +244,9 @@ public class FantasyPriceService {
                         + " en la carrera " + race.getName());
     }
 
-    public Race requireCurrentSeasonRace(int raceId) {
-        Race race = raceRepository.findWithSeasonById(raceId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se ha encontrado la carrera"));
-        if (race.getSeason().getNumber() != Constants.ACTUAL_SEASON)
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se pueden recalcular puntos o gestionar precios de la temporada actual");
-        return race;
-    }
-
     @Transactional(readOnly = true)
     public AdminPricesDTO getAdminPrices(int raceId) {
-        Race race = requireCurrentSeasonRace(raceId);
+        Race race = raceService.requireCurrentSeasonRace(raceId);
         int season = race.getSeason().getNumber();
         List<Driver> drivers = fantasyPriceDriverRepository.findSeasonDrivers(season);
         List<FantasyPriceDriver> driverStored = fantasyPriceDriverRepository.findByRaceId(raceId);
@@ -274,7 +268,7 @@ public class FantasyPriceService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveAdminPrices(int raceId, AdminPricesDTO.Update update) {
-        Race race = requireCurrentSeasonRace(raceId);
+        Race race = raceService.requireCurrentSeasonRace(raceId);
         List<AdminPricesDTO.Price> drivers = update == null || update.drivers() == null ? List.of() : update.drivers();
         List<AdminPricesDTO.Price> teams = update == null || update.teams() == null ? List.of() : update.teams();
         if (drivers.isEmpty() && teams.isEmpty())
@@ -349,7 +343,7 @@ public class FantasyPriceService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveDriverTeamPrices(int raceId) {
-        Race race = requireCurrentSeasonRace(raceId);
+        Race race = raceService.requireCurrentSeasonRace(raceId);
         List<Result> results = this.resultRepository.findByRaceId(raceId);
         validateResults(results);
         Optional<Race> nextRace = nextRaceAfter(race);

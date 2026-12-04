@@ -2,7 +2,6 @@ package formula.bollo.controller;
 
 import java.util.List;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Optional;
 
 import org.springframework.http.MediaType;
@@ -62,7 +61,7 @@ public class RaceController {
         if (raceActual.isPresent()) {
             races.add(raceActual.get());
         }
-        races.sort(Comparator.comparing(Race::getDateStart).thenComparing(Race::getId));
+        races.sort(RaceService.CALENDAR_ORDER);
 
         return this.raceMapper.convertRacesToRacesDTO(races);
     }

@@ -652,8 +652,6 @@ class StatisticsServiceJpaTest {
             var cachedStats = context.getBean(StatisticsService.class);
             var raceWriter = context.getBean(RaceService.class);
             var prices = mock(FantasyPriceService.class);
-            when(prices.requireCurrentSeasonRace(pending.getId().intValue()))
-                    .thenAnswer(call -> races.findById(pending.getId()).orElseThrow());
             when(prices.saveDriverTeamPrices(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
             var fantasyPoints = mock(FantasyPointsService.class);
             when(fantasyPoints.saveDriverTeamPoints(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));

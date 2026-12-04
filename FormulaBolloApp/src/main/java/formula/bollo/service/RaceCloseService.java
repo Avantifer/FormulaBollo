@@ -46,7 +46,7 @@ public class RaceCloseService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes indicar la carrera");
         }
         versions.requireCurrent(race.getId().intValue(), version, false);
-        fantasyPriceService.requireCurrentSeasonRace(race.getId().intValue());
+        raceService.requireCurrentSeasonRace(race.getId().intValue());
         if (!ResultBatchValidator.isValidResults(request.results())
                 || request.results().stream().anyMatch(result -> !race.getId().equals(result.getRace().getId()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El lote de resultados no es valido");
@@ -80,7 +80,7 @@ public class RaceCloseService {
     @Transactional
     public ResponseEntity<String> reopenRace(int raceId) {
         versions.lockRace(raceId);
-        Race race = fantasyPriceService.requireCurrentSeasonRace(raceId);
+        Race race = raceService.requireCurrentSeasonRace(raceId);
         ResponseEntity<String> response = resultService.deleteResults(raceId);
         fantasyPointsService.deleteDriverTeamPoints(raceId);
         race.setFinished(0);

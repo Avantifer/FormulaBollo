@@ -281,6 +281,23 @@ class RaceCloseHttpTest {
     }
 
     @Test
+    void deletingPreviousSeasonResultsReturnsNeutralConflictWithoutWrites() throws Exception {
+        assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        fresh.executeWithoutResult(tx -> jdbc.update("update season set number=? where id=?",
+                Constants.ACTUAL_SEASON - 1, race.getSeason().getId()));
+        var before = snapshot();
+        var cacheVersion = jdbc.queryForList("select * from cache");
+        var response = deleteResults(race.getId()).getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(409),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8))
+                        .isEqualTo("Solo se pueden modificar carreras de la temporada actual"),
+                () -> verify(resultRows, never()).deleteByRaceId(anyInt()),
+                () -> assertThat(snapshot()).isEqualTo(before),
+                () -> assertThat(jdbc.queryForList("select * from cache")).isEqualTo(cacheVersion));
+    }
+
+    @Test
     void deleteResultsForUnknownRaceIs404WithoutWrites() throws Exception {
         var before = snapshot();
         var response = deleteResults(999999).getResponse();

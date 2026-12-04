@@ -33,6 +33,7 @@ class FantasyElectionStatusTest {
             .withUserConfiguration(FantasyClasificationService.class, FantasyPriceService.class, FantasyElectionService.class)
             .withBean(AccountRepository.class, () -> mock(AccountRepository.class))
             .withBean(RaceRepository.class, () -> mock(RaceRepository.class))
+            .withBean(RaceService.class, () -> mock(RaceService.class))
             .withBean(ResultRepository.class, () -> mock(ResultRepository.class))
             .withBean(FantasyElectionRepository.class, () -> mock(FantasyElectionRepository.class))
             .withBean(FantasyPriceDriverRepository.class, () -> mock(FantasyPriceDriverRepository.class))

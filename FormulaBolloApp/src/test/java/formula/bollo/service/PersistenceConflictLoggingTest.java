@@ -198,7 +198,7 @@ class PersistenceConflictLoggingTest {
         FantasyPointsDriverRepository points = mock(FantasyPointsDriverRepository.class);
         when(points.saveAllAndFlush(anyList())).thenThrow(failure);
         FantasyPointsService service = new FantasyPointsService(results, points,
-                mock(FantasyPointsTeamRepository.class), mock(FantasyPriceService.class));
+                mock(FantasyPointsTeamRepository.class), mock(FantasyPriceService.class), mock(RaceService.class));
         return () -> service.saveDriverTeamPoints((int) RACE_ID);
     }
 
@@ -209,7 +209,8 @@ class PersistenceConflictLoggingTest {
         when(prices.findSeasonDrivers(Constants.ACTUAL_SEASON)).thenReturn(List.of(driver));
         FantasyPriceService service = spy(new FantasyPriceService(races, mock(ResultRepository.class), prices,
                 teamPrices, mock(FantasyPointsDriverRepository.class), mock(FantasyPointsTeamRepository.class),
-                mock(FantasyPriceMapper.class)));
+                mock(FantasyPriceMapper.class), new RaceService(mock(SeasonRepository.class), races,
+                        mock(SeasonMapper.class), mock(RaceMapper.class))));
         if (!calculated) {
             return () -> service.saveAdminPrices((int) RACE_ID, new AdminPricesDTO.Update(
                     List.of(new AdminPricesDTO.Price(1L, BigDecimal.valueOf(1_000_000))), List.of()));

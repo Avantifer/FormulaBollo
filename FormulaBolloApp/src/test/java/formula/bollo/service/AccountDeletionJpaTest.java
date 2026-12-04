@@ -54,12 +54,14 @@ import jakarta.persistence.EntityManager;
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({AccountService.class, AccountController.class, JwtConfig.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyElectionService.class, FantasyController.class,
+@Import({RaceService.class, AccountService.class, AccountController.class, JwtConfig.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyElectionService.class, FantasyController.class,
         CacheService.class, CacheNotifier.class, CacheConfig.class, AccountDeletionJpaTest.Config.class})
 @Isolated
 class AccountDeletionJpaTest {
     @TestConfiguration
     static class Config {
+        @Bean RaceMapper raceMapper() { return Mappers.getMapper(RaceMapper.class); }
+        @Bean SeasonMapper seasonMapper() { return Mappers.getMapper(SeasonMapper.class); }
         @Bean Clock clock() { return Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC); }
         @Bean PasswordEncoder encoder() { return SecurityConfigurer.passwordEncoder(); }
         @Bean Executor recoveryMailExecutor() { return Runnable::run; }
