@@ -17,7 +17,7 @@ cada una cuando la hagas.
 
 ## 1b. Construir
 
-En tu equipo, desde una copia limpia de `master` (JDK 21 y Node 22):
+En tu equipo, desde una copia limpia de `master` (JDK 21 y Node 22.22.3 o posterior de la 22, 24.15 o posterior de la 24, o 26+):
 
 - [ ] Backend: `cd FormulaBolloApp && sh ./mvnw -B clean verify` (en Windows, `.\mvnw.cmd`). El jar queda en
       `FormulaBolloApp/target/bollo-1.0.0.jar`.
