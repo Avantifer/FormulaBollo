@@ -49,8 +49,6 @@ import formula.bollo.entity.Season;
 import formula.bollo.entity.Team;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.mapper.DriverMapper;
-import formula.bollo.mapper.FantasyPointsMapper;
-import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.mapper.TeamMapper;
 import formula.bollo.model.DriverDTO;
@@ -303,8 +301,7 @@ class ControllerTransactionsTest {
                 FantasyPriceDriverRepository driverPrices, FantasyPriceTeamRepository teamPrices,
                 @Qualifier("fantasyPointsTeamRepository") FantasyPointsTeamRepository teamPoints, FantasyClasificationService service,
                 FantasyPriceService prices) {
-            return new FantasyController(driverPoints, driverPrices, teamPrices, teamPoints,
-                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service,
+            return new FantasyController(service,
                     prices, mock(FantasyElectionService.class));
         }
     }

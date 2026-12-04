@@ -209,7 +209,7 @@ class PersistenceConflictLoggingTest {
         when(prices.findSeasonDrivers(Constants.ACTUAL_SEASON)).thenReturn(List.of(driver));
         FantasyPriceService service = spy(new FantasyPriceService(races, mock(ResultRepository.class), prices,
                 teamPrices, mock(FantasyPointsDriverRepository.class), mock(FantasyPointsTeamRepository.class),
-                mock(FantasyPriceMapper.class), new RaceService(mock(SeasonRepository.class), races,
+                mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), new RaceService(mock(SeasonRepository.class), races,
                         mock(SeasonMapper.class), mock(RaceMapper.class))));
         if (!calculated) {
             return () -> service.saveAdminPrices((int) RACE_ID, new AdminPricesDTO.Update(

@@ -61,6 +61,7 @@ import formula.bollo.mapper.RaceMapper;
 import formula.bollo.mapper.SeasonMapper;
 import formula.bollo.mapper.FantasyElectionMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
+import formula.bollo.mapper.FantasyPointsMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.model.AdminPricesDTO;
 import formula.bollo.model.DriverDTO;
@@ -111,7 +112,7 @@ class FantasyOperationsTest {
                 mock(SeasonMapper.class), mock(RaceMapper.class));
         fantasyPriceService = new FantasyPriceService(raceRepository, resultRepository,
                 fantasyPriceDriverRepository, fantasyPriceTeamRepository, fantasyPointsDriverRepository,
-                fantasyPointsTeamRepository, fantasyPriceMapper, raceService);
+                fantasyPointsTeamRepository, fantasyPriceMapper, mock(FantasyPointsMapper.class), raceService);
         fantasyPointsService = new FantasyPointsService(resultRepository,
                 fantasyPointsDriverRepository, fantasyPointsTeamRepository, fantasyPriceService, raceService);
         fantasyElectionService = new FantasyElectionService(accountRepository, raceRepository,

@@ -26,8 +26,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 
-import formula.bollo.mapper.FantasyPointsMapper;
-import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.model.FantasyElectionDTO;
 import formula.bollo.model.FantasyClasificationDTO;
@@ -37,10 +35,6 @@ import formula.bollo.model.FantasyClasificationDriverPickDTO;
 import formula.bollo.model.FantasyClasificationTeamPickDTO;
 import formula.bollo.model.DriverDTO;
 import formula.bollo.model.TeamDTO;
-import formula.bollo.repository.FantasyPointsDriverRepository;
-import formula.bollo.repository.FantasyPointsTeamRepository;
-import formula.bollo.repository.FantasyPriceDriverRepository;
-import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.service.FantasyClasificationService;
 import formula.bollo.service.FantasyPriceService;
 import formula.bollo.service.FantasyElectionService;
@@ -50,24 +44,6 @@ class FantasyControllerTest {
 
     @InjectMocks
     private FantasyController fantasyController;
-
-    @Mock
-    private FantasyPointsDriverRepository fantasyPointsDriverRepository;
-
-    @Mock
-    private FantasyPriceDriverRepository fantasyPriceDriverRepository;
-
-    @Mock
-    private FantasyPriceTeamRepository fantasyPriceTeamRepository;
-
-    @Mock
-    private FantasyPointsTeamRepository fantasyPointsTeamRepository;
-
-    @Mock
-    private FantasyPriceMapper fantasyPriceMapper;
-
-    @Mock
-    private FantasyPointsMapper fantasyPointsMapper;
 
     @Mock
     private FantasyClasificationService fantasyClasificationService;

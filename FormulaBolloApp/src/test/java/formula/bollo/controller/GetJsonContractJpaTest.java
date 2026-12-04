@@ -45,7 +45,9 @@ import jakarta.persistence.EntityManager;
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa",
         "spring.datasource.password=", "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never",
-        "spring.jpa.open-in-view=false", "fantasy.election.enabled=true"
+        "spring.jpa.open-in-view=false", "fantasy.election.enabled=true",
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=OFF"
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -239,6 +241,51 @@ class GetJsonContractJpaTest {
             response.andExpect(content().string("7"));
         }
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driverPrice", "driverPoints", "teamPrice", "teamPoints"})
+    void fantasyHistoryUsesSubjectSeasonAndCalendarOrder(String route) throws Exception {
+        List<Long> expected = new TransactionTemplate(transactions).execute(status -> {
+            Driver driver = em.find(Driver.class, driverId);
+            Team team = em.find(Team.class, teamId);
+            Race race = em.find(Race.class, raceId);
+            Race next = em.find(Race.class, nextRaceId);
+            Race early = persist(new Race(null, "Early", "flag.png", "circuit.png",
+                    race.getDateStart().minusDays(7), race.getSeason(), 1));
+            Race tie = persist(new Race(null, "Same date", "flag.png", "circuit.png",
+                    early.getDateStart(), race.getSeason(), 1));
+            Season other = persist(new Season(null, "Other", Constants.ACTUAL_SEASON + 1, 2027));
+            Race foreign = persist(new Race(null, "Foreign", "flag.png", "circuit.png",
+                    early.getDateStart().minusDays(7), other, 1));
+            for (Race value : List.of(tie, early, foreign)) {
+                persist(new FantasyPriceDriver(null, driver, value, 7_000_000));
+                persist(new FantasyPriceTeam(null, team, value, 12_000_000));
+                persist(new FantasyPointsDriver(null, driver, value, 15));
+                persist(new FantasyPointsTeam(null, team, value, 10));
+            }
+            persist(new FantasyPointsDriver(null, driver, next, 16));
+            persist(new FantasyPointsTeam(null, team, next, 11));
+            return List.of(early.getId(), tie.getId(), raceId, nextRaceId);
+        });
+
+        var statistics = em.getEntityManagerFactory().unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.clear();
+        ResultActions response = mvc.perform(get("/fantasy/" + route).param("driverId", driverId.toString())
+                        .param("teamId", teamId.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(expected.size())));
+        for (int i = 0; i < expected.size(); i++) {
+            response.andExpect(jsonPath("$[" + i + "].race.id").value(expected.get(i).intValue()));
+        }
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driverPrice", "driverPoints", "teamPrice", "teamPoints"})
+    void fantasyHistoryOfUnknownSubjectIsEmpty(String route) throws Exception {
+        mvc.perform(get("/fantasy/" + route).param("driverId", "2147483647")
+                        .param("teamId", "2147483647"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
 
     private void teamInfo(ResultActions response) throws Exception {

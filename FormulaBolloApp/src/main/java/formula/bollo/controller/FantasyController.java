@@ -18,18 +18,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import formula.bollo.mapper.FantasyPointsMapper;
-import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.model.FantasyElectionDTO;
 import formula.bollo.model.FantasyClasificationDTO;
 import formula.bollo.model.FantasyPointsDriverDTO;
 import formula.bollo.model.FantasyPointsTeamDTO;
 import formula.bollo.model.FantasyPriceDriverDTO;
 import formula.bollo.model.FantasyPriceTeamDTO;
-import formula.bollo.repository.FantasyPointsDriverRepository;
-import formula.bollo.repository.FantasyPointsTeamRepository;
-import formula.bollo.repository.FantasyPriceDriverRepository;
-import formula.bollo.repository.FantasyPriceTeamRepository;
 import formula.bollo.service.FantasyElectionService;
 import formula.bollo.service.FantasyClasificationService;
 import formula.bollo.service.FantasyPriceService;
@@ -46,34 +40,14 @@ import lombok.extern.slf4j.Slf4j;
 @Tag(name = Constants.TAG_FANTASY, description = Constants.TAG_FANTASY_SUMMARY)
 public class FantasyController {
 
-    private FantasyPointsDriverRepository fantasyPointsDriverRepository;
-    private FantasyPriceDriverRepository fantasyPriceDriverRepository;
-    private FantasyPriceTeamRepository fantasyPriceTeamRepository;
-    private FantasyPointsTeamRepository fantasyPointsTeamRepository;
-
-    private FantasyPriceMapper fantasyPriceMapper;
-    private FantasyPointsMapper fantasyPointsMapper;
-
     private FantasyClasificationService fantasyClasificationService;
     private FantasyPriceService fantasyPriceService;
     private FantasyElectionService fantasyElectionService;
 
     public FantasyController(
-            FantasyPointsDriverRepository fantasyPointsDriverRepository,
-            FantasyPriceDriverRepository fantasyPriceDriverRepository,
-            FantasyPriceTeamRepository fantasyPriceTeamRepository,
-            FantasyPointsTeamRepository fantasyPointsTeamRepository,
-            FantasyPriceMapper fantasyPriceMapper,
-            FantasyPointsMapper fantasyPointsMapper,
             FantasyClasificationService fantasyClasificationService,
             FantasyPriceService fantasyPriceService,
             FantasyElectionService fantasyElectionService) {
-        this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
-        this.fantasyPriceDriverRepository = fantasyPriceDriverRepository;
-        this.fantasyPriceTeamRepository = fantasyPriceTeamRepository;
-        this.fantasyPointsTeamRepository = fantasyPointsTeamRepository;
-        this.fantasyPriceMapper = fantasyPriceMapper;
-        this.fantasyPointsMapper = fantasyPointsMapper;
         this.fantasyClasificationService = fantasyClasificationService;
         this.fantasyPriceService = fantasyPriceService;
         this.fantasyElectionService = fantasyElectionService;
@@ -146,8 +120,7 @@ public class FantasyController {
     @GetMapping(path = "/driverPrice", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceDriverDTO> getDriverPrices(@RequestParam Integer driverId) {
         log.info("Coger los precios del fantasy del piloto{}", driverId);
-        return this.fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(
-                this.fantasyPriceDriverRepository.findByDriverId(driverId));
+        return this.fantasyPriceService.getDriverPrices(driverId);
     }
 
     @Operation(summary = "Get driver's points", tags = Constants.TAG_FANTASY)
@@ -155,8 +128,7 @@ public class FantasyController {
     @GetMapping(path = "/driverPoints", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPointsDriverDTO> getDriverPoints(@RequestParam Integer driverId) {
         log.info("Coger los puntos del fantasy del piloto {}", driverId);
-        return this.fantasyPointsMapper.convertFantasyPointsDriverToFantasyPointsDriverDTO(
-                this.fantasyPointsDriverRepository.findByDriverId(driverId));
+        return this.fantasyPriceService.getDriverPoints(driverId);
     }
 
     @Operation(summary = "Get team's prices", tags = Constants.TAG_FANTASY)
@@ -164,8 +136,7 @@ public class FantasyController {
     @GetMapping(path = "/teamPrice", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPriceTeamDTO> getTeamPrice(@RequestParam Integer teamId) {
         log.info("Coger los precios del fantasy del equipo {}", teamId);
-        return this.fantasyPriceMapper
-                .convertFantasyPriceTeamToFantasyPriceTeamDTO(this.fantasyPriceTeamRepository.findByTeamId(teamId));
+        return this.fantasyPriceService.getTeamPrice(teamId);
     }
 
     @Operation(summary = "Get team's points", tags = Constants.TAG_FANTASY)
@@ -173,7 +144,6 @@ public class FantasyController {
     @GetMapping(path = "/teamPoints", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<FantasyPointsTeamDTO> getTeamPoints(@RequestParam Integer teamId) {
         log.info("Coger los puntos del fantasy del equipo {}", teamId);
-        return this.fantasyPointsMapper
-                .convertFantasyPointsTeamToFantasyPointsTeamDTO(this.fantasyPointsTeamRepository.findByTeamId(teamId));
+        return this.fantasyPriceService.getTeamPoints(teamId);
     }
 }

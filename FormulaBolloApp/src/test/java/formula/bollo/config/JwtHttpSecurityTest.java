@@ -49,8 +49,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import formula.bollo.controller.*;
 import formula.bollo.entity.Account;
 import formula.bollo.mapper.ResultMapper;
-import formula.bollo.mapper.FantasyPriceMapper;
-import formula.bollo.mapper.FantasyPointsMapper;
 import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
@@ -1003,9 +1001,7 @@ class JwtHttpSecurityTest {
         }
         @Bean FantasyController fantasyController(FantasyClasificationService service, FantasyPriceService fantasyPrices,
                 FantasyElectionService fantasyElection) {
-            return new FantasyController(mock(FantasyPointsDriverRepository.class), mock(FantasyPriceDriverRepository.class),
-                    mock(FantasyPriceTeamRepository.class), mock(FantasyPointsTeamRepository.class),
-                    mock(FantasyPriceMapper.class), mock(FantasyPointsMapper.class), service, fantasyPrices, fantasyElection);
+            return new FantasyController(service, fantasyPrices, fantasyElection);
         }
     }
 }

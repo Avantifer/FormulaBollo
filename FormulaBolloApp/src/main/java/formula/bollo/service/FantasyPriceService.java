@@ -22,7 +22,10 @@ import formula.bollo.model.AdminPricesDTO;
 import formula.bollo.model.FantasyInfoDTO;
 import formula.bollo.model.FantasyPriceDriverDTO;
 import formula.bollo.model.FantasyPriceTeamDTO;
+import formula.bollo.model.FantasyPointsDriverDTO;
+import formula.bollo.model.FantasyPointsTeamDTO;
 import formula.bollo.mapper.FantasyPriceMapper;
+import formula.bollo.mapper.FantasyPointsMapper;
 
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +41,7 @@ import formula.bollo.entity.FantasyPointsTeam;
 import formula.bollo.entity.FantasyPriceDriver;
 import formula.bollo.entity.FantasyPriceTeam;
 import formula.bollo.entity.Race;
+import formula.bollo.entity.Season;
 import formula.bollo.entity.Result;
 import formula.bollo.repository.FantasyPointsDriverRepository;
 import formula.bollo.repository.FantasyPointsTeamRepository;
@@ -60,6 +64,7 @@ public class FantasyPriceService {
     private FantasyPointsTeamRepository fantasyPointsTeamRepository;
 
     private FantasyPriceMapper fantasyPriceMapper;
+    private final FantasyPointsMapper fantasyPointsMapper;
 
     public FantasyPriceService(
             RaceRepository raceRepository,
@@ -69,6 +74,7 @@ public class FantasyPriceService {
             FantasyPointsDriverRepository fantasyPointsDriverRepository,
             FantasyPointsTeamRepository fantasyPointsTeamRepository,
             FantasyPriceMapper fantasyPriceMapper,
+            FantasyPointsMapper fantasyPointsMapper,
             RaceService raceService) {
         this.raceService = raceService;
         this.raceRepository = raceRepository;
@@ -78,6 +84,43 @@ public class FantasyPriceService {
         this.fantasyPointsDriverRepository = fantasyPointsDriverRepository;
         this.fantasyPointsTeamRepository = fantasyPointsTeamRepository;
         this.fantasyPriceMapper = fantasyPriceMapper;
+        this.fantasyPointsMapper = fantasyPointsMapper;
+    }
+
+    @Transactional(readOnly = true)
+    public List<FantasyPriceDriverDTO> getDriverPrices(Integer driverId) {
+        return fantasyPriceMapper.convertFantasyPriceDriverToFantasyPriceDriverDTO(
+                seasonHistory(fantasyPriceDriverRepository.findByDriverId(driverId),
+                        FantasyPriceDriver::getRace, row -> row.getDriver().getSeason()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<FantasyPointsDriverDTO> getDriverPoints(Integer driverId) {
+        return fantasyPointsMapper.convertFantasyPointsDriverToFantasyPointsDriverDTO(
+                seasonHistory(fantasyPointsDriverRepository.findByDriverId(driverId),
+                        FantasyPointsDriver::getRace, row -> row.getDriver().getSeason()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<FantasyPriceTeamDTO> getTeamPrice(Integer teamId) {
+        return fantasyPriceMapper.convertFantasyPriceTeamToFantasyPriceTeamDTO(
+                seasonHistory(fantasyPriceTeamRepository.findByTeamId(teamId),
+                        FantasyPriceTeam::getRace, row -> row.getTeam().getSeason()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<FantasyPointsTeamDTO> getTeamPoints(Integer teamId) {
+        return fantasyPointsMapper.convertFantasyPointsTeamToFantasyPointsTeamDTO(
+                seasonHistory(fantasyPointsTeamRepository.findByTeamId(teamId),
+                        FantasyPointsTeam::getRace, row -> row.getTeam().getSeason()));
+    }
+
+    private static <T> List<T> seasonHistory(List<T> rows, Function<T, Race> race,
+            Function<T, Season> subjectSeason) {
+        return rows.stream()
+                .filter(row -> race.apply(row).getSeason().getId().equals(subjectSeason.apply(row).getId()))
+                .sorted(Comparator.comparing(race, CALENDAR_ORDER))
+                .toList();
     }
 
     /** Carreras de la misma temporada que se corren antes que la dada, en orden de calendario. */
