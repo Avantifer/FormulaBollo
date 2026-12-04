@@ -26,7 +26,7 @@
 					<div class="contender-top"><span>{{ isTeams() ? 'Escudería' : 'Piloto' }}</span><span class="rank">{{ contender.rank }}.º en la temporada</span></div>
 					<div class="picker">
 						@if (contender.image && !failedImages().includes(contender.image)) {
-							<img class="avatar" [class.team-avatar]="isTeams()" [src]="contender.image" alt="" width="64" height="64" (error)="imageFailed(contender.image)" />
+							<img class="avatar" [class.team-avatar]="isTeams()" [src]="contender.image" [appImageVariants]="contender.image" sizes="64px" alt="" width="64" height="64" (error)="imageFailed(contender.image)" />
 						} @else {
 							<span class="avatar" [class.team-avatar]="isTeams()" aria-hidden="true">{{ contender.initials }}</span>
 						}

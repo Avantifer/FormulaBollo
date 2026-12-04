@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { UtilsService } from '../../../../shared/services/utils.service';
 import { Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
@@ -22,6 +23,7 @@ import { driverPosition, isVacantDriver } from '../drivers-ranking/drivers-ranki
 @Component({
   selector: 'app-drivers-info',
   imports: [
+    ImageVariantsDirective,
     RouterModule,
     SpaceToUnderscorePipe,
     RaceDatePipe,

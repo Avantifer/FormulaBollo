@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../../shared/directives/image-variants.directive';
 import { isVacantDriver } from '../../../drivers/drivers-ranking/drivers-ranking.component';
 import { UtilsService } from './../../../../../shared/services/utils.service';
 import { ChangeDetectionStrategy, Component, effect, inject, input, InputSignal } from '@angular/core';
@@ -11,6 +12,7 @@ import { ImageService } from '../../../../../shared/services/image.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-top3-drivers',
   imports: [
+    ImageVariantsDirective,
     CommonModule,
     SpaceToUnderscorePipe
   ],

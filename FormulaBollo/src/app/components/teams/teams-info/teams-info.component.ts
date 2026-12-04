@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -23,7 +24,7 @@ import { isVacantDriver } from '../../drivers/drivers-ranking/drivers-ranking.co
 @Component({
   selector: 'app-teams-info',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterModule, RaceDatePipe, NgTemplateOutlet, SpaceToUnderscorePipe, SelectSeasonsComponent],
+  imports: [ImageVariantsDirective, RouterModule, RaceDatePipe, NgTemplateOutlet, SpaceToUnderscorePipe, SelectSeasonsComponent],
   templateUrl: './teams-info.component.html',
   styleUrl: './teams-info.component.scss'
 })

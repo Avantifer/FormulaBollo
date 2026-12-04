@@ -97,7 +97,7 @@ describe('AppComponent routed view on data publication', () => {
         provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(),
         provideRouter(testRoutes), MessageService,
         { provide: PublishViewData, useValue: data },
-        { provide: ImageService, useValue: { getImageUrl: () => 'assets/test.png' } },
+        { provide: ImageService, useFactory: () => Object.assign(new ImageService(), { getImageUrl: () => 'assets/test.png', getSrcset: () => null }) },
         { provide: WebSocketService, useValue: {
           connected$: new Subject<void>(), getMessages: () => messages$, closeConnection: () => {}
         } }

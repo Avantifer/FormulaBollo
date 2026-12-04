@@ -113,7 +113,7 @@
 							@if (slot.filled) {
 								<span class="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center">
 									@if (slot.image) {
-										<img [src]="imageService.getImageUrl(slot.image | SpaceToUnderscore)" alt="" width="48" height="40" loading="lazy" decoding="async"
+										<img [src]="imageService.getImageUrl(slot.image | SpaceToUnderscore)" [appImageVariants]="slot.image | SpaceToUnderscore" [sizes]="slot.ref.kind === 'driver' ? '40px' : '96px'" alt="" width="48" height="40" loading="lazy" decoding="async"
 											class="shrink-0" [class]="slot.ref.kind === 'driver' ? 'size-10 rounded-full border border-rule object-cover' : 'h-auto w-24 max-w-full object-contain'" />
 									}
 									<span class="min-w-0">
@@ -207,7 +207,7 @@
 								<span aria-hidden="true" class="absolute inset-y-0 left-0 w-1" [class]="'bg-' + (row.teamName | SpaceToUnderscore)"></span>
 								<div class="flex min-w-0 items-center gap-3">
 									@if (row.image) {
-										<img [src]="imageService.getImageUrl(row.image | SpaceToUnderscore)" alt="" width="56" height="40" loading="lazy" decoding="async"
+										<img [src]="imageService.getImageUrl(row.image | SpaceToUnderscore)" [appImageVariants]="row.image | SpaceToUnderscore" [sizes]="slot.kind === 'driver' ? '40px' : '80px'" alt="" width="56" height="40" loading="lazy" decoding="async"
 											class="shrink-0" [class]="slot.kind === 'driver' ? 'size-10 rounded-full border border-rule object-cover' : 'h-auto w-20 object-contain'" />
 									}
 									<div class="min-w-0">

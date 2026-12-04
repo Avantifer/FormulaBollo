@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../../shared/directives/image-variants.directive';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { ImageService } from '../../../../../shared/services/image.service';
 import { SpaceToUnderscorePipe } from '../../../../../shared/pipes/spaceToUnderscore.pipe';
@@ -6,7 +7,7 @@ import { FantasyTeamDetail, fantasyInitials, fantasyUserInitials } from '../fant
 @Component({
   selector: 'app-fantasy-team-detail',
   standalone: true,
-  imports: [SpaceToUnderscorePipe],
+  imports: [ImageVariantsDirective, SpaceToUnderscorePipe],
   templateUrl: './fantasy-team-detail.component.html',
   styleUrl: './fantasy-team-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

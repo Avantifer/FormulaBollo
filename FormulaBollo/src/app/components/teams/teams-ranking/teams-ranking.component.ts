@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -19,7 +20,7 @@ type TeamStanding = Pick<TeamWithDrivers, 'team' | 'totalPoints' | 'rank'> & { d
   selector: 'app-teams-ranking',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, SkeletonModule, SpaceToUnderscorePipe],
+  imports: [ImageVariantsDirective, RouterLink, SkeletonModule, SpaceToUnderscorePipe],
   templateUrl: './teams-ranking.component.html',
   styleUrl: './teams-ranking.component.scss'
 })

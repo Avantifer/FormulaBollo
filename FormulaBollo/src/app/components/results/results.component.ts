@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../shared/services/cache.service';
 import { PageTitleStrategy } from '../../../shared/services/page-title.strategy';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, signal, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
@@ -27,7 +28,7 @@ type ResultsTab = 'Pilotos' | 'Equipos' | 'Penalizaciones';
 
 @Component({
   selector: 'app-results',
-  imports: [CommonModule, RaceDatePipe, RouterLink, SkeletonModule, SpaceToUnderscorePipe, SelectSeasonsComponent, SelectRacesComponent],
+  imports: [ImageVariantsDirective, CommonModule, RaceDatePipe, RouterLink, SkeletonModule, SpaceToUnderscorePipe, SelectSeasonsComponent, SelectRacesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './results.component.html',
   styleUrl: './results.component.scss'

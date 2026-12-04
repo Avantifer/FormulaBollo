@@ -19,7 +19,7 @@
 			<header class="team-hero relative isolate overflow-hidden rounded-t-panel" [class]="'bg-' + teamClass + ' on-' + teamClass">
 				<div class="hero-identity relative z-10 min-w-0">
 					<p class="mb-4 flex items-center gap-3 font-display text-sm font-bold uppercase tracking-widest" aria-hidden="true">
-						<img class="team-badge shrink-0 rounded-row object-contain" [src]="imageService.getImageUrl(info.team.logoImage)" alt="" width="32" height="32" />
+						<img class="team-badge shrink-0 rounded-row object-contain" [src]="imageService.getImageUrl(info.team.logoImage)" [appImageVariants]="info.team.logoImage" sizes="32px" alt="" width="32" height="32" />
 						<span>{{ info.team.name }}</span>
 					</p>
 					<h1 class="team-name font-display font-bold uppercase">{{ info.team.name }}</h1>
@@ -47,7 +47,7 @@
 								@if (vacant) {
 									<span class="driver-avatar vacant-avatar inline-flex items-center justify-center rounded-full border border-dashed" aria-hidden="true"><i class="pi pi-user"></i></span>
 								} @else if (point.driver.driverImage && !point.driver.driverImage.includes('/default/')) {
-									<img class="driver-avatar rounded-full object-cover object-top bg-panel-alt" [src]="imageService.getImageUrl(point.driver.driverImage | SpaceToUnderscore)" alt="" width="32" height="32" />
+									<img class="driver-avatar rounded-full object-cover object-top bg-panel-alt" [src]="imageService.getImageUrl(point.driver.driverImage | SpaceToUnderscore)" [appImageVariants]="point.driver.driverImage | SpaceToUnderscore" sizes="32px" alt="" width="32" height="32" />
 								} @else {
 									<span class="driver-avatar initials inline-flex items-center justify-center rounded-full bg-panel-alt text-ink font-bold" aria-hidden="true">{{ driverInitials(point.driver.name) }}</span>
 								}

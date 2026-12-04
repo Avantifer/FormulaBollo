@@ -36,6 +36,13 @@ En tu equipo, desde una copia limpia de `master` (JDK 21 y Node 22):
 
 La publicación se hace al final del paso 3.
 
+- [ ] **Antes de publicar este frontend**, genera las variantes WebP en la carpeta `images/` que sirve la API:
+      desde la raíz del repositorio, `node FormulaBollo/scripts/image-variants.mjs "/ruta/servidor/images"`.
+      Requiere Node 22 y Google Chrome local; `CHROME_PATH` permite indicar su ejecutable. No instala dependencias.
+      Puedes ejecutarlo sobre una copia y subir los originales y sus variantes al servidor. Repite el comando
+      después de añadir o cambiar imágenes: conserva originales y omite variantes actualizadas.
+      Sin este paso habrá 404 de variantes; el fallback muestra el original, pero cuesta una petición extra.
+
 ## 2. Configuración del servidor
 
 El backend no trae secretos en el repositorio; deben llegar por ficheros de perfil o variables de entorno.

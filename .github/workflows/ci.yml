@@ -113,4 +113,5 @@ jobs:
       # --code-coverage mide la cobertura; los umbrales de karma.ci.conf.js hacen fallar el job si baja.
       - run: npx ng test --watch=false --code-coverage --browsers=ChromeHeadlessCI --karma-config=karma.ci.conf.js
       - run: node --test scripts/modulepreload.test.mjs
+      - run: node --test scripts/image-variants.test.mjs
       - run: npm run build

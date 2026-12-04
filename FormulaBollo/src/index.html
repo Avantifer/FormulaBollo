@@ -27,6 +27,11 @@
 				link.rel = 'preload';
 				link.as = 'image';
 				link.href = api + '/intro/introImage-v4.avif';
+				// Debe coincidir con ImageService.getSrcset y heroSizes (object-cover).
+				link.imageSrcset = [640, 960, 1280, 1920].map(function (width) {
+					return api + '/intro/introImage-v4-' + width + '.webp ' + width + 'w';
+				}).concat(link.href + ' 2400w').join(', ');
+				link.imageSizes = 'max(100vw, 598px)';
 				link.setAttribute('fetchpriority', 'high');
 				document.head.appendChild(link);
 			})();

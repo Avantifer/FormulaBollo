@@ -32,10 +32,11 @@ export function provideComponentTesting() {
     },
     {
       provide: ImageService,
-      useValue: {
+      useFactory: () => Object.assign(new ImageService(), {
         getImageUrl: () =>
           'assets/test.png',
-      },
+        getSrcset: () => null,
+      }),
     },
   ];
 }

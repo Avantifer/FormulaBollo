@@ -13,7 +13,7 @@
 						loading="lazy"
 						width="96"
 						height="96"
-						[src]="imageService.getImageUrl(team.logoImage)"
+						[src]="imageService.getImageUrl(team.logoImage)" [appImageVariants]="team.logoImage" sizes="96px"
 						[alt]="team.name"
 						class="teams-schema-container-image m-auto size-24 rounded-row border border-rule bg-[#E9ECEF] object-contain p-2" />
 				</a>

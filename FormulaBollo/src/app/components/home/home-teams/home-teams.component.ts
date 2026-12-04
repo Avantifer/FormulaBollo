@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { UtilsService } from './../../../../shared/services/utils.service';
 import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
@@ -15,6 +16,7 @@ import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';
 @Component({
   selector: 'app-home-teams',
   imports: [
+    ImageVariantsDirective,
     RouterModule,
     SkeletonModule,
     SkeletonItemsPipe,

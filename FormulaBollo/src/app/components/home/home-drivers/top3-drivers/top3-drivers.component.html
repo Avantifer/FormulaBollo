@@ -12,7 +12,7 @@
         <img
           [alt]="driverPoint.driver.name"
           class="h-full w-full object-cover"
-          [src]="imageService.getImageUrl(driverPoint.driver.driverImage)"
+          [src]="imageService.getImageUrl(driverPoint.driver.driverImage)" [appImageVariants]="driverPoint.driver.driverImage" [sizes]="$index === 1 ? '136px' : '104px'"
         >
       </div>
       <div class="w-full bg-panel border border-rule rounded-panel p-4 text-center">

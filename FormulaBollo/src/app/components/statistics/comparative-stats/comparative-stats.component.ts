@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnChanges, signal, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +19,7 @@ import { buildComparisonChart, comparisonMetricLabel, comparisonMetrics, compari
 
 @Component({
   selector: 'app-comparative-stats',
-  imports: [ChartModule, FormsModule, SelectModule, SkeletonModule],
+  imports: [ImageVariantsDirective, ChartModule, FormsModule, SelectModule, SkeletonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './comparative-stats.component.html',
   styleUrl: './comparative-stats.component.scss'

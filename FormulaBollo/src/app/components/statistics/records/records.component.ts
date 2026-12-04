@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
@@ -17,7 +18,7 @@ import { initials, recordValue, seasonRecords, standingNotes, victoryLeaders } f
 
 @Component({
   selector: 'app-records',
-  imports: [NgTemplateOutlet, RouterLink, ChartModule, SkeletonModule],
+  imports: [ImageVariantsDirective, NgTemplateOutlet, RouterLink, ChartModule, SkeletonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './records.component.html',
   styleUrl: './records.component.scss'

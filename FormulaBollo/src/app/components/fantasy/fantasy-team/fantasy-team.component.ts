@@ -1,3 +1,4 @@
+import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, Injector, OnDestroy, signal, Signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -99,7 +100,7 @@ export const BAND_OPTIONS: { key: PriceBand | 'all'; label: string }[] = [
 
 @Component({
   selector: 'app-fantasy-team',
-  imports: [ButtonModule, ChartModule, DialogModule, SelectRacesComponent, SpaceToUnderscorePipe, ReactiveFormsModule, FantasyPasswordFieldComponent],
+  imports: [ImageVariantsDirective, ButtonModule, ChartModule, DialogModule, SelectRacesComponent, SpaceToUnderscorePipe, ReactiveFormsModule, FantasyPasswordFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './fantasy-team.component.html',
   styleUrl: './fantasy-team.component.scss'

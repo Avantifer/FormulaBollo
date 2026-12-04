@@ -401,6 +401,18 @@ describe('DriversInfoComponent', () => {
             doc.documentElement.classList.toggle('dark', dark);
             const view = frame.contentWindow!;
             const context = (total ? 'total/' : 'season/') + (dark ? 'dark' : 'light') + '/' + width;
+            // Match the containing block to vw, independently of the iframe's scrollbar gutter.
+            doc.body.style.width = '100vw';
+            const photo = doc.querySelector<HTMLImageElement>('.hero-photo')!;
+            const size = photo.sizes.split(', ').find(candidate =>
+              !candidate.startsWith('(') || view.matchMedia(candidate.slice(0, candidate.indexOf(')') + 1)).matches)!;
+            const slot = doc.createElement('div');
+            slot.style.width = size.replace(/^\([^)]+\)\s*/, '');
+            doc.body.append(slot);
+            expect(slot.getBoundingClientRect().width).withContext(context + '/photo sizes matches CSS')
+              .toBeCloseTo(photo.getBoundingClientRect().width, 1);
+            slot.remove();
+            doc.body.style.width = '';
             expect(doc.querySelectorAll('.team-link').length).toBe(total ? 5 : 1);
             expect(doc.querySelectorAll('.classification-stat').length).toBe(total ? 0 : 1);
             const cells = Array.from(doc.querySelectorAll<HTMLElement>('.key-stats > .stat'));
