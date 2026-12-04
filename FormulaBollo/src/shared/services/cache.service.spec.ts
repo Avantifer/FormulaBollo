@@ -192,7 +192,7 @@ describe('Public API cache', () => {
     expect(setItem).not.toHaveBeenCalled();
     jasmine.clock().tick(1);
     expect(setItem).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 2, version: 1, entries: [['first', 1], ['second', 2]] });
+    expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 3, version: 1, entries: [['first', 1], ['second', 2]] });
   });
 
   it('cancels a pending write when cleared and can schedule another', () => {
@@ -242,7 +242,7 @@ describe('Public API cache', () => {
     TestBed.inject(AuthJWTService).logOut();
     jasmine.clock().tick(300);
     expect(Array.from(cache.getCache().entries())).toEqual([['allDrivers-1', 'public']]);
-    expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 2, version: 1, entries: [['allDrivers-1', 'public']] });
+    expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 3, version: 1, entries: [['allDrivers-1', 'public']] });
   });
 
   it('separates full lists, pages and sizes', () => {
@@ -450,13 +450,14 @@ describe('Cache version regressions', () => {
     '', 'null',
     JSON.stringify({ version: 29, entries: [['entry', 'stale']] }),
     JSON.stringify({ schema: 1, version: 29, entries: [['entry', 'stale']] }),
-    JSON.stringify({ schema: 3, version: 29, entries: [['entry', 'stale']] }),
-    JSON.stringify({ schema: 2, entries: [['entry', 'stale']] }),
-    JSON.stringify({ schema: 2, version: null, entries: [['entry', 'stale']] }),
-    JSON.stringify({ schema: 2, version: '29', entries: [['entry', 'stale']] }),
-    JSON.stringify({ schema: 2, version: -1, entries: [['entry', 'stale']] }),
-    JSON.stringify({ schema: 2, version: 29, entries: {} }),
-    JSON.stringify({ schema: 2, version: 29, entries: [['entry']] })
+    JSON.stringify({ schema: 2, version: 29, entries: [['entry', 'stale']] }),
+    JSON.stringify({ schema: 4, version: 29, entries: [['entry', 'stale']] }),
+    JSON.stringify({ schema: 3, entries: [['entry', 'stale']] }),
+    JSON.stringify({ schema: 3, version: null, entries: [['entry', 'stale']] }),
+    JSON.stringify({ schema: 3, version: '29', entries: [['entry', 'stale']] }),
+    JSON.stringify({ schema: 3, version: -1, entries: [['entry', 'stale']] }),
+    JSON.stringify({ schema: 3, version: 29, entries: {} }),
+    JSON.stringify({ schema: 3, version: 29, entries: [['entry']] })
   ]) {
     it('discards an invalid persisted envelope: ' + stored, () => {
       localStorage.setItem('apiCache', stored);

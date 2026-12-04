@@ -153,6 +153,26 @@ class RaceCloseHttpTest {
         return json.readValue(json.writeValueAsString(value), RaceDTO.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void closingAcceptsResultsWithOrWithoutReadOnlyPoints(boolean withPoints) throws Exception {
+        var request = json.readTree(json.writeValueAsString(body()));
+        for (var row : request.get("results")) {
+            var result = (tools.jackson.databind.node.ObjectNode) row;
+            if (withPoints) result.put("points", 999999);
+            else result.remove("points");
+        }
+        String version = mvc.perform(get("/results/raceByPilots").param("raceId", race.getId().toString()))
+                .andReturn().getResponse().getHeader("X-Results-Version");
+        mvc.perform(put("/races/close").contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Results-Version", version).content(json.writeValueAsString(request)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/results/raceByPilots").param("raceId", race.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].points").value(26))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[1].points").value(18));
+    }
+
     @Test
     void closingCannotMoveValidatedResultsToAClientSuppliedSeasonNumber() throws Exception {
         Season other = fresh.execute(tx -> persist(new Season(null, "Other season", Constants.ACTUAL_SEASON + 1, 2027)));

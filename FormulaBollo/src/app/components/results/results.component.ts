@@ -226,7 +226,7 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
 
   protected getRacePoints(result: Result): number | 'DNF' | 'DNF +1' {
     if (result.position === null) return result.fastlap === 1 ? 'DNF +1' : 'DNF';
-    return result.position.points + (result.fastlap ?? 0);
+    return result.points ?? 0;
   }
 
   protected isVacantDriver(driver: Driver): boolean {

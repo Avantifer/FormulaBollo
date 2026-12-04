@@ -86,8 +86,7 @@ public class ResultService {
                 .mapToInt(ResultPoints::calculate)
                 .sum();
         int sprintPoints = sprints.stream()
-                .filter(sprint -> sprint.getPosition() != null)
-                .mapToInt(sprint -> sprint.getPosition().getPoints())
+                .mapToInt(ResultPoints::calculate)
                 .sum();
         return racePoints + sprintPoints;
     }
@@ -236,11 +235,7 @@ public class ResultService {
     private void setTotalSprintsPointsByDriver(List<Sprint> sprints, Map<DriverDTO, Integer> totalPointsByDriver) {
         sprints.stream().forEach((Sprint sprint) -> {
             DriverDTO driverDTO = driverMapper.driverToDriverDTO(sprint.getDriver());
-            int points = 0;
-
-            if (sprint.getPosition() != null) {
-                points = sprint.getPosition().getPoints();
-            }
+            int points = ResultPoints.calculate(sprint);
 
             addPointsToDriver(driverDTO, points, totalPointsByDriver);
         });
@@ -410,7 +405,7 @@ public class ResultService {
         for (Sprint sprint : lastSprints) {
             DriverPointsDTO entry = previous.get(driverKey(sprint.getDriver(), allSeasons));
             if (entry != null && sprint.getPosition() != null)
-                entry.setTotalPoints(entry.getTotalPoints() - sprint.getPosition().getPoints());
+                entry.setTotalPoints(entry.getTotalPoints() - ResultPoints.calculate(sprint));
         }
         List<DriverPointsDTO> ordered = previous.values().stream()
                 .sorted(ChampionshipOrder.comparator(ResultService::score)).toList();

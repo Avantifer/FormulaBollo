@@ -8,6 +8,7 @@ export class Result {
   position: Position | null;
   fastlap: number;
   pole: number;
+  points?: number;
 
   constructor(
     race: Race,

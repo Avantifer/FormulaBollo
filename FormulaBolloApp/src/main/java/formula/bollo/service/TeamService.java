@@ -161,8 +161,7 @@ public class TeamService {
         List<Sprint> sprints = sprintsByDriver.getOrDefault(driver.getId(), Collections.emptyList());
 
         return sprints.stream()
-                .filter(sprint -> sprint.getPosition() != null)
-                .mapToInt(sprint -> sprint.getPosition().getPoints())
+                .mapToInt(ResultPoints::calculate)
                 .sum();
     }
 
@@ -392,7 +391,7 @@ public class TeamService {
 
         lastSprints.forEach(sprint -> {
             Long teamId = sprint.getDriver().getTeam().getId();
-            int points = sprint.getPosition() != null ? sprint.getPosition().getPoints() : 0;
+            int points = ResultPoints.calculate(sprint);
             pointsToReduce.merge(teamId, points, Integer::sum);
         });
 

@@ -504,7 +504,7 @@ public class StatisticsService {
         }
         for (Sprint sprint : sprints) {
             String name = teams ? sprintTeam(sprint, surviving).getName() : sprint.getDriver().getName();
-            int scored = sprint.getPosition() == null ? 0 : sprint.getPosition().getPoints();
+            int scored = ResultPoints.calculate(sprint);
             points.computeIfAbsent(name, key -> new HashMap<>()).merge(sprint.getRace().getId(), scored, Integer::sum);
         }
         return points;

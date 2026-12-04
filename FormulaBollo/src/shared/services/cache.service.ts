@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { catchError, defer, EMPTY, finalize, Observable, of, race, retry, shareReplay, startWith, Subject, switchMap, throwError, take, tap, timer } from 'rxjs';
 
-const CACHE_SCHEMA = 2;
+const CACHE_SCHEMA = 3;
 
 @Injectable({ providedIn: 'root' })
 export class CacheService {

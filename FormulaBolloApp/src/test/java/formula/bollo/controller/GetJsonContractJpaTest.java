@@ -53,7 +53,7 @@ import jakarta.persistence.EntityManager;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Execution(ExecutionMode.SAME_THREAD)
 @Import({PenaltyController.class, FantasyController.class, SeasonController.class, TeamController.class,
-        RaceController.class, ResultController.class, PenaltySeverityController.class, CacheController.class,
+        RaceController.class, ResultController.class, DriverController.class, PenaltySeverityController.class, CacheController.class,
         PenaltyService.class, FantasyElectionService.class, FantasyPriceService.class, FantasyClasificationService.class,
         TeamService.class, DriverService.class, RaceService.class, ResultService.class, CacheService.class,
         StatisticsRequestValidator.class, GetJsonContractJpaTest.Config.class})
@@ -66,6 +66,7 @@ class GetJsonContractJpaTest {
     @Autowired TeamController teams;
     @Autowired RaceController races;
     @Autowired ResultController results;
+    @Autowired DriverController drivers;
     @Autowired PenaltySeverityController severities;
     @Autowired CacheController cache;
     MockMvc mvc;
@@ -113,7 +114,7 @@ class GetJsonContractJpaTest {
             severityId = severity.getId();
         });
         // No surrounding test transaction and no OpenEntityManagerInViewFilter: lazy mapping belongs to the controllers.
-        mvc = MockMvcBuilders.standaloneSetup(penalties, fantasy, seasons, teams, races, results, severities, cache).build();
+        mvc = MockMvcBuilders.standaloneSetup(penalties, fantasy, seasons, teams, races, results, drivers, severities, cache).build();
     }
 
     @ParameterizedTest(name = "GET {0} matches the frontend JSON model")
@@ -125,7 +126,8 @@ class GetJsonContractJpaTest {
             "/seasons/all", "/seasons/actual", "/seasons/byTeamName", "/seasons/byDriverName", "/seasons/fantasy",
             "/teams/all", "/teams/withDrivers", "/teams/infoTeamByName",
             "/races/all", "/races/allFinishedAndActual", "/races/actual",
-            "/results/totalPerDriver", "/penaltiesSeverity/all", "/cache/current"
+            "/results/totalPerDriver", "/results/raceByPilots", "/results/raceByTeams",
+            "/drivers/infoDriverByName", "/penaltiesSeverity/all", "/cache/current"
     })
     void getSerializesSeededDataWithTheFieldsReadByTheFrontend(String path) throws Exception {
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
@@ -212,7 +214,9 @@ class GetJsonContractJpaTest {
             fields(response, "$.last5Results[0]", "hasFastLap", "hasPole");
             race(response, "$.last5Results[0].race");
             driver(response, "$.last5Results[0].results[0].driver");
-            fields(response, "$.last5Results[0].results[0]", "pole", "fastlap");
+            fields(response, "$.last5Results[0].results[0]", "pole", "fastlap", "points");
+            response.andExpect(jsonPath("$.last5Results[0].results[?(@.driver.name == 'Ana')].points",
+                    org.hamcrest.Matchers.contains(26)));
             // The frontend explicitly permits null positions for a team with no classified results.
             ResultActions empty = mvc.perform(get(path).param("season", String.valueOf(Constants.ACTUAL_SEASON))
                     .param("teamName", "Unclassified")).andExpect(status().isOk());
@@ -221,6 +225,16 @@ class GetJsonContractJpaTest {
                     .andExpect(jsonPath("$.bestPosition").value(org.hamcrest.Matchers.nullValue()))
                     .andExpect(jsonPath("$.averagePosition").hasJsonPath())
                     .andExpect(jsonPath("$.averagePosition").value(org.hamcrest.Matchers.nullValue()));
+        } else if (path.equals("/drivers/infoDriverByName")) {
+            response.andExpect(jsonPath("$.totalPoints").value(26))
+                    .andExpect(jsonPath("$.last5Results[0].points").value(26));
+            fields(response, "$.last5Results[0]", "pole", "fastlap", "position");
+        } else if (path.equals("/results/raceByPilots") || path.equals("/results/raceByTeams")) {
+            String rows = path.endsWith("raceByTeams") ? "$[0].results" : "$";
+            response.andExpect(jsonPath(rows, hasSize(2)))
+                    .andExpect(jsonPath(rows + "[0].points").value(26))
+                    .andExpect(jsonPath(rows + "[1].points").value(0));
+            fields(response, rows + "[0]", "id", "race", "driver", "position", "fastlap", "pole");
         } else if (path.equals("/teams/all")) {
             response.andExpect(jsonPath("$", hasSize(2)));
             team(response, "$[0]");

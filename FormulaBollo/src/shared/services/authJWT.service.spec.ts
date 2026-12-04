@@ -48,7 +48,7 @@ describe('AuthJWTService session validation', () => {
       expect(auth.isUserLogged).toBeFalse();
       expect(Array.from(cache.getCache().keys())).toEqual(['allDrivers-1']);
       jasmine.clock().tick(300);
-      expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 2, version: 1, entries: [['allDrivers-1', [1]]] });
+      expect(JSON.parse(localStorage.getItem('apiCache')!)).toEqual({ schema: 3, version: 1, entries: [['allDrivers-1', [1]]] });
     });
   }
 
