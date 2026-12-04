@@ -67,9 +67,7 @@ export interface DriverStats {
   dnfs: number;
   poleWins: number;
   hatTricks: number;
-  winStreak: number;
   podiumStreak: number;
-  currentPodiumStreak: number;
   posStd: number | null;
   penaltiesBy: { warning: number; minor: number; serious: number };
   positionDistribution: number[];

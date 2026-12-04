@@ -17,7 +17,7 @@ export function statisticsFixture(seasonNumber = 0): StatisticsOverview {
     poles: index === 0 ? 2 : index === 1 ? 4 : 3, fastlaps: 8 - index, racesFinished: index === 0 ? 7 : index === 1 ? 8 : 24,
     totalPoints: 1000 - index * 30, penalties: 20 - index, victories: Math.max(0, 8 - index), podiums: 12 - index,
     averagePosition: 4 + index, races: index === 0 ? 19 : index === 1 ? 20 : 30, dnfs: 3 + index,
-    poleWins: index === 1 ? 3 : 1, hatTricks: Math.max(0, 5 - index), winStreak: 3, podiumStreak: 9 - index, currentPodiumStreak: Math.max(0, 3 - index),
+    poleWins: index === 1 ? 3 : 1, hatTricks: Math.max(0, 5 - index), podiumStreak: 9 - index,
     posStd: index === 3 ? null : 1 + index / 10, penaltiesBy: { warning: 10 - index, minor: 5, serious: 5 },
     positionDistribution: [8, 3, 1, ...Array(18).fill(0)], pointsBySeason: { '3': 500, '1': 150, '2': 350 }
   }));

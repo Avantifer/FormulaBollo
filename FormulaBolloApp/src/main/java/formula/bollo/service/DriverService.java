@@ -1,10 +1,8 @@
 package formula.bollo.service;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IntSummaryStatistics;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -18,10 +16,7 @@ import formula.bollo.mapper.DriverMapper;
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverTeamHistoryDTO;
 import formula.bollo.model.DriverInfoDTO;
-import formula.bollo.model.DriverDTO;
-import formula.bollo.model.ResultDTO;
 import formula.bollo.repository.*;
-import formula.bollo.utils.StatsMerge;
 import formula.bollo.utils.PrincipalDriver;
 
 @Service
@@ -82,63 +77,44 @@ public class DriverService {
         return this.driverMapper.convertDriversToTeamHistoryDTO(ordered);
     }
 
-    /**
-     * Misma información que {@link #getAllInfoDriver(List)} para cada piloto de la lista, pero
-     * cargando resultados, sprints, sanciones y campeonatos en 4 consultas en total.
-     */
-    public List<DriverInfoDTO> getAllInfoDrivers(List<Driver> drivers) {
+    /** Resultados, sprints y sanciones de varios pilotos, indexados por id de piloto. */
+    record Rows(Map<Long, List<Result>> resultsById, Map<Long, List<Sprint>> sprintsById,
+            Map<Long, Integer> penaltiesById) {
+        List<Result> results(List<Driver> drivers) {
+            return drivers.stream().flatMap(driver -> resultsById.getOrDefault(driver.getId(), List.of()).stream())
+                    .toList();
+        }
+
+        List<Sprint> sprints(List<Driver> drivers) {
+            return drivers.stream().flatMap(driver -> sprintsById.getOrDefault(driver.getId(), List.of()).stream())
+                    .toList();
+        }
+
+        int penalties(List<Driver> drivers) {
+            return drivers.stream().mapToInt(driver -> penaltiesById.getOrDefault(driver.getId(), 0)).sum();
+        }
+    }
+
+    /** Carga en 3 consultas lo que necesitan los contadores de todos los pilotos. */
+    Rows loadRows(List<Driver> drivers) {
         if (drivers.isEmpty())
-            return List.of();
+            return new Rows(Map.of(), Map.of(), Map.of());
 
         List<Long> ids = drivers.stream().map(Driver::getId).toList();
-        Map<Long, List<Result>> results = this.resultRepository.findWithRaceAndPositionByDriverIds(ids).stream()
-                .collect(Collectors.groupingBy(result -> result.getDriver().getId()));
-        Map<Long, List<Sprint>> sprints = this.sprintRepository.findByDriverIds(ids).stream()
-                .collect(Collectors.groupingBy(sprint -> sprint.getDriver().getId()));
-        Map<Long, Integer> penalties = toCounts(this.penaltyRepository.countByDriver(ids));
-        Map<Long, Integer> championships = toCounts(this.championshipRepository.countByDriver(ids));
-
-        return drivers.stream()
-                .map(driver -> buildInfo(List.of(driver),
-                        results.getOrDefault(driver.getId(), List.of()),
-                        sprints.getOrDefault(driver.getId(), List.of()),
-                        penalties.getOrDefault(driver.getId(), 0),
-                        championships.getOrDefault(driver.getId(), 0)))
-                .toList();
+        return new Rows(
+                this.resultRepository.findWithRaceAndPositionByDriverIds(ids).stream()
+                        .collect(Collectors.groupingBy(result -> result.getDriver().getId())),
+                this.sprintRepository.findWithPositionByDriverIds(ids).stream()
+                        .collect(Collectors.groupingBy(sprint -> sprint.getDriver().getId())),
+                toCounts(this.penaltyRepository.countByDriver(ids)));
     }
 
-    /** Uses the same aggregate calculation as getAllInfoDriver, once for each team. */
-    Map<Long, DriverInfoDTO> getAllInfoDriversByTeam(List<Driver> drivers, List<Result> results) {
-        if (drivers.isEmpty())
-            return Map.of();
-
-        List<Long> ids = drivers.stream().map(Driver::getId).toList();
-        Map<Long, List<Driver>> driversByTeam = drivers.stream()
-                .collect(Collectors.groupingBy(driver -> driver.getTeam().getId()));
-        Map<Long, List<Result>> resultsByTeam = results.stream()
-                .collect(Collectors.groupingBy(result -> result.getDriver().getTeam().getId()));
-        Map<Long, List<Sprint>> sprintsByTeam = this.sprintRepository.findWithPositionByDriverIds(ids).stream()
-                .collect(Collectors.groupingBy(sprint -> sprint.getDriver().getTeam().getId()));
-        Map<Long, Integer> penalties = toCounts(this.penaltyRepository.countByDriver(ids));
-        Map<Long, Integer> championships = toCounts(this.championshipRepository.countByDriver(ids));
-
-        Map<Long, DriverInfoDTO> infoByTeam = new HashMap<>();
-        driversByTeam.forEach((teamId, teamDrivers) -> infoByTeam.put(teamId,
-                buildInfo(teamDrivers, resultsByTeam.getOrDefault(teamId, List.of()),
-                        sprintsByTeam.getOrDefault(teamId, List.of()),
-                        teamDrivers.stream().mapToInt(driver -> penalties.getOrDefault(driver.getId(), 0)).sum(),
-                        teamDrivers.stream().mapToInt(driver -> championships.getOrDefault(driver.getId(), 0)).sum())));
-        return infoByTeam;
+    /** Los contadores de la ficha para un grupo de registros: un piloto por nombre o un equipo. */
+    DriverInfoDTO counters(List<Driver> drivers, Rows rows) {
+        return counters(drivers, rows.results(drivers), rows.sprints(drivers), rows.penalties(drivers));
     }
 
-    private static Map<Long, Integer> toCounts(List<Object[]> rows) {
-        Map<Long, Integer> counts = new HashMap<>();
-        rows.forEach(row -> counts.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue()));
-        return counts;
-    }
-
-    DriverInfoDTO buildInfo(List<Driver> drivers, List<Result> results, List<Sprint> sprints,
-            int penalties, int championships) {
+    DriverInfoDTO counters(List<Driver> drivers, List<Result> results, List<Sprint> sprints, int penalties) {
         Driver driver = drivers.stream()
                 .min(PrincipalDriver.order((Driver candidate) -> candidate.getSeason().getNumber(), Driver::getId))
                 .orElseThrow();
@@ -151,77 +127,43 @@ public class DriverService {
         int fastlaps = (int) results.stream().filter(result -> result.getFastlap() == 1).count();
         int podiums = (int) finished.stream().filter(result -> result.getPosition().getPositionNumber() <= 3).count();
         int victories = (int) finished.stream().filter(result -> result.getPosition().getPositionNumber() == 1).count();
-        Integer bestPosition = finished.isEmpty() ? null : positions.getMin();
         // La base devolvía AVG con 4 decimales; se mantiene el mismo formato.
         Double averagePosition = finished.isEmpty() ? null : Math.round(positions.getAverage() * 10000d) / 10000d;
 
+        DriverInfoDTO info = new DriverInfoDTO();
+        info.setDriver(driverMapper.driverToDriverDTO(driver));
+        info.setPoles(poles);
+        info.setFastlaps(fastlaps);
+        info.setRacesFinished(finished.size());
+        info.setTotalPoints(resultService.sumPoints(results, sprints));
+        info.setPenalties(penalties);
+        info.setVictories(victories);
+        info.setPodiums(podiums);
+        info.setAveragePosition(averagePosition);
+        return info;
+    }
+
+    /** La ficha completa: los contadores más campeonatos, mejor posición y últimas 5 carreras. */
+    DriverInfoDTO buildInfo(List<Driver> drivers, List<Result> results, List<Sprint> sprints,
+            int penalties, int championships) {
+        DriverInfoDTO info = counters(drivers, results, sprints, penalties);
+        List<Result> finished = results.stream().filter(result -> result.getPosition() != null).toList();
         List<Result> last5 = finished.stream()
                 .sorted(Comparator.comparing((Result result) -> result.getRace().getDateStart())
                         .thenComparing(Result::getId).reversed())
                 .limit(5)
                 .toList();
 
-        return new DriverInfoDTO(
-                driverMapper.driverToDriverDTO(driver), poles, fastlaps,
-                finished.size(), resultService.sumPoints(results, sprints), championships,
-                penalties, bestPosition, victories,
-                podiums, averagePosition, this.resultMapper.convertResultsToResultsDTO(last5));
+        info.setChampionships(championships);
+        info.setBestPosition(finished.stream()
+                .map(result -> result.getPosition().getPositionNumber()).min(Integer::compare).orElse(null));
+        info.setLast5Results(this.resultMapper.convertResultsToResultsDTO(last5));
+        return info;
     }
 
-    /**
-     * Sums the statistics of duplicate drivers based on their names in the provided
-     * list of DriverInfoDTO objects.
-     * 
-     * @param driversInfoDTO a list of DriverInfoDTO objects containing driver
-     *                       statistics
-     * @return a list of DriverInfoDTO objects with duplicate drivers' statistics
-     *         summed
-     */
-    public List<DriverInfoDTO> sumDuplicates(List<DriverInfoDTO> driversInfoDTO) {
-        Map<String, DriverInfoDTO> resultMap = new LinkedHashMap<>();
-        Comparator<DriverDTO> principal = PrincipalDriver.order(driver -> driver.getSeason().getNumber(), DriverDTO::getId);
-
-        for (DriverInfoDTO driverInfo : driversInfoDTO) {
-            String driverName = driverInfo.getDriver().getName();
-
-            resultMap.merge(driverName, driverInfo, (existing, incoming) -> {
-                boolean useIncomingDriver = principal.compare(incoming.getDriver(), existing.getDriver()) < 0;
-                // La media y las últimas carreras se calculan antes de sumar los contadores.
-                existing.setAveragePosition(StatsMerge.weightedAverage(existing.getAveragePosition(),
-                        existing.getRacesFinished(), incoming.getAveragePosition(), incoming.getRacesFinished()));
-                existing.setLast5Results(latestResults(existing.getLast5Results(), incoming.getLast5Results()));
-                existing.setPoles(existing.getPoles() + incoming.getPoles());
-                existing.setFastlaps(existing.getFastlaps() + incoming.getFastlaps());
-                existing.setRacesFinished(existing.getRacesFinished() + incoming.getRacesFinished());
-                existing.setTotalPoints(existing.getTotalPoints() + incoming.getTotalPoints());
-                existing.setChampionships(existing.getChampionships() + incoming.getChampionships());
-                existing.setPenalties(existing.getPenalties() + incoming.getPenalties());
-                existing.setBestPosition(StatsMerge.bestPosition(existing.getBestPosition(), incoming.getBestPosition()));
-                existing.setVictories(existing.getVictories() + incoming.getVictories());
-                existing.setPodiums(existing.getPodiums() + incoming.getPodiums());
-
-                if (useIncomingDriver) {
-                    existing.setDriver(incoming.getDriver());
-                }
-
-                return existing;
-            });
-        }
-
-        return new ArrayList<>(resultMap.values());
-    }
-
-    /** Las 5 carreras más recientes de la unión de dos listas (fecha de carrera y luego id, de más a menos reciente). */
-    private static List<ResultDTO> latestResults(List<ResultDTO> first, List<ResultDTO> second) {
-        List<ResultDTO> all = new ArrayList<>();
-        if (first != null)
-            all.addAll(first);
-        if (second != null)
-            all.addAll(second);
-        return all.stream()
-                .sorted(Comparator.comparing((ResultDTO result) -> result.getRace().getDateStart())
-                        .thenComparing(ResultDTO::getId).reversed())
-                .limit(5)
-                .toList();
+    private static Map<Long, Integer> toCounts(List<Object[]> rows) {
+        Map<Long, Integer> counts = new HashMap<>();
+        rows.forEach(row -> counts.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue()));
+        return counts;
     }
 }

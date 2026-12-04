@@ -127,9 +127,12 @@ class StatsCacheTest {
         @Bean
         StatisticsService statisticsService(ResultRepository results, SprintRepository sprints,
                 DriverRepository drivers, RaceRepository races, PenaltyRepository penalties) {
+            TeamService teams = mock(TeamService.class);
+            when(teams.totalsByName(org.mockito.ArgumentMatchers.anyList())).thenReturn(
+                    new TeamService.Totals(java.util.List.of(), java.util.Map.of()));
             return new StatisticsService(drivers,
                     mock(TeamRepository.class), races, results, sprints,
-                    penalties, mock(DriverService.class), mock(TeamService.class));
+                    penalties, mock(DriverService.class), teams);
         }
 
         @Bean

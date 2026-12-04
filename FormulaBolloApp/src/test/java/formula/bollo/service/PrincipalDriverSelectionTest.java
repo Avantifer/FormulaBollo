@@ -137,27 +137,8 @@ class PrincipalDriverSelectionTest {
     }
 
     @Test
-    void mergedOverviewUsesTheSamePrincipalAsTheProfileRegardlessOfPointsAndOrder() {
+    void overviewCountersUseTheSamePrincipalAndAverageAsTheProfileInAnyOrder() {
         Driver older = driver(1, 2, "Alpine");
-        Driver kick = driver(45, 3, "Kick Sauber");
-        Driver ferrari = driver(62, 3, "Ferrari");
-        for (List<Driver> order : List.of(List.of(older, kick, ferrari), List.of(ferrari, kick, older),
-                List.of(kick, ferrari, older))) {
-            when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(List.of());
-            var infos = order.stream().map(driver -> {
-                var info = service.getAllInfoDriver(List.of(driver));
-                info.setTotalPoints(driver == ferrari ? 200 : 10);
-                return info;
-            }).toList();
-            var merged = service.sumDuplicates(infos).getFirst();
-            assertThat(merged.getDriver()).isEqualTo(service.getAllInfoDriver(order).getDriver());
-            assertThat(merged.getDriver().getTeam().getName()).isEqualTo("Kick Sauber");
-            assertThat(merged.getTotalPoints()).isEqualTo(220);
-        }
-    }
-
-    @Test
-    void mergedAverageMatchesTheProfileWithoutRoundingPartialAveragesTwice() {
         Driver kick = driver(45, 3, "Kick Sauber");
         Driver ferrari = driver(62, 3, "Ferrari");
         List<Result> all = races(kick, 1);
@@ -165,11 +146,15 @@ class PrincipalDriverSelectionTest {
         later.subList(0, 4).forEach(result -> result.setPosition(new Position(2L, 2, 18)));
         all.addAll(later);
         when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all);
-        var profile = service.getAllInfoDriver(List.of(kick, ferrari));
-        when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all.subList(0, 1), later);
-        var merged = service.sumDuplicates(List.of(service.getAllInfoDriver(List.of(kick)),
-                service.getAllInfoDriver(List.of(ferrari)))).getFirst();
-        assertThat(merged.getAveragePosition()).isEqualTo(profile.getAveragePosition()).isEqualTo(1.5714);
+        for (List<Driver> order : List.of(List.of(older, kick, ferrari), List.of(ferrari, kick, older),
+                List.of(kick, ferrari, older))) {
+            var overview = service.counters(order, service.loadRows(order));
+            var profile = service.getAllInfoDriver(order);
+            assertThat(overview.getDriver()).isEqualTo(profile.getDriver());
+            assertThat(overview.getDriver().getTeam().getName()).isEqualTo("Kick Sauber");
+            assertThat(overview.getTotalPoints()).isEqualTo(profile.getTotalPoints());
+            assertThat(overview.getAveragePosition()).isEqualTo(profile.getAveragePosition()).isEqualTo(1.5714);
+        }
     }
 
     @Test

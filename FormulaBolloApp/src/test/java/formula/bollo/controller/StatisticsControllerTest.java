@@ -87,8 +87,10 @@ class StatisticsControllerTest {
             response.andExpect(jsonPath("$.teams[0]." + field).value(0));
         }
         response.andExpect(jsonPath("$.drivers[0].averagePosition").value(org.hamcrest.Matchers.nullValue()));
-        for (String field : List.of("poleWins", "hatTricks", "winStreak", "podiumStreak", "currentPodiumStreak"))
+        for (String field : List.of("poleWins", "hatTricks", "podiumStreak"))
             response.andExpect(jsonPath("$.drivers[0]." + field).value(0));
+        for (String removed : List.of("winStreak", "currentPodiumStreak"))
+            response.andExpect(jsonPath("$.drivers[0]." + removed).doesNotExist());
         response.andExpect(jsonPath("$.drivers[0].posStd").isEmpty());
         for (String field : List.of("pointsShare", "doublePoints", "doublePodiums"))
             response.andExpect(jsonPath("$.teams[0]." + field).value(0));

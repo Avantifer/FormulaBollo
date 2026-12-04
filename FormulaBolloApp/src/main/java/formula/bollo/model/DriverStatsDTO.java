@@ -24,9 +24,7 @@ public class DriverStatsDTO {
     private int dnfs;
     private int poleWins;
     private int hatTricks;
-    private int winStreak;
     private int podiumStreak;
-    private int currentPodiumStreak;
     private Double posStd;
     private StatisticsPenaltiesDTO penaltiesBy;
     private int[] positionDistribution;

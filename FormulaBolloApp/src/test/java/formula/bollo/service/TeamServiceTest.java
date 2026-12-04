@@ -58,8 +58,6 @@ class TeamServiceTest {
     @Mock
     private ConstructorRepository constructorRepository;
     @Mock
-    private TeamRepository teamRepository;
-    @Mock
     private TeamMapper teamMapper;
     @Mock
     private DriverMapper driverMapper;
@@ -69,10 +67,10 @@ class TeamServiceTest {
     private DriverService driverService;
 
     @Test
-    void getAllInfoTeamsEmptyDoesNotReadRepositories() {
-        assertEquals(List.of(), teamService.getAllInfoTeams(List.of()));
+    void totalsByNameOfNoTeamsDoesNotReadRepositories() {
+        assertEquals(List.of(), teamService.totalsByName(List.of()).byName());
         verifyNoInteractions(resultRepository, sprintRepository, driverRepository, constructorRepository,
-                teamRepository, driverService);
+                driverService);
     }
 
     @Test
@@ -92,46 +90,53 @@ class TeamServiceTest {
 
     @ParameterizedTest
     @ValueSource(ints = { 0, 1, 2, 3 })
-    void getAllInfoTeamsMatchesSingletonsIncludingEmptyTeamsAndRetirements(int season) {
+    void totalsByNameMatchTheProfileIncludingEmptyTeamsAndRetirements(int season) {
         BatchFixture fixture = new BatchFixture();
-        List<Team> teams = fixture.teams.stream()
-                .filter(team -> season == 0 || team.getSeason().getNumber() == season).toList();
+        List<Team> teams = new ArrayList<>(fixture.teams.stream()
+                .filter(team -> season == 0 || team.getSeason().getNumber() == season).toList());
         // A deliberately different order from the bulk repository response.
-        teams = new ArrayList<>(teams);
         Collections.reverse(teams);
-        List<TeamInfoDTO> expected = teams.stream().map(team -> fixture.service.getAllInfoTeam(List.of(team))).toList();
-        List<TeamInfoDTO> actual = fixture.service.getAllInfoTeams(teams);
+        Map<String, List<Team>> byName = new LinkedHashMap<>();
+        teams.forEach(team -> byName.computeIfAbsent(team.getName(), name -> new ArrayList<>()).add(team));
+        List<TeamInfoDTO> expected = byName.values().stream().map(records -> {
+            TeamInfoDTO profile = fixture.service.getAllInfoTeam(records);
+            // Lo que el overview no publica.
+            profile.setConstructors(0);
+            profile.setBestPosition(null);
+            profile.setLast5Results(null);
+            return profile;
+        }).toList();
 
-        assertEquals(expected, actual);
-        assertEquals(fixture.service.sumDuplicates(expected), fixture.service.sumDuplicates(actual));
-        assertTrue(actual.stream().anyMatch(info -> info.getLast5Results() == null));
-        assertTrue(actual.stream().anyMatch(info -> List.of().equals(info.getLast5Results())));
+        TeamService.Totals totals = fixture.service.totalsByName(teams);
+
+        assertEquals(expected, totals.byName());
+        for (Team team : teams)
+            assertEquals(fixture.service.getAllInfoTeam(List.of(team)).getTotalPoints(),
+                    totals.pointsByTeamId().getOrDefault(team.getId(), 0));
     }
 
     @ParameterizedTest
     @ValueSource(ints = { 1, 5 })
-    void getAllInfoTeamsRepositoryCallsAreConstant(int teamCount) {
+    void totalsByNameRepositoryCallsAreConstant(int teamCount) {
         BatchFixture fixture = new BatchFixture();
         List<Team> teams = fixture.teams.subList(0, teamCount);
         List<Long> teamIds = teams.stream().map(Team::getId).toList();
         List<Long> driverIds = fixture.drivers.stream().filter(driver -> teamIds.contains(driver.getTeam().getId()))
                 .map(Driver::getId).toList();
 
-        assertEquals(teamCount, fixture.service.getAllInfoTeams(teams).size());
+        assertEquals(teamCount, fixture.service.totalsByName(teams).byName().size());
 
-        verify(fixture.teamsRepository, times(1)).findWithSeasonByIdIn(teamIds);
-        verify(fixture.constructors, times(1)).countByTeam(teamIds);
         verify(fixture.driversRepository, times(1)).findByTeamIdIn(teamIds);
-        verify(fixture.resultsRepository, times(1)).findForTeamInfoByDriverIds(driverIds);
+        verify(fixture.resultsRepository, times(1)).findWithRaceAndPositionByDriverIds(driverIds);
         verify(fixture.sprintsRepository, times(1)).findWithPositionByDriverIds(driverIds);
         verify(fixture.penalties, times(1)).countByDriver(driverIds);
-        verify(fixture.championships, times(1)).countByDriver(driverIds);
-        verifyNoMoreInteractions(fixture.teamsRepository, fixture.constructors, fixture.driversRepository,
-                fixture.resultsRepository, fixture.sprintsRepository, fixture.penalties, fixture.championships);
+        verifyNoInteractions(fixture.constructors, fixture.championships);
+        verifyNoMoreInteractions(fixture.driversRepository, fixture.resultsRepository, fixture.sprintsRepository,
+                fixture.penalties);
     }
 
     @Test
-    void getAllInfoTeamsLimitsRowsBeforeGroupingAndKeepsRetirementsWithFinishers() {
+    void teamProfileLimitsRowsBeforeGroupingAndKeepsRetirementsWithFinishers() {
         BatchFixture fixture = new BatchFixture();
         Team team = fixture.teams.getFirst();
         List<Driver> drivers = fixture.drivers.stream().filter(driver -> driver.getTeam().equals(team)).toList();
@@ -145,10 +150,8 @@ class TeamServiceTest {
             }
         }
 
-        TeamInfoDTO expected = fixture.service.getAllInfoTeam(List.of(team));
-        TeamInfoDTO actual = fixture.service.getAllInfoTeams(List.of(team)).getFirst();
+        TeamInfoDTO actual = fixture.service.getAllInfoTeam(List.of(team));
 
-        assertEquals(expected, actual);
         assertEquals(4, actual.getLast5Results().size());
         assertEquals(15, actual.getLast5Results().stream().mapToInt(race -> race.getResults().size()).sum());
         assertTrue(actual.getLast5Results().stream().flatMap(race -> race.getResults().stream())
@@ -157,7 +160,6 @@ class TeamServiceTest {
 
     /** Real calculators and mappers; only database access is mocked. */
     private static class BatchFixture {
-        final TeamRepository teamsRepository = mock(TeamRepository.class);
         final DriverRepository driversRepository = mock(DriverRepository.class);
         final ConstructorRepository constructors = mock(ConstructorRepository.class);
         final ResultRepository resultsRepository = mock(ResultRepository.class);
@@ -179,7 +181,7 @@ class TeamServiceTest {
                     new ResultService(resultsRepository, sprintsRepository, resultMapper, driverMapper,
                             mock(RaceRepository.class), driversRepository, mock(PositionRepository.class)));
             service = new TeamService(resultsRepository, sprintsRepository, driversRepository, constructors,
-                    teamsRepository, teamMapper, driverMapper, resultMapper, driverCalculator);
+                    teamMapper, driverMapper, resultMapper, driverCalculator);
             for (int seasonNumber = 1; seasonNumber <= 3; seasonNumber++) {
                 Season season = new Season((long) seasonNumber, "Season " + seasonNumber, seasonNumber, 2026);
                 for (int kind = 0; kind < 5; kind++) {
@@ -201,8 +203,6 @@ class TeamServiceTest {
                     }
                 }
             }
-            lenient().when(teamsRepository.findWithSeasonByIdIn(anyList())).thenAnswer(call -> teams.stream()
-                    .filter(team -> call.<List<Long>>getArgument(0).contains(team.getId())).toList());
             lenient().when(driversRepository.findByTeamIdIn(anyList())).thenAnswer(call -> drivers.stream()
                     .filter(driver -> call.<List<Long>>getArgument(0).contains(driver.getTeam().getId())).toList());
             lenient().when(driversRepository.findByTeamId(any())).thenAnswer(call -> drivers.stream()
@@ -222,8 +222,6 @@ class TeamServiceTest {
                     .filter(id -> id % 2 == 1).map(id -> new Object[] { id, 2L }).toList());
             lenient().when(penalties.findByDriverIds(anyList())).thenAnswer(call ->
                     (int) call.<List<Long>>getArgument(0).stream().filter(id -> id % 2 == 1).count() * 2);
-            lenient().when(championships.countByDriver(anyList())).thenAnswer(call -> call.<List<Long>>getArgument(0).stream()
-                    .filter(id -> id % 3 == 0).map(id -> new Object[] { id, 1L }).toList());
             lenient().when(championships.findByDriverIds(anyList())).thenAnswer(call ->
                     (int) call.<List<Long>>getArgument(0).stream().filter(id -> id % 3 == 0).count());
         }
@@ -369,49 +367,4 @@ class TeamServiceTest {
         assertEquals(0, current.getPositionChangeAmount());
     }
 
-    @Test
-    void sumDuplicates_ShouldMergeCorrectly() {
-        TeamDTO team1 = new TeamDTO(1L, "Ferrari", "", "", null);
-        TeamDTO team2 = new TeamDTO(2L, "Ferrari", "", "", null);
-
-        TeamInfoDTO info1 = new TeamInfoDTO(team1, 1, new DriverInfoDTO(), List.of());
-        info1.setTotalPoints(100);
-        info1.setPoles(1);
-
-        TeamInfoDTO info2 = new TeamInfoDTO(team2, 2, new DriverInfoDTO(), List.of());
-        info2.setTotalPoints(200);
-        info2.setPoles(2);
-
-        List<TeamInfoDTO> response = teamService.sumDuplicates(List.of(info1, info2));
-
-        assertEquals(1, response.size());
-        assertEquals(300, response.get(0).getTotalPoints());
-        assertEquals(3, response.get(0).getPoles());
-    }
-
-    @Test
-    void sumDuplicatesIgnoresAnAbsentBestPositionWeightsTheAverageAndMergesLastRaces() {
-        TeamDTO team1 = new TeamDTO(1L, "Alpine", "", "", null);
-        TeamDTO team2 = new TeamDTO(2L, "Alpine", "", "", null);
-        TeamDTO team3 = new TeamDTO(3L, "Alpine", "", "", null);
-        // Una temporada sin resultados, otra con 20 carreras (mejor 3, media 10,0) y otra con 5 (mejor 1, media 4,0).
-        TeamInfoDTO empty = new TeamInfoDTO(team1, 0, 0, 0, 0, 0, 0, null, 0, 0, null, List.of());
-        TeamInfoDTO first = new TeamInfoDTO(team2, 0, 0, 20, 0, 0, 0, 3, 0, 0, 10.0,
-                List.of(raceGroup(1L, 2024, 3), raceGroup(2L, 2024, 2)));
-        TeamInfoDTO second = new TeamInfoDTO(team3, 0, 0, 5, 0, 0, 0, 1, 0, 0, 4.0,
-                List.of(raceGroup(3L, 2024, 5), raceGroup(4L, 2024, 4)));
-
-        TeamInfoDTO merged = teamService.sumDuplicates(List.of(empty, first, second)).get(0);
-
-        assertEquals(1, merged.getBestPosition());
-        assertEquals(25, merged.getRacesFinished());
-        assertEquals(8.8, merged.getAveragePosition(), 0.0001); // (10,0 * 20 + 4,0 * 5) / 25
-        assertEquals(List.of(3L, 4L, 1L, 2L),
-                merged.getLast5Results().stream().map(group -> group.getRace().getId()).toList());
-    }
-
-    private static ResultTeamDTO raceGroup(long id, int year, int month) {
-        return new ResultTeamDTO(new RaceDTO(id, "GP", "", "", LocalDateTime.of(year, month, 1, 12, 0), null, 1),
-                List.of(), 0, 0, 0);
-    }
 }
