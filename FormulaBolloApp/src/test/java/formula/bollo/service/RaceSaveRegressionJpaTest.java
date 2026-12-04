@@ -137,7 +137,9 @@ class RaceSaveRegressionJpaTest {
 
         assertThat(service.saveRace(input).getStatusCode().value()).isEqualTo(200);
 
-        Race saved = races.findByNameAndSeason("Race C", season.getNumber()).orElseThrow();
+        Race saved = assertThat(races.findBySeason(season.getNumber()))
+                .filteredOn(race -> "Race C".equals(race.getName()))
+                .singleElement().actual();
         assertThat(saved.getId()).isNotNull().isNotIn(first.getId(), second.getId());
         assertThat(saved.getFlagImage()).isEqualTo(input.getFlagImage());
         assertThat(saved.getCircuitImage()).isEqualTo(input.getCircuitImage());

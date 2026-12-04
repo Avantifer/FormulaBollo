@@ -7,7 +7,6 @@ import static org.mockito.Mockito.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -49,12 +48,16 @@ class PrincipalDriverSelectionTest {
             assertThat(info.getRacesFinished()).isEqualTo(kickRaces + ferrariRaces);
             assertThat(info.getTotalPoints()).isEqualTo(25 * (kickRaces + ferrariRaces));
 
-            var seeded = new LinkedHashMap<formula.bollo.model.DriverDTO, Integer>();
-            order.forEach(driver -> seeded.put(mapper.driverToDriverDTO(driver), 0));
+            // Represent the former zero-point seeds as unclassified results.
+            List<Result> standings = new ArrayList<>();
+            order.forEach(driver -> standings.add(new Result(driver.getId(), race(driver, 0), driver, null, 0, 0)));
+            standings.addAll(races);
             // Sprint points must be summed but must not choose the principal record.
             List<Sprint> sprintRows = List.of(new Sprint(1L, race(ferrari, 1), ferrari,
                     new SprintPosition(1L, 1, 8)));
-            var ranking = points.setTotalPointsByDriver(races, sprintRows, seeded);
+            when(results.findBySeason(3)).thenReturn(standings);
+            when(sprints.findBySeason(3)).thenReturn(sprintRows);
+            var ranking = points.getTotalResultsPerDriver(3, null);
             assertThat(ranking).hasSize(1);
             assertThat(ranking.getFirst().getDriver().getId()).isEqualTo(45);
             assertThat(ranking.getFirst().getTotalPoints()).isEqualTo(25 * (kickRaces + ferrariRaces) + 8);
@@ -75,7 +78,8 @@ class PrincipalDriverSelectionTest {
         assertThat(info.getDriver().getId()).isEqualTo(45);
         assertThat(info.getRacesFinished()).isEqualTo(1);
         assertThat(info.getTotalPoints()).isEqualTo(33);
-        assertThat(points.setTotalPointsByDriver(races, List.of(), new LinkedHashMap<>())
+        when(results.findBySeasonAndDrivers(3, List.of(62L, 45L))).thenReturn(races);
+        assertThat(points.getTotalResultsSpecificPerDriver(3, List.of(62L, 45L))
                 .getFirst().getDriver().getId()).isEqualTo(45);
     }
 
@@ -105,9 +109,8 @@ class PrincipalDriverSelectionTest {
     void singleRecordAndUnknownName() {
         Driver only = driver(1, 1, "Ferrari");
         assertThat(service.getAllInfoDriver(List.of(only)).getDriver().getId()).isEqualTo(1);
-        var seeded = new LinkedHashMap<formula.bollo.model.DriverDTO, Integer>();
-        seeded.put(mapper.driverToDriverDTO(only), 25);
-        assertThat(points.setTotalPointsByDriver(List.of(), List.of(), seeded))
+        when(results.findBySeason(1)).thenReturn(races(only, 1));
+        assertThat(points.getTotalResultsPerDriver(1, null))
                 .singleElement().satisfies(point -> {
                     assertThat(point.getDriver().getId()).isEqualTo(1);
                     assertThat(point.getTotalPoints()).isEqualTo(25);
@@ -118,7 +121,8 @@ class PrincipalDriverSelectionTest {
         assertThat(controller.getinfoDriverByName(0, "Unknown")).isNull();
         assertThat(service.getAllInfoDriver(List.of())).isNull();
         assertThat(service.getTeamHistory(List.of())).isEmpty();
-        assertThat(points.setTotalPointsByDriver(List.of(), List.of(), new LinkedHashMap<>())).isEmpty();
+        when(results.findBySeason(1)).thenReturn(List.of());
+        assertThat(points.getTotalResultsPerDriver(1, null)).isEmpty();
     }
 
     @Test

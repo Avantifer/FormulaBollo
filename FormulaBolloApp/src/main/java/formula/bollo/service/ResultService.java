@@ -78,30 +78,6 @@ public class ResultService {
     }
 
     /**
-     * Calculates the total points for each driver based on race results and
-     * sprints.
-     * 
-     * @param results             The list of race results for the season.
-     * @param sprints             The list of sprint results for the season. Can be
-     *                            empty.
-     * @param totalPointsByDriver A map where the key is the DriverDTO, and the
-     *                            value is the total points for that driver.
-     * @return A sorted list of DriverPointsDTO objects, representing the total
-     *         points per driver in descending order.
-     */
-    public List<DriverPointsDTO> setTotalPointsByDriver(List<Result> results, List<Sprint> sprints,
-            Map<DriverDTO, Integer> totalPointsByDriver) {
-
-        setTotalResultPointsByDriver(results, totalPointsByDriver);
-
-        if (!sprints.isEmpty()) {
-            setTotalSprintsPointsByDriver(sprints, totalPointsByDriver);
-        }
-
-        return reOrderDriverPoints(totalPointsByDriver, results, false);
-    }
-
-    /**
      * Suma los puntos de unos resultados y sprints (vuelta rápida incluso sin terminar la carrera),
      * sin calcular la clasificación ni los cambios de posición.
      */
