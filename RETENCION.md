@@ -10,6 +10,7 @@ Describe lo que hace la aplicación hoy. **El texto legal y los plazos que no de
 | Token de sesión `auth` (usuario e id) | navegador (`localStorage`) | 15 días; se borra al cerrar sesión o al detectarse inválido. |
 | Token de dispositivo `device` (usuario e id) | navegador (`localStorage`) | 90 días. **Sobrevive al cierre de sesión a propósito** (dispositivo recordado); solo se borra al eliminar la cuenta desde ese navegador. |
 | `apiCache` (copia de respuestas de la API, con los usuarios e id de la clasificación Fantasy) | navegador (`localStorage`) | Hasta que cambie la versión de caché. |
+| `actualSeason` (temporada actual, sin datos personales) | navegador (`localStorage`) | Hasta que el servidor devuelva otra o se borre el almacenamiento. |
 | Copias de seguridad de la base | servidor | 30 días. Si se restaura una copia, se repiten los borrados de cuentas hechos desde la fecha de esa copia. |
 
 ## Eliminar la cuenta

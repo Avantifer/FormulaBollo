@@ -52,6 +52,10 @@ test('checked-in shell is generated from current component templates', () => {
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
+test('index leaves og:url to the runtime page title strategy', () => {
+  assert.doesNotMatch(index, /<meta\s+property=["']og:url["']/i);
+});
+
 test('shell and booting Angular are hidden from assistive technology', () => {
   assert.match(index, /id="startup-shell"[^>]*aria-hidden="true"[^>]*inert/);
   assert.match(index, /<app-root aria-hidden="true" inert>/);
