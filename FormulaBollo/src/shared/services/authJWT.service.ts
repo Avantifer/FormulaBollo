@@ -52,35 +52,6 @@ export class AuthJWTService {
     }
   }
 
-  /**
-   * Returns the id from a JWT token.
-   * @param token - The JWT token.
-   * @returns The id extracted from the token.
-   */
-  getIdFromToken(token: string): string {
-    if (!this.checkTokenValid(token)) return '';
-    let id: string = "";
-    const tokenDecoded = decodeJwtPayload(token);
-
-    if (tokenDecoded?.['userId']) id = tokenDecoded['userId'];
-
-    return id;
-  }
-
-  /**
-   * Returns the username from a JWT token.
-   * @param token - The JWT token.
-   * @returns The username extracted from the token.
-   */
-  getUsernameFromToken(token: string): string {
-    if (!this.checkTokenValid(token)) return '';
-    let username: string = "";
-    const tokenDecoded = decodeJwtPayload(token);
-
-    if (tokenDecoded?.['sub']) username = tokenDecoded['sub'];
-
-    return username;
-  }
 
   /**
    * Checks if the user is currently logged in by verifying the presence of a JWT token in local storage.

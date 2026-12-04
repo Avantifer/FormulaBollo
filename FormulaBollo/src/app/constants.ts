@@ -21,9 +21,6 @@ export const WARNING_MONEY_NEGATIVE: string = "No puedes tener dinero en negativ
 export const WARNING_ELECTION_NOT_COMPLETED: string = "Tienes que rellenar tu equipo entero";
 export const WARNING_FANTASY_SAVE_LATE: string = "Demasiado tarde para guardar el equipo, el plazo son 12 horas antes de la carrera";
 
-// Success
-export const SUCCESS_REGISTER : string = "Te has registrado correctamente";
-
 // CHARTS
 export const colorsMappings: { [key: string]: string } = {
   "Mercedes": "#6cd3bf",
