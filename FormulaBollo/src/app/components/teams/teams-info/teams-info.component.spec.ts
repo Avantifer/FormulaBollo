@@ -916,7 +916,13 @@ describe('TeamsInfoComponent', () => {
               const heroRect = hero.getBoundingClientRect();
               const badge = doc.querySelector<HTMLElement>('.team-badge')!;
               expect(view.getComputedStyle(badge).backgroundColor).toBe('rgb(233, 236, 239)');
-              expect(view.getComputedStyle(badge).filter).toBe('none');
+              const badgeFilter = view.getComputedStyle(badge).filter;
+              if (dark) {
+                expect(badgeFilter).toBe('none');
+              } else {
+                expect(badgeFilter.startsWith('drop-shadow(')).toBe(true);
+                expect(badgeFilter).toContain('rgb(74, 82, 92)');
+              }
               expect(doc.querySelectorAll('.driver-row').length).toBe(sample.roster.length);
               expect(doc.querySelector('.classification-stat') === null).toBe(isTotal);
               expect(doc.querySelector('.hero-number') === null).toBe(isTotal);
