@@ -50,6 +50,11 @@ describe('Password recovery URL safety contract', () => {
     await harness.navigateByUrl(`${cleanUrl}/${token}`);
     expect(location.path()).toBe(cleanUrl);
     expect(replace.calls.allArgs().some(args => args[0] === cleanUrl)).toBeTrue();
+    const exchange = http.expectOne({ method: 'POST', url: `${environment.apiUrl}/account/exchangeRecovery` });
+    expect(exchange.request.body).toEqual({ token });
+    expect(exchange.request.headers.has('Authorization')).toBeFalse();
+    exchange.flush('exchanged-token');
+    harness.detectChanges();
     const root = harness.routeNativeElement!;
     for (const id of ['password1', 'password2']) {
       const input = root.querySelector<HTMLInputElement>(`#${id}`)!;
@@ -59,7 +64,7 @@ describe('Password recovery URL safety contract', () => {
     harness.detectChanges();
     root.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     const request = http.expectOne({ method: 'POST', url: `${environment.apiUrl}/account/changePassword` });
-    expect(request.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer exchanged-token');
     expect(request.request.body).toEqual({ password: 'nueva-clave' });
     expect(request.request.urlWithParams).not.toContain(token);
     request.flush('Failed', { status: 500, statusText: 'Server error' });
@@ -82,6 +87,9 @@ describe('Password recovery URL safety contract', () => {
   it('lets an expired recovery link reach the expired message instead of redirecting in the guard', async () => {
     const expiredToken = `${encode({ alg: 'HS256' })}.${encode({ userId: '42', exp: 1 })}.signature`;
     const harness = await RouterTestingHarness.create(`${cleanUrl}/${expiredToken}`);
+    http.expectOne(`${environment.apiUrl}/account/exchangeRecovery`)
+      .flush('invalid', { status: 400, statusText: 'Bad Request' });
+    harness.detectChanges();
     expect(location.path()).toBe(cleanUrl);
     expect(harness.routeNativeElement?.textContent?.toLowerCase()).toContain('enlace caducado');
     expect(harness.routeNativeElement?.querySelector('form')).toBeNull();

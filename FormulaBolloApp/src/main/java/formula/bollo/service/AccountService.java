@@ -30,6 +30,7 @@ import formula.bollo.config.JwtConfig;
 import formula.bollo.entity.Account;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
+import formula.bollo.model.AccountUserDetails;
 import formula.bollo.repository.AccountRepository;
 import formula.bollo.repository.FantasyElectionRepository;
 import formula.bollo.utils.Constants;
@@ -218,6 +219,31 @@ public class AccountService {
                     accountRepository.save(account);
                 }
                 return ResponseEntity.ok("Correo confirmado");
+            }
+        } catch (JwtException | IllegalArgumentException exception) {
+            // Respuesta común para cualquier enlace inválido, sin registrar su contenido.
+        }
+        return ResponseEntity.badRequest().body("El enlace no es válido o ha caducado");
+    }
+
+    @Transactional
+    public ResponseEntity<String> exchangeRecoveryToken(String token) {
+        try {
+            String username = jwtConfig.extractUsername(token);
+            if (username != null && !username.isBlank() && jwtConfig.extractExpiration(token) != null
+                    && "recovery".equals(jwtConfig.extractClaim(token, claims -> claims.get("purpose", String.class)))) {
+                List<Account> accounts = accountRepository.findByUsername(username);
+                if (!accounts.isEmpty() && accounts.getFirst().getDeletedAt() == null) {
+                    Account account = accounts.getFirst();
+                    if (jwtConfig.validateToken(token, new AccountUserDetails(account, List.of()))) {
+                        AccountDTO dto = accountMapper.accountToAccountDTO(account);
+                        int version = account.getTokenVersion();
+                        if (accountRepository.incrementTokenVersionIfCurrent(username, version) == 1) {
+                            dto.setTokenVersion(version + 1);
+                            return ResponseEntity.ok(jwtConfig.generateRecoveryToken(dto, JwtConfig.RECOVERY_EXCHANGE_TOKEN_VALIDITY));
+                        }
+                    }
+                }
             }
         } catch (JwtException | IllegalArgumentException exception) {
             // Respuesta común para cualquier enlace inválido, sin registrar su contenido.

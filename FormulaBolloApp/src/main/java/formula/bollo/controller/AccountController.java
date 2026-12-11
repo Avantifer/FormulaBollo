@@ -89,6 +89,15 @@ public class AccountController {
         @Override public String toString() { return "ConfirmationRequest[token=***]"; }
     }
 
+    @PostMapping(path = "/exchangeRecovery", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> exchangeRecovery(@RequestBody ExchangeRequest body) {
+        return accountService.exchangeRecoveryToken(body.token());
+    }
+
+    public record ExchangeRequest(String token) {
+        @Override public String toString() { return "ExchangeRequest[token=***]"; }
+    }
+
     @PostMapping(path = "/resendConfirmation", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> resendConfirmation(Principal principal, HttpServletRequest request) {
         return accountService.resendConfirmation(principal,

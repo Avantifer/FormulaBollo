@@ -35,6 +35,18 @@ class AccountControllerTest {
     private AccountService accountService;
 
     @Test
+    void exchangeRecoveryReturnsTheTokenAsTextAndRedactsTheRequest() {
+        var request = new AccountController.ExchangeRequest("original-token");
+        when(accountService.exchangeRecoveryToken("original-token")).thenReturn(ResponseEntity.ok("exchanged-token"));
+
+        var response = accountController.exchangeRecovery(request);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("exchanged-token", response.getBody());
+        assertEquals("ExchangeRequest[token=***]", request.toString());
+    }
+
+    @Test
     void changePasswordWithoutPasswordIsRejected() {
         AccountService service = new AccountService(accountRepository, accountMapper, null, null, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
                 java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),

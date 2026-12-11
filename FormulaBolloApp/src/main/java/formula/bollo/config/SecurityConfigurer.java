@@ -61,7 +61,7 @@ public class SecurityConfigurer {
                         .requestMatchers("/ws/**").permitAll()
                         // Públicos: entrar, registrarse, pedir el correo de recuperación y una consulta de solo lectura.
                         .requestMatchers(HttpMethod.POST, "/account/login", "/account/register",
-                                "/account/recoverPassword", "/account/confirmEmail", "/results/totalPerSpecificDrivers/**")
+                                "/account/recoverPassword", "/account/confirmEmail", "/account/exchangeRecovery", "/results/totalPerSpecificDrivers/**")
                         .permitAll()
                         // Con sesión (o con el token del correo de recuperación); el controlador comprueba que sea el propio usuario.
                         .requestMatchers(HttpMethod.POST, "/account/changePassword", "/fantasy/saveFantasyElection")

@@ -74,6 +74,10 @@ export class AccountApiService {
     return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/confirmEmail`, { token }, { responseType: 'text' });
   }
 
+  exchangeRecoveryToken(token: string): Observable<string> {
+    return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/exchangeRecovery`, { token }, { responseType: 'text' });
+  }
+
   resendConfirmation(token: string): Observable<string> {
     const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
     return this.httpClient.post(`${environment.apiUrl}${this.endpoint}/resendConfirmation`, null, { headers, responseType: 'text' });

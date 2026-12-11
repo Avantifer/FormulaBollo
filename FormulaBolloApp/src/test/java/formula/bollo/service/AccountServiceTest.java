@@ -91,6 +91,23 @@ class AccountServiceTest {
     }
 
     @Test
+    void losingRecoveryExchangeReturnsBadRequestWithoutIssuingAToken() {
+        account = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
+        when(jwtConfig.extractUsername("recovery-link")).thenReturn("ana");
+        when(jwtConfig.extractExpiration("recovery-link")).thenReturn(new java.util.Date(System.currentTimeMillis() + 60000));
+        when(jwtConfig.extractClaim(eq("recovery-link"), any())).thenReturn("recovery");
+        when(accountRepository.findByUsername("ana")).thenReturn(java.util.List.of(account));
+        when(jwtConfig.validateToken(eq("recovery-link"), any())).thenReturn(true);
+        when(accountRepository.incrementTokenVersionIfCurrent("ana", 0)).thenReturn(0);
+
+        var response = accountService.exchangeRecoveryToken("recovery-link");
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("El enlace no es válido o ha caducado", response.getBody());
+        org.mockito.Mockito.verify(jwtConfig, org.mockito.Mockito.never()).generateRecoveryToken(any(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
     @ExtendWith(OutputCaptureExtension.class)
     void rejectedConfirmationLogsOnlyTheAccountId(CapturedOutput output) {
         account = new Account(179L, "ana", "hash", 0, "private@example.com", false, null, 0, 0);
