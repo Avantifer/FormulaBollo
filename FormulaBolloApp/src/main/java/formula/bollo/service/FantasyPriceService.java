@@ -279,7 +279,7 @@ public class FantasyPriceService {
     public List<Driver> missingDriverPrices(int raceId) {
         Race race = raceService.requireCurrentSeasonRace(raceId);
         List<Driver> drivers = resultRepository.findByRaceId(raceId).stream()
-                .filter(result -> result.getPosition() != null).map(Result::getDriver)
+                .map(Result::getDriver).distinct()
                 .sorted(Comparator.comparing(Driver::getId)).toList();
         return missingDriverPrices(drivers, pricesByDriver(race, drivers));
     }

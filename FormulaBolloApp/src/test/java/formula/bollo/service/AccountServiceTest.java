@@ -96,6 +96,8 @@ class AccountServiceTest {
         when(jwtConfig.extractUsername("recovery-link")).thenReturn("ana");
         when(jwtConfig.extractExpiration("recovery-link")).thenReturn(new java.util.Date(System.currentTimeMillis() + 60000));
         when(jwtConfig.extractClaim(eq("recovery-link"), any())).thenReturn("recovery");
+        when(jwtConfig.extractAllClaims("recovery-link"))
+                .thenReturn(io.jsonwebtoken.Jwts.claims().add("purpose", "recovery").build());
         when(accountRepository.findByUsername("ana")).thenReturn(java.util.List.of(account));
         when(jwtConfig.validateToken(eq("recovery-link"), any())).thenReturn(true);
         when(accountRepository.incrementTokenVersionIfCurrent("ana", 0)).thenReturn(0);

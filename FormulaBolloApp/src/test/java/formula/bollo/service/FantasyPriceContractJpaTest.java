@@ -163,13 +163,14 @@ class FantasyPriceContractJpaTest {
     }
 
     @Test
-    void missingDriverPricesOnlyIncludesClassifiedDriversWithoutEffectivePrice() {
+    void missingDriverPricesIncludesAllResultDriversWithoutEffectivePrice() {
         removeClassifiedPrices();
         distractors();
         driverPrices.deleteAll(driverPrices.findByDriverId(bea.getId().intValue()));
-        persist(new Result(null, race, persist(new Driver(null, "Unpriced DNF", 9, "", season, team)), null, 0, 0));
+        Driver unclassified = persist(new Driver(null, "Unpriced DNF", 9, "", season, team));
+        persist(new Result(null, race, unclassified, null, 0, 0));
         assertThat(priceService.missingDriverPrices(race.getId().intValue()))
-                .extracting(Driver::getId).containsExactly(ana.getId(), bea.getId());
+                .extracting(Driver::getId).containsExactly(ana.getId(), bea.getId(), unclassified.getId());
     }
 
     @ParameterizedTest
