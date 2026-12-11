@@ -231,7 +231,8 @@ public class AccountService {
         try {
             String username = jwtConfig.extractUsername(token);
             if (username != null && !username.isBlank() && jwtConfig.extractExpiration(token) != null
-                    && "recovery".equals(jwtConfig.extractClaim(token, claims -> claims.get("purpose", String.class)))) {
+                    && "recovery".equals(jwtConfig.extractClaim(token, claims -> claims.get("purpose", String.class)))
+                    && !jwtConfig.extractAllClaims(token).containsKey("exchanged")) {
                 List<Account> accounts = accountRepository.findByUsername(username);
                 if (!accounts.isEmpty() && accounts.getFirst().getDeletedAt() == null) {
                     Account account = accounts.getFirst();

@@ -126,6 +126,8 @@ public class JwtConfig implements Serializable {
                 .claim("userId", accountDTO.getId())
                 .claim("admin", accountDTO.getAdmin())
                 .claim("purpose", purpose)
+                .claim("exchanged", "recovery".equals(purpose)
+                        && validityMinutes == RECOVERY_EXCHANGE_TOKEN_VALIDITY ? true : null)
                 .claim("tv", "session".equals(purpose) || "recovery".equals(purpose) ? accountDTO.getTokenVersion() : null)
                 .claim("credentialFingerprint", credentialFingerprint(accountDTO.getPassword()))
                 .issuedAt(Date.from(issuedAt))

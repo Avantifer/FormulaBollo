@@ -141,6 +141,29 @@ class JwtHttpSecurityTest {
     String confirmation(Account account) { return jwt.generateConfirmationToken(mapper.accountToAccountDTO(account)); }
 
     @Test
+    void exchangedRecoveryTokenCannotBeExchangedAgainOrChangeTokenVersion() throws Exception {
+        String exchanged = mvc.perform(route("POST", "/account/exchangeRecovery")
+                .content("{\"token\":\"" + recovery(user) + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        int version = user.getTokenVersion();
+
+        var response = mvc.perform(route("POST", "/account/exchangeRecovery")
+                .content("{\"token\":\"" + exchanged + "\"}"))
+                .andReturn().getResponse();
+
+        assertAll(
+                () -> assertEquals(400, response.getStatus()),
+                () -> assertEquals("El enlace no es válido o ha caducado",
+                        response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8)),
+                () -> assertEquals(version, user.getTokenVersion()),
+                () -> verify(repository, times(1)).incrementTokenVersionIfCurrent(anyString(), anyInt()),
+                () -> verify(repository, never()).incrementTokenVersion(anyString()));
+        mvc.perform(change(exchanged).content("{\"password\":\"new-password\"}"))
+                .andExpect(status().isOk());
+        assertTrue(encoder.matches("new-password", user.getPassword()));
+    }
+
+    @Test
     void recoveryExchangeRevokesTheLinkAndSessionAndAllowsOnePasswordChange() throws Exception {
         String original = recovery(user);
         String session = session(user);

@@ -734,6 +734,32 @@ class RaceCloseHttpTest {
         }
     }
 
+    @Test
+    void closedFantasySkipsCalculationWhenUnclassifiedDriverHasNoPrice() throws Exception {
+        fresh.executeWithoutResult(tx -> jdbc.update("delete from fantasy_price_driver where driver_id=?", bea.getId()));
+        CloseBody request = body();
+        request.results().getLast().setPosition(null);
+        var before = snapshot();
+
+        var response = close(request).getResponse();
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(
+                "Carrera cerrada correctamente. Fantasy no calculado: faltan precios de Bea. "
+                + "Reabre y cierra la carrera tras fijar los precios para calcularlo.");
+        fresh.executeWithoutResult(tx -> {
+            assertThat(em.find(Race.class, race.getId()).getFinished()).isEqualTo(1);
+            assertThat(resultRows.findByRaceId(race.getId().intValue()))
+                    .filteredOn(row -> row.getDriver().getId().equals(bea.getId()))
+                    .singleElement().extracting(Result::getPosition).isNull();
+        });
+        for (String table : List.of("fantasy_points_driver", "fantasy_points_team", "fantasy_price_driver", "fantasy_price_team")) {
+            assertThat(snapshot().get(table)).as(table).isEqualTo(before.get(table));
+        }
+        verify(fantasy, never()).saveDriverTeamPoints(anyInt());
+        verify(fantasyPrices, never()).saveDriverTeamPrices(anyInt());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void closedFantasyPublishesResultsWithoutPricesAndCanBeRecalculated(boolean allMissing) throws Exception {
