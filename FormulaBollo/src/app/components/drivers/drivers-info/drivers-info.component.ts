@@ -6,7 +6,7 @@ import { SelectSeasonsComponent } from "../../../../shared/components/select-sea
 import { Season } from '../../../../shared/models/season';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
-import { catchError, distinctUntilChanged, map, repeat, Subject, Subscription, takeUntil } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, map, repeat, Subject, Subscription, takeUntil } from 'rxjs';
 import { DriverInfo } from '../../../../shared/models/driverInfo';
 import { ERROR_DRIVER_INFO_FETCH } from '../../../constants';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
@@ -114,6 +114,10 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
     if (seasonNumber !== 0) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.resultApiService.getAllDriverPoints(seasonNumber)).pipe(
         catchError(error => {
+          if (this.standingsError()) {
+            console.error(error);
+            return EMPTY;
+          }
           this.standingsError.set(true);
           if (!this.loadError()) this.loadError.set('No se pudo cargar el puesto en el campeonato');
           return this.utilsService.handleError<DriverPoints[]>('No se pudo cargar el puesto en el campeonato', error);

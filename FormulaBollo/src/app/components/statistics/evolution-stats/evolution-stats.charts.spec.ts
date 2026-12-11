@@ -14,6 +14,14 @@ describe('Evolution points chart', () => {
     datasetIndex, dataIndex, raw: all[datasetIndex].cumulative[dataIndex], dataset: { label: all[datasetIndex].name }
   } as TooltipItem<'line'>);
 
+  it('uses 12px chart text and final labels', () => {
+    const options = chart().options;
+    expect(options.font?.size).toBe(12);
+    expect(options.plugins!.datalabels!.font).toEqual({ size: 12, lineHeight: 1 });
+    expect(options.scales!['x']!.ticks!.font).toEqual({ size: 12 });
+    expect(options.scales!['y']!.ticks!.font).toEqual({ size: 12 });
+  });
+
   it('uses the server countback order for equal-point leaders and the final legend, independently of selection order', () => {
     const serverOrder: EvolutionSeries[] = [
       { ...all[0], name: 'Zulu', cumulative: [25, 50] },

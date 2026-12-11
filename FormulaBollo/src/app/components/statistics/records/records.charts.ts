@@ -17,7 +17,7 @@ export function buildRecordsChart(progress: StatisticsRecords['victoryProgress']
   const right = Math.min(mobile ? 125 : 250, Math.max(96, ...series.map(entry => entry.driver.name.length * 6.5 + 32)));
   const labelLength = Math.max(8, Math.floor((right - 24) / 6.5));
   const labels = series.map(entry => entry.driver.name.match(new RegExp('.{1,' + labelLength + '}(?:\\s|$)|.{1,' + labelLength + '}', 'g'))!.map(line => line.trim()));
-  const spacing = Math.max(26, ...labels.map(lines => (lines.length + 1) * 12 + 4));
+  const spacing = Math.max(26, ...labels.map(lines => (lines.length + 1) * 12 * 1.1 + 4));
   const placement = (context: Context) => {
     const natural = finals.map(value => context.chart.scales['y'].getPixelForValue(value));
     const placed = endLabelPlacement(natural.map(value => value * 13 / spacing));
@@ -54,7 +54,7 @@ export function buildRecordsChart(progress: StatisticsRecords['victoryProgress']
       ctx.save();
       ctx.strokeStyle = palette.rule;
       ctx.fillStyle = palette.soft;
-      ctx.font = '11px Geist Variable, sans-serif';
+      ctx.font = '12px Geist Variable, sans-serif';
       ctx.textAlign = 'center';
       bands.forEach(band => {
         const start = scales['x'].getPixelForValue(band.start);
@@ -96,12 +96,12 @@ export function buildRecordsChart(progress: StatisticsRecords['victoryProgress']
     responsive: true, maintainAspectRatio: false, animation: false, color: palette.ink,
     interaction: { mode: 'index', intersect: false },
     layout: { padding: { right, top: Math.max(38, spacing / 2), bottom: 8 } },
-    font: { family: 'Geist Variable, sans-serif', size: 11 },
+    font: { family: 'Geist Variable, sans-serif', size: 12 },
     plugins: {
       legend: { display: false },
       datalabels: {
         display: context => context.dataIndex === last[context.datasetIndex],
-        color: palette.ink, anchor: 'center', padding: 0, font: { size: 11, lineHeight: 1.1 },
+        color: palette.ink, anchor: 'center', padding: 0, font: { size: 12, lineHeight: 1.1 },
         formatter: (_value: number, context: Context) => [...labels[context.datasetIndex], recordValue(finals[context.datasetIndex])]
       },
       tooltip: {

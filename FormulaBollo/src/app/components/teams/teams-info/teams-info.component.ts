@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, OnInit, O
 import { NgTemplateOutlet } from '@angular/common';
 import { RaceDatePipe } from '../../../../shared/pipes/raceDate.pipe';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { catchError, distinctUntilChanged, map, of, repeat, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, map, of, repeat, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { SelectSeasonsComponent } from '../../../../shared/components/select-seasons/select-seasons.component';
 import { Season } from '../../../../shared/models/season';
 import { TeamInfo } from '../../../../shared/models/teamInfo';
@@ -142,6 +142,10 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
     if (seasonNumber) {
       this.standingsSubscription = this.cache.refreshOnPublish(() => this.teamApiService.getllTeamsWithDrivers(seasonNumber)).pipe(
         catchError(error => {
+          if (this.standingsError()) {
+            console.error(error);
+            return EMPTY;
+          }
           this.standingsError.set(true);
           if (!this.loadError()) this.loadError.set('No se pudo cargar el puesto en el campeonato');
           return this.utilsService.handleError<TeamWithDrivers[]>('No se pudo cargar el puesto en el campeonato', error);
