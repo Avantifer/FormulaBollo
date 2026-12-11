@@ -157,6 +157,23 @@ class FantasyPriceContractJpaTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"stored", "calendar", "date-tie", "target-date-tie", "previous-season", "skip-empty-season"})
+    void missingDriverPricesUsesEffectiveHistory(String history) {
+        history(history);
+        assertThat(priceService.missingDriverPrices(race.getId().intValue())).isEmpty();
+    }
+
+    @Test
+    void missingDriverPricesOnlyIncludesClassifiedDriversWithoutEffectivePrice() {
+        removeClassifiedPrices();
+        distractors();
+        driverPrices.deleteAll(driverPrices.findByDriverId(bea.getId().intValue()));
+        persist(new Result(null, race, persist(new Driver(null, "Unpriced DNF", 9, "", season, team)), null, 0, 0));
+        assertThat(priceService.missingDriverPrices(race.getId().intValue()))
+                .extracting(Driver::getId).containsExactly(ana.getId(), bea.getId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stored", "calendar", "date-tie", "target-date-tie", "previous-season", "skip-empty-season"})
     void pricesUseEffectiveDriverPrice(String history) throws Exception {
         history(history);
         points();
