@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -129,7 +130,7 @@ class TeamInfoBatchQueriesTest {
         Result second = persist(new Result(null, race, entrants.get(1), persist(new Position(null, 3, 15)), 0, 0));
 
         assertCard(List.of(team), 1, 1, 2, 41, 1, 1, 2, 2d,
-                List.of(cardResult(race, List.of(second, first), 41, 1, 1)));
+                List.of(cardResult(race, List.of(first, second), 41, 1, 1)));
     }
 
     @Test
@@ -147,7 +148,9 @@ class TeamInfoBatchQueriesTest {
                     rows.addFirst(persist(new Result(null, race, driver, position, 0, 0)));
                 if (team == newer || number >= 2) {
                     List<Result> included = team == older && number == 2 ? rows.subList(0, 3) : rows;
-                    expected.addFirst(cardResult(race, included, included.size() * 15, 0, 0));
+                    List<Result> ordered = included.stream()
+                            .sorted(Comparator.comparing(result -> result.getDriver().getId())).toList();
+                    expected.addFirst(cardResult(race, ordered, included.size() * 15, 0, 0));
                 }
             }
         }
@@ -174,7 +177,7 @@ class TeamInfoBatchQueriesTest {
         Result retired = persist(new Result(null, race, entrants.get(1), null, 0, 0));
 
         assertCard(List.of(team), 1, 1, 1, 26, 1, 1, 1, 1d,
-                List.of(cardResult(race, List.of(retired, finished), 26, 1, 1)));
+                List.of(cardResult(race, List.of(finished, retired), 26, 1, 1)));
     }
 
     private Team cardTeam(int number, int driverCount) {

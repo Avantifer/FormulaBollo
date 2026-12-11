@@ -278,9 +278,7 @@ public class ResultService {
         }
 
         List<ResultTeamDTO> teamPointsList = new ArrayList<>(teamPointsMap.values());
-        teamPointsList.forEach(team -> team.getResults().sort(
-                Comparator.comparingInt((ResultDTO result) -> ResultPoints.calculate(result)).reversed()
-                        .thenComparing(result -> result.getDriver().getId())));
+        teamPointsList.forEach(team -> team.getResults().sort(ResultPoints.BY_POINTS_DESC_THEN_DRIVER_ID));
         teamPointsList.sort(Comparator.comparingInt(ResultTeamDTO::getTotalPoints).reversed());
 
         return teamPointsList;
