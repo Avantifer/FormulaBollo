@@ -1,10 +1,16 @@
 package formula.bollo.utils;
 
+import java.util.Comparator;
+
 import formula.bollo.entity.Result;
 import formula.bollo.entity.Sprint;
 import formula.bollo.model.ResultDTO;
 
 public final class ResultPoints {
+    public static final Comparator<ResultDTO> BY_POINTS_DESC_THEN_DRIVER_ID = Comparator
+            .comparingInt((ResultDTO result) -> calculate(result)).reversed()
+            .thenComparing(result -> result.getDriver().getId());
+
     private ResultPoints() { }
 
     public static int calculate(Sprint sprint) {

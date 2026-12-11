@@ -299,6 +299,7 @@ public class TeamService {
                                     ResultTeamDTO dto = new ResultTeamDTO();
                                     RaceDTO race = groupedResults.get(0).getRace();
 
+                                    groupedResults.sort(ResultPoints.BY_POINTS_DESC_THEN_DRIVER_ID);
                                     dto.setResults(groupedResults);
                                     dto.setRace(race);
                                     dto.setTotalPoints(

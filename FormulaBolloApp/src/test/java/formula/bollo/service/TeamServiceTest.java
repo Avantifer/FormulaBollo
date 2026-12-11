@@ -158,6 +158,51 @@ class TeamServiceTest {
                 .anyMatch(result -> result.getPosition() == null));
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1 })
+    void teamProfileOrdersRaceRowsLikeRaceResultsIncludingRetirements(int retirementFastlap) {
+        BatchFixture fixture = new BatchFixture();
+        Team team = fixture.teams.getFirst();
+        List<Driver> drivers = List.copyOf(fixture.drivers.subList(0, 3));
+        fixture.drivers.clear();
+        fixture.drivers.addAll(drivers);
+        fixture.results.clear();
+        fixture.sprints.clear();
+        Race latest = new Race(68L, "Latest", "", "", LocalDateTime.of(2026, 2, 1, 0, 0),
+                team.getSeason(), 1);
+        Race older = new Race(99L, "Older", "", "", latest.getDateStart().minusDays(1),
+                team.getSeason(), 1);
+        for (Race race : List.of(older, latest)) {
+            long baseId = race.getId() * 10;
+            fixture.results.addAll(List.of(
+                    new Result(baseId + 1, race, drivers.get(0), null, retirementFastlap, 0),
+                    new Result(baseId + 3, race, drivers.get(1), null, 0, 0),
+                    new Result(baseId + 2, race, drivers.get(2), new Position(1L, 1, 25), 0, 1)));
+        }
+        fixture.sprints.add(new Sprint(1L, latest, drivers.get(1), new SprintPosition(1L, 1, 8)));
+        ResultMapper mapper = Mappers.getMapper(ResultMapper.class);
+        ResultService raceResults = new ResultService(fixture.resultsRepository, fixture.sprintsRepository,
+                mapper, Mappers.getMapper(DriverMapper.class), mock(RaceRepository.class),
+                fixture.driversRepository, mock(PositionRepository.class));
+
+        TeamInfoDTO profile = fixture.service.getAllInfoTeam(List.of(team));
+
+        assertEquals(58 + 2 * retirementFastlap, profile.getTotalPoints());
+        assertEquals(List.of(68L, 99L), profile.getLast5Results().stream()
+                .map(result -> result.getRace().getId()).toList());
+        for (ResultTeamDTO race : profile.getLast5Results()) {
+            ResultTeamDTO expected = raceResults.orderResultsByPointsByTeams(mapper.convertResultsToResultsDTO(
+                    fixture.results.stream().filter(result -> result.getRace().getId().equals(race.getRace().getId()))
+                            .toList())).getFirst();
+            assertEquals(List.of(3L, 1L, 2L), race.getResults().stream()
+                    .map(result -> result.getDriver().getId()).toList());
+            assertEquals(25 + retirementFastlap, race.getTotalPoints());
+            assertEquals(retirementFastlap, race.getHasFastLap());
+            assertEquals(1, race.getHasPole());
+            assertEquals(expected, race);
+        }
+    }
+
     /** Real calculators and mappers; only database access is mocked. */
     private static class BatchFixture {
         final DriverRepository driversRepository = mock(DriverRepository.class);
