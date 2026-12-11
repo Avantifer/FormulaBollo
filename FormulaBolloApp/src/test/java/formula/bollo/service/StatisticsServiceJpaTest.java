@@ -643,7 +643,7 @@ class StatisticsServiceJpaTest {
             when(prices.saveDriverTeamPrices(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
             var fantasyPoints = mock(FantasyPointsService.class);
             when(fantasyPoints.saveDriverTeamPoints(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
-            var close = new RaceCloseService(cachedResults, raceWriter, fantasyPoints, prices, em, versions);
+            var close = new RaceCloseService(cachedResults, raceWriter, fantasyPoints, prices, em, versions, false);
             var initial = cachedResults.getTotalResultsPerDriver(3, null);
             var initialOverview = cachedStats.getOverview(3);
             var initialRecords = cachedStats.getRecords();

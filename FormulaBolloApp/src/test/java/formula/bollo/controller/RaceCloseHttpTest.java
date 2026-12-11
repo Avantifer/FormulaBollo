@@ -32,6 +32,7 @@ import org.springframework.http.*;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -55,7 +56,8 @@ import tools.jackson.databind.json.JsonMapper;
     "spring.datasource.password=", "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
     "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never",
     "spring.jpa.open-in-view=false", "jwt.secret=race-close-http-test-secret-at-least-32-bytes",
-    "spring.mail.host=localhost", "spring.mail.username=race-test@example.com"
+    "spring.mail.host=localhost", "spring.mail.username=race-test@example.com",
+    "fantasy.election.enabled=false"
 })
 @AutoConfigureMockMvc(addFilters = false)
 @Execution(ExecutionMode.SAME_THREAD)
@@ -67,6 +69,7 @@ class RaceCloseHttpTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager manager;
     @Autowired CacheManager caches;
+    @Autowired RaceCloseService closeService;
     @MockitoSpyBean ResultService results;
     @MockitoSpyBean RaceService races;
     @MockitoSpyBean FantasyPointsService fantasy;
@@ -541,7 +544,9 @@ class RaceCloseHttpTest {
         assertAll(
                 () -> assertThat(response.getResponse().getStatus()).isEqualTo(200),
                 () -> assertThat(response.getResponse().getContentType()).startsWith("text/plain"),
-                () -> assertThat(response.getResponse().getContentAsString()).isNotBlank(),
+                () -> assertThat(response.getResponse().getContentAsString()).isEqualTo(
+                        "Carrera cerrada correctamente. Precios guardados correctamente. Se han conservado 0 precios manuales."),
+                () -> assertThat(response.getResponse().getHeader("X-Results-Version")).isNotBlank(),
                 () -> assertThat(withoutGeneratedIds(snapshot())).isEqualTo(expected),
                 () -> fresh.executeWithoutResult(tx -> {
                     assertThat(em.find(Position.class, winner.getId()).getPoints()).isEqualTo(25);
@@ -721,7 +726,63 @@ class RaceCloseHttpTest {
     @Test
     void missingDriverPriceRollsBackResultsAndFinishedRace() throws Exception {
         fresh.executeWithoutResult(tx -> jdbc.update("delete from fantasy_price_driver where driver_id=?", bea.getId()));
-        assertFailure(body(), 422, "Faltan precios para Bea en la carrera GP");
+        ReflectionTestUtils.setField(closeService, "electionEnabled", true);
+        try {
+            assertFailure(body(), 422, "Faltan precios para Bea en la carrera GP");
+        } finally {
+            ReflectionTestUtils.setField(closeService, "electionEnabled", false);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void closedFantasyPublishesResultsWithoutPricesAndCanBeRecalculated(boolean allMissing) throws Exception {
+        fresh.executeWithoutResult(tx -> {
+            jdbc.update("delete from fantasy_points_driver");
+            jdbc.update("delete from fantasy_points_team");
+            jdbc.update("delete from fantasy_price_team");
+            jdbc.update("delete from fantasy_price_driver");
+            if (!allMissing) persist(new FantasyPriceDriver(null, ana,
+                    em.find(Race.class, race.getId()), 25_000_000));
+        });
+        var before = snapshot();
+        var response = close(body()).getResponse();
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(200),
+                () -> assertThat(response.getContentType()).startsWith("text/plain"),
+                () -> assertThat(response.getHeader("X-Results-Version")).isNotBlank(),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(
+                        "Carrera cerrada correctamente. Fantasy no calculado: faltan precios de "
+                        + (allMissing ? "Ana, Bea" : "Bea")
+                        + ". Reabre y cierra la carrera tras fijar los precios para calcularlo."),
+                () -> fresh.executeWithoutResult(tx -> {
+                    assertThat(em.find(Race.class, race.getId()).getFinished()).isEqualTo(1);
+                    assertThat(jdbc.queryForObject("select pole from result where driver_id=?", Integer.class, ana.getId())).isEqualTo(1);
+                    assertThat(jdbc.queryForObject("select position_id from result where driver_id=?", Long.class, ana.getId())).isEqualTo(winner.getId());
+                    assertThat(jdbc.queryForObject("select count(*) from result where race_id=?", Integer.class, race.getId())).isEqualTo(2);
+                }),
+                () -> List.of("fantasy_points_driver", "fantasy_points_team", "fantasy_price_driver", "fantasy_price_team")
+                        .forEach(table -> assertThat(snapshot().get(table)).as(table).isEqualTo(before.get(table))));
+
+        assertThat(deleteResults(race.getId()).getResponse().getStatus()).isEqualTo(200);
+        fresh.executeWithoutResult(tx -> {
+            assertThat(em.find(Race.class, race.getId()).getFinished()).isZero();
+            assertThat(resultRows.findByRaceId(race.getId().intValue())).isEmpty();
+        });
+        fantasyPrices.saveAdminPrices(race.getId().intValue(), new AdminPricesDTO.Update(
+                List.of(new AdminPricesDTO.Price(ana.getId(), java.math.BigDecimal.valueOf(25_000_000)),
+                        new AdminPricesDTO.Price(bea.getId(), java.math.BigDecimal.valueOf(25_000_000))), List.of()));
+        var recalculated = close(body()).getResponse();
+        assertThat(recalculated.getStatus()).isEqualTo(200);
+        assertThat(recalculated.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(
+                "Carrera cerrada correctamente. Precios guardados correctamente. Se han conservado 0 precios manuales.");
+        fresh.executeWithoutResult(tx -> {
+            assertThat(em.find(Race.class, race.getId()).getFinished()).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from fantasy_points_driver where race_id=?", Integer.class, race.getId())).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from fantasy_points_team where race_id=?", Integer.class, race.getId())).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from fantasy_price_driver where race_id=?", Integer.class, next.getId())).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from fantasy_price_team where race_id=?", Integer.class, next.getId())).isEqualTo(1);
+        });
     }
 
     @ParameterizedTest

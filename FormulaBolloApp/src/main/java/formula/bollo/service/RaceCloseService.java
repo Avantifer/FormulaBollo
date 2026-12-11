@@ -1,5 +1,9 @@
 package formula.bollo.service;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -9,6 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Race;
+import formula.bollo.entity.Driver;
 import formula.bollo.entity.Season;
 import formula.bollo.model.RaceCloseDTO;
 import formula.bollo.model.RaceDTO;
@@ -28,15 +33,18 @@ public class RaceCloseService {
     private final FantasyPriceService fantasyPriceService;
     private final EntityManager entityManager;
     private final ResultsVersionService versions;
+    private final boolean electionEnabled;
 
     public RaceCloseService(ResultService resultService, RaceService raceService, FantasyPointsService fantasyPointsService,
-            FantasyPriceService fantasyPriceService, EntityManager entityManager, ResultsVersionService versions) {
+            FantasyPriceService fantasyPriceService, EntityManager entityManager, ResultsVersionService versions,
+            @Value("${fantasy.election.enabled:false}") boolean electionEnabled) {
         this.resultService = resultService;
         this.raceService = raceService;
         this.fantasyPointsService = fantasyPointsService;
         this.fantasyPriceService = fantasyPriceService;
         this.entityManager = entityManager;
         this.versions = versions;
+        this.electionEnabled = electionEnabled;
     }
 
     @Transactional
@@ -58,12 +66,22 @@ public class RaceCloseService {
         race.setFinished(1);
         storedRace.setFinished(1);
         completeStep(raceService.saveRace(race));
-        completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue()));
-        ResponseEntity<String> prices = fantasyPriceService.saveDriverTeamPrices(race.getId().intValue());
-        completeStep(prices);
+        List<Driver> missing = electionEnabled ? List.of() : fantasyPriceService.missingDriverPrices(race.getId().intValue());
+        String fantasyMessage;
+        if (missing.isEmpty()) {
+            completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue()));
+            ResponseEntity<String> prices = fantasyPriceService.saveDriverTeamPrices(race.getId().intValue());
+            completeStep(prices);
+            fantasyMessage = prices.getBody();
+        } else {
+            log.warn("Fantasy no calculado: raceId={}, driverIds={}", race.getId(), missing.stream().map(Driver::getId).toList());
+            fantasyMessage = "Fantasy no calculado: faltan precios de "
+                    + missing.stream().map(Driver::getName).collect(Collectors.joining(", "))
+                    + ". Reabre y cierra la carrera tras fijar los precios para calcularlo.";
+        }
         ResponseEntity<String> response = ResponseEntity.ok().headers(Constants.HEADERS_TEXT_PLAIN)
                 .header(ResultsVersion.HEADER, versions.current(race.getId().intValue(), false))
-                .body("Carrera cerrada correctamente. " + prices.getBody());
+                .body("Carrera cerrada correctamente. " + fantasyMessage);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             Long raceId = race.getId();
             int resultCount = request.results().size();

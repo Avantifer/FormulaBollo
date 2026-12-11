@@ -263,6 +263,10 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   `POST /fantasy/saveDriverTeamPrices` y `PUT /results/save`. Se conservan `PUT /races/save`, `PUT /sprints/save`,
   `PUT /penalties/save` y `POST /cache/update` (este último, manual, por decisión D9). El frontend no las usaba.
 - El paso de precios del cierre (antes `POST /fantasy/saveDriverTeamPrices`) busca la carrera siguiente por fecha dentro de la temporada, no como `raceId + 1`.
+- Con Fantasy cerrado (`FANTASY_ELECTION_ENABLED` sin activar), `PUT /races/close` ya no falla si falta algún precio:
+  guarda resultados y carrera, no calcula puntos ni precios Fantasy de esa carrera y lo avisa en la respuesta. Para
+  calcularlos, fija los precios en `/admin/prices` y reabre y vuelve a cerrar la carrera. Con Fantasy abierto sigue
+  el `422` y la reversión completa.
   Tras la última carrera responde 200 «Era la última carrera de la temporada…» (antes 404); 404 solo si la carrera no
   existe. Los precios de la carrera 31 que ya estaban guardados no coinciden con los que se regeneran desde la 30 (ni
   siquiera con el código anterior): vienen de datos editados después de calcularlos. No se ha tocado ningún dato.

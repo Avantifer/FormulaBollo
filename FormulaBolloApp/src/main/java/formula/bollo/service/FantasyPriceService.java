@@ -275,8 +275,21 @@ public class FantasyPriceService {
         return effective;
     }
 
+    @Transactional(readOnly = true)
+    public List<Driver> missingDriverPrices(int raceId) {
+        Race race = raceService.requireCurrentSeasonRace(raceId);
+        List<Driver> drivers = resultRepository.findByRaceId(raceId).stream()
+                .filter(result -> result.getPosition() != null).map(Result::getDriver)
+                .sorted(Comparator.comparing(Driver::getId)).toList();
+        return missingDriverPrices(drivers, pricesByDriver(race, drivers));
+    }
+
+    private List<Driver> missingDriverPrices(List<Driver> drivers, Map<Long, FantasyPriceDriver> prices) {
+        return drivers.stream().filter(driver -> !prices.containsKey(driver.getId())).distinct().toList();
+    }
+
     public void requireDriverPrices(Race race, List<Driver> drivers, Map<Long, FantasyPriceDriver> prices) {
-        List<Driver> missing = drivers.stream().filter(driver -> !prices.containsKey(driver.getId())).distinct().toList();
+        List<Driver> missing = missingDriverPrices(drivers, prices);
         if (missing.isEmpty()) return;
         log.error("Missing Fantasy prices race={} driverIds={}", race.getId(), missing.stream().map(Driver::getId).toList());
         throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,

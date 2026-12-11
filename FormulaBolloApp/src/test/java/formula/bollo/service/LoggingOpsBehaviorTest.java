@@ -304,6 +304,25 @@ class LoggingOpsBehaviorTest {
                 });
     }
 
+    @Test
+    void closingWithoutFantasyWarnsWithRaceAndMissingDriverIdsOnly() {
+        var service = closeService(200);
+        var prices = (FantasyPriceService) ReflectionTestUtils.getField(service, "fantasyPriceService");
+        var driver = new formula.bollo.entity.Driver();
+        driver.setId(8601L);
+        driver.setName(USERNAME);
+        when(prices.missingDriverPrices(7341)).thenReturn(List.of(driver));
+
+        closeTransaction().executeWithoutResult(tx ->
+                assertEquals(200, service.closeRace(closeRequest(), "version").getStatusCode().value()));
+
+        var warnings = events.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
+        assertEquals(1, warnings.size(), renderedLogs());
+        assertEquals("Fantasy no calculado: raceId=7341, driverIds=[8601]", warnings.getFirst().getFormattedMessage());
+        assertFalse(renderedLogs().contains(USERNAME), renderedLogs());
+        verify(prices, never()).saveDriverTeamPrices(7341);
+    }
+
     private RaceCloseDTO closeRequest() {
         RaceDTO race = race();
         var season = new SeasonDTO(1L, "Season", 1, "2042");
@@ -331,7 +350,7 @@ class LoggingOpsBehaviorTest {
         when(races.saveRace(any())).thenReturn(ResponseEntity.ok("saved"));
         when(points.saveDriverTeamPoints(7341)).thenReturn(ResponseEntity.ok("saved"));
         when(prices.saveDriverTeamPrices(7341)).thenReturn(ResponseEntity.status(priceStatus).body("prices"));
-        return new RaceCloseService(results, races, points, prices, entityManager, mock(ResultsVersionService.class));
+        return new RaceCloseService(results, races, points, prices, entityManager, mock(ResultsVersionService.class), false);
     }
 
     @Test
