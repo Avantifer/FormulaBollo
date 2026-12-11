@@ -61,21 +61,23 @@ describe('AccountApiService', () => {
       http.verify();
     });
   }
-  for (const operation of ['confirmEmail', 'resendConfirmation', 'me', 'deleteAccount', 'logout'] as const) {
+  for (const operation of ['confirmEmail', 'exchangeRecoveryToken', 'resendConfirmation', 'me', 'deleteAccount', 'logout'] as const) {
     it(`respeta el contrato de ${operation}`, () => {
       TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
       const http = TestBed.inject(HttpTestingController);
       const service = TestBed.inject(AccountApiService);
       const response = jasmine.createSpy('response');
       if (operation === 'confirmEmail') service.confirmEmail('email-token').subscribe(response);
+      if (operation === 'exchangeRecoveryToken') service.exchangeRecoveryToken('email-token').subscribe(response);
       if (operation === 'resendConfirmation') service.resendConfirmation('session-token').subscribe(response);
       if (operation === 'me') service.me('session-token').subscribe(response);
       if (operation === 'logout') service.logout('session-token').subscribe(response);
       if (operation === 'deleteAccount') service.deleteAccount('clave actual', 'session-token').subscribe(response);
-      const request = http.expectOne(`${environment.apiUrl}/account/${operation === 'deleteAccount' ? 'me' : operation}`);
+      const request = http.expectOne(`${environment.apiUrl}/account/${operation === 'deleteAccount' ? 'me' : operation === 'exchangeRecoveryToken' ? 'exchangeRecovery' : operation}`);
       expect(request.request.method).toBe(operation === 'me' ? 'GET' : operation === 'deleteAccount' ? 'DELETE' : 'POST');
-      expect(request.request.headers.get('Authorization')).toBe(operation === 'confirmEmail' ? null : 'Bearer session-token');
-      expect(request.request.body).toEqual(operation === 'confirmEmail' ? { token: 'email-token' } : operation === 'deleteAccount' ? { currentPassword: 'clave actual' } : null);
+      const publicTokenRequest = operation === 'confirmEmail' || operation === 'exchangeRecoveryToken';
+      expect(request.request.headers.get('Authorization')).toBe(publicTokenRequest ? null : 'Bearer session-token');
+      expect(request.request.body).toEqual(publicTokenRequest ? { token: 'email-token' } : operation === 'deleteAccount' ? { currentPassword: 'clave actual' } : null);
       expect(request.request.params.keys()).toEqual([]);
       expect(request.request.responseType).toBe(operation === 'me' ? 'json' : 'text');
       const body = operation === 'me' ? { username: 'ana', emailConfirmed: false } : 'ok';

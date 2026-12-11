@@ -29,6 +29,7 @@ public class JwtConfig implements Serializable {
     private static final long serialVersionUID = -2550185165626007488L;
     public static final int JWT_TOKEN_VALIDITY = 60 * 24 * 15; // La sesión caduca a los 15 días.
     public static final int RECOVERY_TOKEN_VALIDITY = 30; // minutes: el enlace del correo caduca pronto
+    public static final int RECOVERY_EXCHANGE_TOKEN_VALIDITY = 15; // minutes: el token canjeado solo vive en memoria
     public static final int DEVICE_TOKEN_VALIDITY = 90 * 24 * 60; // El dispositivo se recuerda durante 90 días.
     public static final String DEVICE_TOKEN_HEADER = "X-Device-Token";
 
@@ -64,7 +65,11 @@ public class JwtConfig implements Serializable {
     }
 
     public String generateRecoveryToken(AccountDTO accountDTO) {
-        return generateToken(accountDTO, RECOVERY_TOKEN_VALIDITY, "recovery");
+        return generateRecoveryToken(accountDTO, RECOVERY_TOKEN_VALIDITY);
+    }
+
+    public String generateRecoveryToken(AccountDTO accountDTO, int validityMinutes) {
+        return generateToken(accountDTO, validityMinutes, "recovery");
     }
 
     public String generateDeviceToken(AccountDTO accountDTO) {
@@ -121,7 +126,7 @@ public class JwtConfig implements Serializable {
                 .claim("userId", accountDTO.getId())
                 .claim("admin", accountDTO.getAdmin())
                 .claim("purpose", purpose)
-                .claim("tv", "session".equals(purpose) ? accountDTO.getTokenVersion() : null)
+                .claim("tv", "session".equals(purpose) || "recovery".equals(purpose) ? accountDTO.getTokenVersion() : null)
                 .claim("credentialFingerprint", credentialFingerprint(accountDTO.getPassword()))
                 .issuedAt(Date.from(issuedAt))
                 .expiration(expiration)
@@ -202,7 +207,7 @@ public class JwtConfig implements Serializable {
         String purpose = claims.get("purpose", String.class);
         return userDetails.getUsername().equals(claims.getSubject())
                 && ("session".equals(purpose) || "recovery".equals(purpose))
-                && (!"session".equals(purpose) || matchesTokenVersion(claims, userDetails))
+                && matchesTokenVersion(claims, userDetails)
                 && userDetails.getPassword() != null
                 && credentialFingerprint(userDetails.getPassword())
                         .equals(claims.get("credentialFingerprint", String.class))
@@ -210,10 +215,11 @@ public class JwtConfig implements Serializable {
     }
 
     private boolean matchesTokenVersion(Claims claims, UserDetails userDetails) {
-        // Sin una versión de la cuenta cargada no se puede validar una sesión.
+        // Sin una versión de la cuenta cargada no se puede validar una sesión o recuperación.
         if (!(userDetails instanceof AccountUserDetails account)) return false;
         Integer version = claims.get("tv", Integer.class);
-        // Los tokens anteriores al despliegue no llevan tv y pertenecen a la versión 0.
+        // Solo las sesiones antiguas sin tv pertenecen a la versión 0.
+        if (version == null && "recovery".equals(claims.get("purpose", String.class))) return false;
         return account.getTokenVersion() == (version == null ? 0 : version);
     }
 

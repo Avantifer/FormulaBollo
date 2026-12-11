@@ -127,6 +127,21 @@ class JwtConfigTest {
 
         assertEquals(1800000L, claims.getExpiration().getTime() - claims.getIssuedAt().getTime());
         assertEquals("recovery", claims.get("purpose", String.class));
+        assertEquals(0, claims.get("tv", Integer.class));
+    }
+
+    @Test
+    void recoveryRequiresTheCurrentAccountVersionIncludingVersionZero() {
+        configureSecret();
+        Account account = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
+        String token = jwt.generateRecoveryToken(account());
+        assertTrue(jwt.validateToken(token, new AccountUserDetails(account, java.util.List.of())));
+        var claims = new java.util.HashMap<String, Object>(jwt.extractAllClaims(token));
+        claims.remove("tv");
+        String legacy = io.jsonwebtoken.Jwts.builder().claims(claims).signWith(jwt.getKey()).compact();
+        assertFalse(jwt.validateToken(legacy, new AccountUserDetails(account, java.util.List.of())));
+        account.setTokenVersion(1);
+        assertFalse(jwt.validateToken(token, new AccountUserDetails(account, java.util.List.of())));
     }
 
     @Test

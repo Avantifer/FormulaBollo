@@ -24,6 +24,11 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     @Modifying
     @Transactional
+    @Query("UPDATE Account a SET a.tokenVersion = a.tokenVersion + 1 WHERE a.username = :username AND a.tokenVersion = :version")
+    int incrementTokenVersionIfCurrent(String username, int version);
+
+    @Modifying
+    @Transactional
     @Query("UPDATE Account a SET a.confirmationResends = a.confirmationResends + 1 "
             + "WHERE a.id = :id AND a.confirmationResends < 5 AND a.emailConfirmed = false AND a.deletedAt IS NULL")
     int claimConfirmationResend(Long id);

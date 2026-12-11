@@ -167,6 +167,10 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
 - Los tokens llevan un propósito (`session` o `recovery`) y una huella de la contraseña: el enlace de recuperación
   solo sirve para `POST /account/changePassword`, caduca a los 30 minutos y es de un solo uso; cambiar la
   contraseña cierra todas las sesiones anteriores.
+- El enlace del correo se canjea al abrirlo: el frontend llama a `POST /account/exchangeRecovery` con el token, quita
+  el token de la URL y guarda solo en memoria el token nuevo (15 minutos). El canje sube `token_version`: el enlace
+  original queda inservible y se cierran las sesiones abiertas de esa cuenta. Backend y frontend se despliegan
+  juntos; un frontend viejo contra el backend nuevo falla al cambiar la contraseña.
 - Las respuestas ya no incluyen `password`, `email` ni `admin` de las cuentas.
 - Los endpoints de guardado (`/results`, `/sprints`, `/races`, `/penalties`, puntos y precios de Fantasy) suben
   la versión de la caché de los clientes al terminar con éxito, y avisan por WebSocket a los navegadores

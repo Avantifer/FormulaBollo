@@ -122,6 +122,13 @@ class JwtHttpSecurityTest {
             accounts.forEach(account -> account.setTokenVersion(account.getTokenVersion() + 1));
             return accounts.size();
         });
+        when(repository.incrementTokenVersionIfCurrent(anyString(), anyInt())).thenAnswer(i -> {
+            List<Account> accounts = repository.findByUsername(i.getArgument(0));
+            if (accounts.isEmpty() || accounts.getFirst().getTokenVersion() != i.<Integer>getArgument(1)) return 0;
+            Account account = accounts.getFirst();
+            account.setTokenVersion(account.getTokenVersion() + 1);
+            return 1;
+        });
         when(raceClose.reopenRace(anyInt())).thenReturn(ResponseEntity.ok("ok"));
         when(fantasyElection.saveFantasyElection(any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
         when(raceClose.closeRace(any(), nullable(String.class))).thenReturn(ResponseEntity.ok("ok"));
@@ -134,12 +141,75 @@ class JwtHttpSecurityTest {
     String confirmation(Account account) { return jwt.generateConfirmationToken(mapper.accountToAccountDTO(account)); }
 
     @Test
+    void recoveryExchangeRevokesTheLinkAndSessionAndAllowsOnePasswordChange() throws Exception {
+        String original = recovery(user);
+        String session = session(user);
+        String exchanged = mvc.perform(route("POST", "/account/exchangeRecovery")
+                .content("{\"token\":\"" + original + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Claims claims = jwt.extractAllClaims(exchanged);
+        assertEquals("recovery", claims.get("purpose"));
+        assertEquals(1, claims.get("tv", Integer.class));
+        assertEquals(900000L, claims.getExpiration().getTime() - claims.getIssuedAt().getTime());
+        mvc.perform(change(original)).andExpect(status().isUnauthorized());
+        mvc.perform(route("POST", "/account/exchangeRecovery").content("{\"token\":\"" + original + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("El enlace no es válido o ha caducado"));
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + session))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(route("GET", "/account/me").header("Authorization", "Bearer " + exchanged))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(route("POST", "/account/logout").header("Authorization", "Bearer " + exchanged))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(change(exchanged).content("{\"password\":\"new-password\"}"))
+                .andExpect(status().isOk());
+        assertTrue(encoder.matches("new-password", user.getPassword()));
+        mvc.perform(change(exchanged)).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"malformed", "expired", "session", "confirm", "changedPassword", "deleted",
+            "unknown", "otherAccount", "signature", "version", "missingVersion", "missingSubject", "missingExpiration"})
+    void invalidRecoveryExchangeReturnsTheSameBadRequest(String invalid) throws Exception {
+        String token = recovery(user);
+        var claims = new HashMap<String, Object>(jwt.extractAllClaims(token));
+        switch (invalid) {
+            case "malformed" -> token = "invalid";
+            case "session" -> token = session(user);
+            case "confirm" -> token = confirmation(user);
+            case "changedPassword" -> user.setPassword(encoder.encode("changed"));
+            case "deleted" -> user.setDeletedAt(java.time.LocalDateTime.now());
+            case "unknown" -> claims.put("sub", "unknown");
+            // A valid signature does not make another subject's credential fingerprint valid.
+            case "otherAccount" -> claims.put("sub", admin.getUsername());
+            case "expired" -> claims.put("exp", java.util.Date.from(java.time.Instant.now().minusSeconds(1)));
+            case "version" -> claims.put("tv", 1);
+            case "missingVersion" -> claims.remove("tv");
+            case "missingSubject" -> claims.remove("sub");
+            case "missingExpiration" -> claims.remove("exp");
+        }
+        if (!Set.of("malformed", "session", "confirm", "changedPassword", "deleted").contains(invalid)) {
+            token = Jwts.builder().claims(claims).signWith("signature".equals(invalid)
+                    ? io.jsonwebtoken.security.Keys.hmacShaKeyFor("x".repeat(64).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    : jwt.getKey()).compact();
+        }
+        mvc.perform(route("POST", "/account/exchangeRecovery").content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("El enlace no es válido o ha caducado"));
+        assertEquals(0, user.getTokenVersion());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
     void everyWriteMappingHasAnExplicitRoleAndAdminWritesRejectAnonymousAndUsers() throws Exception {
         Map<String, String> roles = Map.ofEntries(
                 Map.entry("POST /account/login", "public"),
                 Map.entry("POST /account/register", "public"),
                 Map.entry("POST /account/recoverPassword", "public"),
                 Map.entry("POST /account/confirmEmail", "public"),
+                Map.entry("POST /account/exchangeRecovery", "public"),
                 Map.entry("POST /results/totalPerSpecificDrivers", "public"),
                 Map.entry("POST /account/changePassword", "session"),
                 Map.entry("POST /account/logout", "session"),
@@ -413,7 +483,7 @@ class JwtHttpSecurityTest {
     }
 
     @Test
-    void logoutPreservesPendingEmailLinks() throws Exception {
+    void logoutRevokesRecoveryButPreservesPendingConfirmationLinks() throws Exception {
         user.setEmailConfirmed(false);
         String recoveryToken = recovery(user);
         String confirmationToken = confirmation(user);
@@ -421,7 +491,7 @@ class JwtHttpSecurityTest {
                 .andExpect(status().isOk());
         mvc.perform(route("POST", "/account/confirmEmail").content("{\"token\":\"" + confirmationToken + "\"}"))
                 .andExpect(status().isOk());
-        mvc.perform(change(recoveryToken)).andExpect(status().isOk());
+        mvc.perform(change(recoveryToken)).andExpect(status().isUnauthorized());
     }
 
     @Test

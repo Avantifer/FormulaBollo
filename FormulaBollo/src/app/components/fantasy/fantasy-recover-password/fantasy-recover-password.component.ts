@@ -1,6 +1,5 @@
 import { newPasswordValidator, passwordsMatchValidator } from '../../../../shared/validators/password.validators';
 import { Location } from '@angular/common';
-import { AuthJWTService } from '../../../../shared/services/authJWT.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -27,25 +26,42 @@ export class FantasyRecoverPasswordComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly expiredHeading = viewChild<ElementRef<HTMLElement>>('expiredHeading');
-  private readonly token = inject(ActivatedRoute).snapshot.paramMap.get('token') ?? '';
+  private readonly route = inject(ActivatedRoute);
+  private token = '';
   readonly recoverPasswordForm = new FormGroup({
     password1: new FormControl('', { nonNullable: true, validators: [Validators.required, newPasswordValidator] }),
     password2: new FormControl('', { nonNullable: true, validators: Validators.required })
   }, { validators: passwordsMatchValidator('password1', 'password2') });
   readonly formValue = toSignal(this.recoverPasswordForm.valueChanges, { initialValue: this.recoverPasswordForm.getRawValue() });
   readonly serverError = signal(false);
-  readonly expired = signal(!inject(AuthJWTService).checkTokenValid(this.token));
-  readonly pending = signal(false);
+  readonly expired = signal(false);
+  readonly pending = signal(true);
 
   constructor() {
     this.recoverPasswordForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.serverError.set(false));
   }
 
   ngOnInit(): void {
+    const token = this.route.snapshot.paramMap.get('token') ?? '';
     this.location.replaceState('/fantasy/recoverPassword');
-    if (this.expired()) {
-      afterNextRender(() => this.expiredHeading()?.nativeElement.focus(), { injector: this.injector });
+    if (!token) {
+      this.expire();
+      return;
     }
+    this.accountApiService.exchangeRecoveryToken(token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: exchangedToken => {
+        this.token = exchangedToken;
+        this.pending.set(false);
+      },
+      error: () => this.expire()
+    });
+  }
+
+  private expire(): void {
+    this.token = '';
+    this.pending.set(false);
+    this.expired.set(true);
+    afterNextRender(() => this.expiredHeading()?.nativeElement.focus(), { injector: this.injector });
   }
 
   passwordError(): string {
@@ -74,8 +90,7 @@ export class FantasyRecoverPasswordComponent implements OnInit {
         this.pending.set(false);
         this.serverError.set(true);
         if (error.status === 401 || error.status === 403) {
-          this.expired.set(true);
-          afterNextRender(() => this.expiredHeading()?.nativeElement.focus(), { injector: this.injector });
+          this.expire();
         }
         this.messageInfoService.showError(ERROR_CHANGE_PASSWORD, error);
       }

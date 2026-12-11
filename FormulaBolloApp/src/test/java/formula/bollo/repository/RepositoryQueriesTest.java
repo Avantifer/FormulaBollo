@@ -33,6 +33,7 @@ import jakarta.persistence.EntityManager;
 @Execution(ExecutionMode.SAME_THREAD)
 class RepositoryQueriesTest {
     @Autowired EntityManager em;
+    @Autowired AccountRepository accounts;
     @Autowired ResultRepository results;
     @Autowired SprintRepository sprints;
     @Autowired RaceRepository races;
@@ -102,6 +103,17 @@ class RepositoryQueriesTest {
     }
 
     private int id(Long value) { return Math.toIntExact(value); }
+
+    @Test
+    void onlyOneRecoveryExchangeCanClaimTheSameAccountVersion() {
+        em.flush();
+        assertThat(accounts.incrementTokenVersionIfCurrent("ana", 0)).isEqualTo(1);
+        assertThat(accounts.incrementTokenVersionIfCurrent("ana", 0)).isZero();
+        assertThat(accounts.incrementTokenVersionIfCurrent("unknown", 0)).isZero();
+        em.clear();
+        assertThat(accounts.findByUsername("ana")).singleElement()
+                .satisfies(saved -> assertThat(saved.getTokenVersion()).isEqualTo(1));
+    }
 
     @Test
     void raceQueriesFilterBySeasonAndOrderByDate() {
