@@ -116,9 +116,20 @@ describe('SelectivePreloadStrategy', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it('marks exactly the eight common public routes', () => {
+  it('does not preload the statistics route', () => {
+    const route = routes.find(route => route.path === 'statistics')!;
+    const load = jasmine.createSpy('load').and.returnValue(of('loaded'));
+    const next = jasmine.createSpy('next');
+    strategy.preload(route, load).subscribe(next);
+    window.dispatchEvent(new Event('load'));
+    if (idle.calls.any()) idleCallback({} as IdleDeadline);
+    expect(load).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnceWith(null);
+  });
+
+  it('marks exactly the seven common public routes', () => {
     expect(routes.filter(route => route.data?.['preload'] === true).map(route => route.path).sort()).toEqual([
-      'drivers', 'drivers/:name', 'results', 'results/:name/:season', 'statistics', 'statute', 'teams', 'teams/:name'
+      'drivers', 'drivers/:name', 'results', 'results/:name/:season', 'statute', 'teams', 'teams/:name'
     ]);
     const privateRoutes = routes.filter(route => route.path?.startsWith('admin') || route.path?.startsWith('fantasy'));
     for (const route of privateRoutes) {

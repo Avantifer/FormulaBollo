@@ -57,6 +57,10 @@
                 "styles": { "minify": true, "inlineCritical": false },
                 "fonts": true
               },
+              "budgets": [
+                { "type": "initial", "maximumWarning": "850kB", "maximumError": "890kB" },
+                { "type": "anyComponentStyle", "maximumWarning": "9.2kB", "maximumError": "9.6kB" }
+              ],
               "outputHashing": "all",
               "sourceMap": false,
               "namedChunks": false,

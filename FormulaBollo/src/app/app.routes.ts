@@ -62,7 +62,6 @@ export const routes: Routes = [
   {
     path: 'statistics',
     title: 'Estadísticas',
-    data: { preload: true },
     loadComponent: () => import('./components/statistics/statistics.component').then(m => m.StatisticsComponent)
   },
   {
