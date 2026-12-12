@@ -1,6 +1,7 @@
 package formula.bollo.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,14 @@ class AccountControllerTest {
 
     @Mock
     private AccountService accountService;
+
+    @Test
+    void recoveryRequestRedactsEmail() {
+        String text = new AccountController.RecoveryRequest("ana@example.com").toString();
+
+        assertEquals("RecoveryRequest[email=***]", text);
+        assertFalse(text.contains("ana@example.com"));
+    }
 
     @Test
     void exchangeRecoveryReturnsTheTokenAsTextAndRedactsTheRequest() {

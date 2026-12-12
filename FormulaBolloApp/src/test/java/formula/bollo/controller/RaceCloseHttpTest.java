@@ -177,6 +177,54 @@ class RaceCloseHttpTest {
     }
 
     @Test
+    void closingFinishedRaceWithMovedDateRollsBackAllChanges() throws Exception {
+        assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        var before = snapshot();
+        CloseBody request = body();
+        request.race().setDateStart(request.race().getDateStart().plusDays(1));
+        request.race().setName("Moved GP");
+        request.results().getFirst().setPole(0);
+
+        var response = close(request).getResponse();
+
+        assertAll(
+                () -> assertThat(response.getStatus()).isEqualTo(409),
+                () -> assertThat(response.getContentAsString(StandardCharsets.UTF_8)).contains("reabrir"),
+                () -> assertThat(snapshot()).isEqualTo(before));
+    }
+
+    @Test
+    void closingFinishedRaceWithStoredDateSucceeds() throws Exception {
+        CloseBody request = body();
+        assertThat(close(request).getResponse().getStatus()).isEqualTo(200);
+
+        assertThat(close(request).getResponse().getStatus()).isEqualTo(200);
+
+        fresh.executeWithoutResult(tx -> {
+            Race stored = em.find(Race.class, race.getId());
+            assertThat(stored.getFinished()).isEqualTo(1);
+            assertThat(stored.getDateStart()).isEqualTo(request.race().getDateStart());
+        });
+    }
+
+    @Test
+    void reopeningThenClosingWithNewDatePersistsIt() throws Exception {
+        assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(deleteResults(race.getId()).getResponse().getStatus()).isEqualTo(200);
+        CloseBody request = body();
+        request.race().setDateStart(request.race().getDateStart().plusDays(1));
+
+        assertThat(close(request).getResponse().getStatus()).isEqualTo(200);
+
+        fresh.executeWithoutResult(tx -> {
+            Race stored = em.find(Race.class, race.getId());
+            assertThat(stored.getFinished()).isEqualTo(1);
+            assertThat(stored.getDateStart()).isEqualTo(request.race().getDateStart());
+            assertThat(resultRows.findByRaceId(race.getId().intValue())).hasSize(2);
+        });
+    }
+
+    @Test
     void closingCannotMoveValidatedResultsToAClientSuppliedSeasonNumber() throws Exception {
         Season other = fresh.execute(tx -> persist(new Season(null, "Other season", Constants.ACTUAL_SEASON + 1, 2027)));
         CloseBody request = body();
@@ -530,9 +578,9 @@ class RaceCloseHttpTest {
         var before = snapshot();
         assertThat(results.saveResults(request.results()).getStatusCode().value()).isEqualTo(200);
         RaceDTO finished = copy(request.race());
-        finished.setFinished(1);
-        fresh.executeWithoutResult(tx -> em.find(Race.class, race.getId()).setFinished(1));
+        finished.setFinished(race.getFinished());
         assertThat(races.saveRace(finished).getStatusCode().value()).isEqualTo(200);
+        fresh.executeWithoutResult(tx -> em.find(Race.class, race.getId()).setFinished(1));
         assertThat(fantasy.saveDriverTeamPoints(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         assertThat(fantasyPrices.saveDriverTeamPrices(race.getId().intValue()).getStatusCode().value()).isEqualTo(200);
         var expected = withoutGeneratedIds(snapshot());

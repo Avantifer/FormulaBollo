@@ -63,9 +63,10 @@ public class RaceCloseService {
         Race storedRace = entityManager.find(Race.class, race.getId());
         Season season = storedRace.getSeason();
         race.setSeason(new SeasonDTO(season.getId(), season.getName(), season.getNumber(), Integer.toString(season.getYear())));
-        race.setFinished(1);
+        race.setFinished(storedRace.getFinished());
+        ResponseEntity<String> raceResponse = raceService.saveRace(race);
         storedRace.setFinished(1);
-        completeStep(raceService.saveRace(race));
+        completeStep(raceResponse);
         List<Driver> missing = electionEnabled ? List.of() : fantasyPriceService.missingDriverPrices(race.getId().intValue());
         String fantasyMessage;
         if (missing.isEmpty()) {

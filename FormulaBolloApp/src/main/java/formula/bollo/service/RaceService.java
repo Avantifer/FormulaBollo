@@ -1,6 +1,7 @@
 package formula.bollo.service;
 
 import java.util.Comparator;
+import java.util.Objects;
 
 import org.springframework.cache.annotation.CacheEvict;
 
@@ -93,6 +94,14 @@ public class RaceService {
             if (raceDTO.getFinished() != raceToUpdate.getFinished()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "El estado de la carrera solo se puede cambiar al cerrar o reabrir la carrera");
+            }
+            if (!Objects.equals(raceToUpdate.getSeason().getId(), season.getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "No se puede cambiar la temporada de una carrera");
+            }
+            if (raceToUpdate.getFinished() == 1 && !Objects.equals(raceToUpdate.getDateStart(), raceDTO.getDateStart())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Debes reabrir la carrera para cambiar la fecha");
             }
             raceToUpdate.setName(raceDTO.getName());
             raceToUpdate.setFlagImage(raceDTO.getFlagImage());
