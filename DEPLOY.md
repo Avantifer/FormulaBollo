@@ -267,6 +267,11 @@ local con un certificado de prueba, no en el servidor. Si la usas, el servicio c
   guarda resultados y carrera, no calcula puntos ni precios Fantasy de esa carrera y lo avisa en la respuesta. Para
   calcularlos, fija los precios en `/admin/prices` y reabre y vuelve a cerrar la carrera. Con Fantasy abierto sigue
   el `422` y la reversión completa.
+  Ojo con el orden: los precios de una carrera se generan al cerrar la anterior y los puntos Fantasy de la carrera N+1
+  usan esos precios. Si una carrera se cierra sin Fantasy, hay que recalcular en orden: fija los precios, reabre y
+  cierra esa carrera y después las posteriores. Reabrir una carrera con otra posterior ya cerrada regenera los precios
+  de la posterior, pero no recalcula sus puntos: reabre y cierra también las posteriores. Hoy ninguna de las dos cosas
+  avisa en pantalla.
   Tras la última carrera responde 200 «Era la última carrera de la temporada…» (antes 404); 404 solo si la carrera no
   existe. Los precios de la carrera 31 que ya estaban guardados no coinciden con los que se regeneran desde la 30 (ni
   siquiera con el código anterior): vienen de datos editados después de calcularlos. No se ha tocado ningún dato.
