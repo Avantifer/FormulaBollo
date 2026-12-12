@@ -13,6 +13,9 @@ import jakarta.transaction.Transactional;
 @Repository
 public interface ResultRepository extends JpaRepository<Result, Long> {
 
+    @Query("SELECT r FROM Result r WHERE r.race.finished = 1")
+    List<Result> findPublished();
+
     @Query("""
             SELECT r FROM Result r JOIN FETCH r.race race JOIN FETCH race.season LEFT JOIN FETCH r.position
             JOIN FETCH r.driver d JOIN FETCH d.season JOIN FETCH d.team t LEFT JOIN FETCH t.season
@@ -32,10 +35,10 @@ public interface ResultRepository extends JpaRepository<Result, Long> {
     @Query("DELETE FROM Result r WHERE r.race.id = :raceId")
     void deleteByRaceId(int raceId);
 
-    @Query("SELECT r FROM Result r WHERE r.race.season.number = :seasonNumber")
+    @Query("SELECT r FROM Result r WHERE r.race.finished = 1 AND r.race.season.number = :seasonNumber")
     List<Result> findBySeason(int seasonNumber);
 
-    @Query("SELECT r FROM Result r WHERE r.race.season.number = :seasonNumber AND r.driver.id IN :driverIds")
+    @Query("SELECT r FROM Result r WHERE r.race.finished = 1 AND r.race.season.number = :seasonNumber AND r.driver.id IN :driverIds")
     List<Result> findBySeasonAndDrivers(int seasonNumber, List<Long> driverIds);
 
     @Query("""
@@ -45,16 +48,16 @@ public interface ResultRepository extends JpaRepository<Result, Long> {
             """)
     List<Result> findByRaceId(int raceId);
 
-    @Query("SELECT r FROM Result r WHERE r.driver.id IN :driverIds")
+    @Query("SELECT r FROM Result r WHERE r.race.finished = 1 AND r.driver.id IN :driverIds")
     List<Result> findByDriverIds(List<Long> driverIds);
 
     /** Resultados con carrera y posición ya cargadas: las estadísticas del piloto se calculan en memoria. */
-    @Query("SELECT r FROM Result r JOIN FETCH r.race LEFT JOIN FETCH r.position WHERE r.driver.id IN :driverIds")
+    @Query("SELECT r FROM Result r JOIN FETCH r.race LEFT JOIN FETCH r.position WHERE r.race.finished = 1 AND r.driver.id IN :driverIds")
     List<Result> findWithRaceAndPositionByDriverIds(List<Long> driverIds);
 
     @Query("""
             SELECT r FROM Result r JOIN FETCH r.race race LEFT JOIN FETCH race.season
-            LEFT JOIN FETCH r.position WHERE r.driver.id IN :driverIds
+            LEFT JOIN FETCH r.position WHERE r.race.finished = 1 AND r.driver.id IN :driverIds
             """)
     List<Result> findForTeamInfoByDriverIds(List<Long> driverIds);
 

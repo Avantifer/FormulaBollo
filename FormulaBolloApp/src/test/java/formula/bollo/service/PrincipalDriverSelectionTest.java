@@ -169,7 +169,7 @@ class PrincipalDriverSelectionTest {
                 List.of(ferrari, kick, older, oldest), List.of(kick, oldest, ferrari, older))) {
             List<Result> all = new ArrayList<>();
             order.forEach(driver -> all.addAll(races(driver, driver == ferrari ? 2 : 1)));
-            when(results.findAll()).thenReturn(all);
+            when(results.findPublished()).thenReturn(all);
             when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all);
             var ranking = points.getTotalResultsPerDriver(0);
             assertThat(ranking).singleElement().satisfies(entry -> {

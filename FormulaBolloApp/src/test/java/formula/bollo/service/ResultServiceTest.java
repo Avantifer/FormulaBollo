@@ -172,7 +172,7 @@ class ResultServiceTest {
         DriverDTO driverDTO = new DriverDTO(1L, "Avantifer", 2, "", seasonDTO, teamDTO);
 
         when(driverMapper.driverToDriverDTO(any())).thenReturn(driverDTO);
-        when(resultRepository.findAll()).thenReturn(Arrays.asList(result));
+        when(resultRepository.findPublished()).thenReturn(Arrays.asList(result));
         when(sprintRepository.findPublished()).thenReturn(List.of(
                 new Sprint(1L, race, driver, new SprintPosition(1L, 1, 8))));
 

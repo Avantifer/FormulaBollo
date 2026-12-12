@@ -722,7 +722,7 @@ class StatisticsServiceJpaTest {
             var initial = cachedResults.getTotalResultsPerDriver(3);
             var initialOverview = cachedStats.getOverview(3);
             var initialRecords = cachedStats.getRecords();
-            assertThat(initial).singleElement().extracting(DriverPointsDTO::getTotalPoints).isEqualTo(25);
+            assertThat(initial).isEmpty();
             assertThat(cachedStats.getOverview(3)).isSameAs(initialOverview);
             assertThat(cachedStats.getRecords()).isSameAs(initialRecords);
             var request = new RaceCloseDTO(Mappers.getMapper(RaceMapper.class).raceToRaceDTO(pending),
