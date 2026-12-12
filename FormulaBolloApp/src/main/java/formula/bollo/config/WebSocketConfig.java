@@ -70,6 +70,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private static final int PONG_TIMEOUT_MS = 90_000;
     private Integer currentVersion;
     private final Map<String, ClientSession> sessions = new ConcurrentHashMap<>();
+    private final ReentrantLock checkLock = new ReentrantLock();
     private final ReentrantLock notificationLock = new ReentrantLock();
 
     public CacheWebSocketHandler(CacheService cacheService) {
@@ -138,19 +139,24 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     public void checkAndNotify() {
       List<ClientSession> ready = new ArrayList<>();
-      notificationLock.lock();
+      checkLock.lock();
       try {
-        sessions.values().removeIf(client -> !client.session.isOpen());
         Integer newVersion = cacheService.getCurrentVersion();
-        if (!newVersion.equals(currentVersion)) {
-          currentVersion = newVersion;
-          sessions.values().forEach(client -> {
-            client.latestVersion = newVersion;
-            prepareSender(client, ready);
-          });
+        notificationLock.lock();
+        try {
+          sessions.values().removeIf(client -> !client.session.isOpen());
+          if (!newVersion.equals(currentVersion)) {
+            currentVersion = newVersion;
+            sessions.values().forEach(client -> {
+              client.latestVersion = newVersion;
+              prepareSender(client, ready);
+            });
+          }
+        } finally {
+          notificationLock.unlock();
         }
       } finally {
-        notificationLock.unlock();
+        checkLock.unlock();
       }
       ready.forEach(client -> executor.execute(() -> drain(client)));
     }
@@ -215,7 +221,11 @@ public class WebSocketConfig implements WebSocketConfigurer {
           client.session.sendMessage(message);
         } catch (IOException | RuntimeException e) {
           if (sessions.remove(client.session.getId(), client)) close(client, CloseStatus.SERVER_ERROR);
-          log.error("Error al notificar a la sesión", e);
+          if (e instanceof IOException) {
+            log.debug("Error al notificar a la sesión", e);
+          } else {
+            log.error("Error al notificar a la sesión", e);
+          }
           return;
         }
         notificationLock.lock();
@@ -232,7 +242,11 @@ public class WebSocketConfig implements WebSocketConfigurer {
       try {
         client.session.close(status);
       } catch (IOException | RuntimeException e) {
-        log.error("Error al cerrar sesión", e);
+        if (e instanceof IOException) {
+          log.debug("Error al cerrar sesión", e);
+        } else {
+          log.error("Error al cerrar sesión", e);
+        }
       }
     }
 

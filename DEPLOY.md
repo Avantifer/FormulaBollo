@@ -437,6 +437,8 @@ alterar tablas).
 - [ ] **`jwt.secret` de 32 bytes o más.** La aplicación ya no arranca con un secreto más corto (antes arrancaba y
       cada login daba 500).
 - [ ] **Logs.** Se conservan 30 días (antes 5) y los saltos de línea de los mensajes se sustituyen por un espacio.
+      Las líneas ya no llevan `(Fichero.java:línea)`, el fichero se escribe en segundo plano (sin descartar mensajes) y
+      las lecturas (GET) ya no se registran en INFO.
 - [ ] **Publica una versión de caché nueva** (lo último de este paso, con la aplicación todavía parada). Hazlo en cada
       despliegue y tras cualquier SQL a mano: los navegadores solo vacían su caché cuando cambia este número, y sin
       subirlo siguen pintando las cifras antiguas.

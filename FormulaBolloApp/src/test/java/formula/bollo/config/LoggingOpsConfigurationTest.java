@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.Properties;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.TransformerFactory;
@@ -13,8 +14,10 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 
 import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.AsyncAppender;
 import ch.qos.logback.classic.joran.JoranConfigurator;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.rolling.RollingFileAppender;
 import ch.qos.logback.core.rolling.TimeBasedRollingPolicy;
 import ch.qos.logback.core.util.FileSize;
@@ -86,6 +89,44 @@ class LoggingOpsConfigurationTest {
     }
 
     @Test
+    void rootWrapsTheRollingFileInALosslessAsyncAppender() throws Exception {
+        LoggerContext context = loadWithoutFileIo();
+        try {
+            var root = context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+            var async = assertInstanceOf(AsyncAppender.class, root.getAppender("ASYNC_FILE"),
+                    "Root must reference ASYNC_FILE");
+            assertNull(root.getAppender("FILE"), "FILE must only be referenced through ASYNC_FILE");
+            var children = async.iteratorForAppenders();
+            assertTrue(children.hasNext(), "ASYNC_FILE must wrap FILE");
+            var file = assertInstanceOf(RollingFileAppender.class, children.next());
+            assertAll(
+                    () -> assertEquals("FILE", file.getName()),
+                    () -> assertFalse(children.hasNext(), "ASYNC_FILE must only wrap FILE"),
+                    () -> assertEquals(0, async.getDiscardingThreshold()),
+                    () -> assertFalse(async.isNeverBlock()),
+                    () -> assertFalse(async.isIncludeCallerData()),
+                    () -> assertEquals(5000, async.getMaxFlushTime()));
+        } finally {
+            context.stop();
+        }
+    }
+
+    @Test
+    void productionPatternsOmitCallerFileAndLine() throws Exception {
+        Document xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(source("main/resources/logback-spring.xml").toFile());
+        var patterns = xml.getElementsByTagName("pattern");
+        assertTrue(patterns.getLength() > 0, "Expected logging patterns in the XML");
+        for (int i = 0; i < patterns.getLength(); i++) {
+            String pattern = patterns.item(i).getTextContent();
+            assertAll(
+                    () -> assertFalse(pattern.contains("%file"), pattern),
+                    () -> assertFalse(pattern.contains("%line"), pattern),
+                    () -> assertTrue(pattern.contains("%logger"), pattern));
+        }
+    }
+
+    @Test
     void testLoggingConfigurationExistsAndHasNoFileAppender() throws Exception {
         Path testConfiguration = source("test/resources/logback-test.xml");
         assertTrue(Files.isRegularFile(testConfiguration), "src/test/resources/logback-test.xml must exist");
@@ -147,9 +188,14 @@ class LoggingOpsConfigurationTest {
     }
 
     private TimeBasedRollingPolicy<?> rollingPolicy(LoggerContext context) {
-        var appenders = context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME).iteratorForAppenders();
-        while (appenders.hasNext()) {
-            var appender = appenders.next();
+        var appenders = new ArrayDeque<Appender<ILoggingEvent>>();
+        context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME).iteratorForAppenders()
+                .forEachRemaining(appenders::add);
+        while (!appenders.isEmpty()) {
+            var appender = appenders.remove();
+            if (appender instanceof AsyncAppender async) {
+                async.iteratorForAppenders().forEachRemaining(appenders::add);
+            }
             if (appender instanceof RollingFileAppender<?> rolling) {
                 return assertInstanceOf(TimeBasedRollingPolicy.class, rolling.getRollingPolicy());
             }

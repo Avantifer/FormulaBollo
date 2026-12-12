@@ -37,7 +37,7 @@ public class SeasonController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getAllConfigurations() {
-        log.info("Coger todas las temporadas");
+        log.debug("Coger todas las temporadas");
         return this.seasonMapper.convertSeasonsToSeasonsDTO(seasonRepository.findAll());
     }
 
@@ -45,7 +45,7 @@ public class SeasonController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/actual", produces = MediaType.APPLICATION_JSON_VALUE)
     public SeasonDTO getActualSeasonDTO() {
-        log.info("Coger la temporada actual");
+        log.debug("Coger la temporada actual");
         return this.seasonMapper.seasonToSeasonDTO(seasonRepository.findByNumber(Constants.ACTUAL_SEASON));
     }
 
@@ -53,7 +53,7 @@ public class SeasonController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/byTeamName", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getSeasonsByTeamName(@RequestParam String teamName) {
-        log.info("Coger las temporadas del equipo {}", teamName);
+        log.debug("Coger las temporadas del equipo {}", teamName);
         return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByTeamName(teamName));
     }
 
@@ -61,7 +61,7 @@ public class SeasonController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/byDriverName", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> getSeasonsByDriverName(@RequestParam String driverName) {
-        log.info("Coger las temporadas del piloto {}", driverName);
+        log.debug("Coger las temporadas del piloto {}", driverName);
         return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByDriverName(driverName));
     }
 
@@ -69,7 +69,7 @@ public class SeasonController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/fantasy", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SeasonDTO> seasonsOfFantasy() {
-        log.info("Coger las temporadas del fantasy");
+        log.debug("Coger las temporadas del fantasy");
         return this.seasonMapper.convertSeasonsToSeasonsDTO(this.seasonRepository.findSeasonsByFantasyElection());
     }
 }

@@ -40,7 +40,7 @@ public class StatisticsController {
             @RequestParam String a, @RequestParam String b) {
         validator.validateSeason(season);
         var names = validator.canonicalPair(season, a, b);
-        log.info("Se compara la informacion de {} y {} de la temporada {}", names.get(0), names.get(1), season);
+        log.debug("Se compara la informacion de {} y {} de la temporada {}", names.get(0), names.get(1), season);
         return statisticsService.getHeadToHead(season, names.get(0), names.get(1));
     }
 
@@ -48,7 +48,7 @@ public class StatisticsController {
     @GetMapping(path = "/overview", produces = MediaType.APPLICATION_JSON_VALUE)
     public StatisticsOverviewDTO getOverview(@RequestParam Integer season) {
         validator.validateSeason(season);
-        log.info("Se coge la informacion de estadisticas de la temporada {}", season);
+        log.debug("Se coge la informacion de estadisticas de la temporada {}", season);
         return statisticsService.getOverview(season);
     }
 }

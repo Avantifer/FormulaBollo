@@ -36,7 +36,7 @@ public class PenaltySeverityController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<PenaltySeverityDTO> getAllPenaltiesSeverity() {
-        log.info("Coger todas las severidades de las penalizaciones");
+        log.debug("Coger todas las severidades de las penalizaciones");
         return this.penaltySeverityMapper
                 .convertPenaltySeveritiesToPenaltySeverityDTO(this.penaltySeverityRepository.findAll());
     }

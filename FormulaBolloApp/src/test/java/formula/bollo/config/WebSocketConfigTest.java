@@ -20,6 +20,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.PingMessage;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.config.annotation.ServletWebSocketHandlerRegistry;
 import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
@@ -130,6 +131,114 @@ class WebSocketConfigTest {
             for (var task : tasks) task.get(5, TimeUnit.SECONDS);
         }
         verify(session, times(1)).sendMessage(new TextMessage("2"));
+    }
+
+    @Test
+    void blockedVersionReadDoesNotBlockConnectionsPongsOrSending() throws Exception {
+        var reading = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var calls = new AtomicInteger();
+        when(cache.getCurrentVersion()).thenAnswer(invocation -> {
+            if (calls.incrementAndGet() == 1) return 1;
+            reading.countDown();
+            release.await();
+            return 2;
+        });
+        var handler = new CacheWebSocketHandler(cache, Runnable::run, Clock.systemUTC(), 20);
+        var existing = session("existing");
+        handler.afterConnectionEstablished(existing);
+        var newcomer = session("newcomer");
+        try (var executor = Executors.newFixedThreadPool(3)) {
+            var check = executor.submit(handler::checkAndNotify);
+            try {
+                assertTrue(reading.await(5, TimeUnit.SECONDS));
+                var connection = executor.submit(() -> {
+                    handler.afterConnectionEstablished(newcomer);
+                    return null;
+                });
+                var pong = executor.submit(() -> {
+                    handler.handleMessage(existing, new PongMessage());
+                    return null;
+                });
+                assertAll(
+                        () -> connection.get(5, TimeUnit.SECONDS),
+                        () -> pong.get(5, TimeUnit.SECONDS),
+                        () -> verify(newcomer).sendMessage(new TextMessage("1")));
+            } finally {
+                release.countDown();
+            }
+            check.get(5, TimeUnit.SECONDS);
+        }
+        verify(existing).sendMessage(new TextMessage("2"));
+        verify(newcomer).sendMessage(new TextMessage("2"));
+    }
+
+    @Test
+    void olderVersionReadCannotBeAppliedAfterANewerCheck() throws Exception {
+        var reading = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var calls = new AtomicInteger();
+        when(cache.getCurrentVersion()).thenAnswer(invocation -> {
+            int call = calls.incrementAndGet();
+            if (call == 1) return 1;
+            if (call == 2) {
+                reading.countDown();
+                release.await();
+                return 2;
+            }
+            return 3;
+        });
+        var handler = new CacheWebSocketHandler(cache, Runnable::run, Clock.systemUTC(), 20);
+        var client = session("client");
+        List<String> received = new java.util.concurrent.CopyOnWriteArrayList<>();
+        doAnswer(invocation -> {
+            received.add(((TextMessage) invocation.getArgument(0)).getPayload());
+            return null;
+        }).when(client).sendMessage(any());
+        handler.afterConnectionEstablished(client);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(handler::checkAndNotify);
+            try {
+                assertTrue(reading.await(5, TimeUnit.SECONDS));
+                var started = new CountDownLatch(1);
+                var secondThread = new java.util.concurrent.atomic.AtomicReference<Thread>();
+                var second = executor.submit(() -> {
+                    secondThread.set(Thread.currentThread());
+                    started.countDown();
+                    handler.checkAndNotify();
+                });
+                try {
+                    assertTrue(started.await(5, TimeUnit.SECONDS));
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                    while (!second.isDone() && secondThread.get().getState() != Thread.State.WAITING
+                            && secondThread.get().getState() != Thread.State.BLOCKED) {
+                        assertTrue(System.nanoTime() < deadline, "Second check neither completed nor waited");
+                        Thread.onSpinWait();
+                    }
+                } finally {
+                    release.countDown();
+                }
+                first.get(5, TimeUnit.SECONDS);
+                second.get(5, TimeUnit.SECONDS);
+            } finally {
+                release.countDown();
+            }
+        }
+        assertEquals("3", received.getLast(), received.toString());
+        assertFalse(received.subList(received.indexOf("3") + 1, received.size()).contains("2"),
+                received.toString());
+    }
+
+    @Test
+    void restoredDatabaseWithALowerVersionIsAlsoBroadcast() throws Exception {
+        when(cache.getCurrentVersion()).thenReturn(3, 2);
+        var handler = new CacheWebSocketHandler(cache, Runnable::run, Clock.systemUTC(), 20);
+        var client = session("client");
+        handler.afterConnectionEstablished(client);
+        handler.checkAndNotify();
+        var order = inOrder(client);
+        order.verify(client).sendMessage(new TextMessage("3"));
+        order.verify(client).sendMessage(new TextMessage("2"));
     }
 
     @Test
