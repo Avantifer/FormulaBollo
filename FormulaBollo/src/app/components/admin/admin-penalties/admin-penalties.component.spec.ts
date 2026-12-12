@@ -55,6 +55,22 @@ describe('AdminPenaltiesComponent', () => {
     const saveButton = () => fixture.nativeElement.querySelector('p-button.savePenalties button') as HTMLButtonElement;
     const textarea = () => fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
     const stored = () => new Penalty(1, race, driver, 'Motivo existente.', severity, driver.season);
+    const dialog = () => fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement | null;
+    const dialogButton = (label: string) => Array.from(dialog()!.querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === label)!;
+
+    async function waitForDialogToClose(): Promise<void> {
+      if (!dialog()) return;
+      await new Promise<void>(resolve => {
+        const observer = new MutationObserver(() => {
+          if (!dialog()) {
+            observer.disconnect();
+            resolve();
+          }
+        });
+        observer.observe(fixture.nativeElement, { childList: true, subtree: true });
+      });
+    }
 
     function selectGroup(): void {
       component.onRaceChange(race);
@@ -75,6 +91,59 @@ describe('AdminPenaltiesComponent', () => {
       spyOn(console, 'error');
     });
 
+    for (const action of ['Cancelar', 'Borrar']) {
+      it(`asks before clearing a loaded group and handles ${action}`, async () => {
+        selectGroup();
+        http.expectOne(isLoad).flush([stored(), { ...stored(), id: 2 }]);
+        await render();
+        textarea().value = '';
+        textarea().dispatchEvent(new Event('input', { bubbles: true }));
+        await render();
+        saveButton().click();
+        await render();
+
+        http.expectNone(isSave);
+        expect(dialog()).not.toBeNull();
+        expect(dialog()?.textContent).toContain('Vas a borrar 2 penalizaciones de este grupo. Esta acción no se puede deshacer.');
+        dialogButton(action).click();
+        await render();
+        if (action === 'Cancelar') {
+          http.expectNone(isSave);
+          await waitForDialogToClose();
+          expect(dialog()).toBeNull();
+          expect(textarea().value).toBe('');
+        } else {
+          const save = http.expectOne(isSave);
+          expect(save.request.body).toEqual([]);
+          expect(save.request.params.get('driverId')).toBe(String(driver.id));
+          expect(save.request.params.get('raceId')).toBe(String(race.id));
+          expect(save.request.params.get('severityId')).toBe(String(severity.id));
+          expect(dialogButton('Borrar').disabled).toBeTrue();
+          dialogButton('Borrar').click();
+          component.savePenalties();
+          http.expectNone(isSave);
+          save.flush('Guardado');
+          await render();
+          await waitForDialogToClose();
+          expect(dialog()).toBeNull();
+          saveButton().click();
+          http.expectOne(isSave).flush('Guardado');
+        }
+      });
+    }
+
+    it('saves an already empty group without confirmation', async () => {
+      selectGroup();
+      http.expectOne(isLoad).flush([]);
+      await render();
+      saveButton().click();
+      const save = http.expectOne(isSave);
+      expect(save.request.body).toEqual([]);
+      await render();
+      expect(dialog()).toBeNull();
+      save.flush('Guardado');
+    });
+
     it('blocks saving until the current selection load succeeds', async () => {
       selectGroup();
       const load = http.expectOne(isLoad);
@@ -90,11 +159,11 @@ describe('AdminPenaltiesComponent', () => {
       expect(saveButton().disabled).toBeFalse();
     });
 
-    it('sends two typed sentences as two complete penalties in the PUT body', async () => {
+    it('preserves decimals and abbreviations in one penalty per line', async () => {
       selectGroup();
       http.expectOne(isLoad).flush([stored()]);
       await render();
-      textarea().value = '  Provoca una colisión.   Ignora las banderas azules.  ';
+      textarea().value = '  Exceso en pit lane (60.5 km/h).\r\nart. 4.2 del reglamento.  ';
       textarea().dispatchEvent(new Event('input', { bubbles: true }));
       await render();
       saveButton().click();
@@ -104,9 +173,34 @@ describe('AdminPenaltiesComponent', () => {
       expect(save.request.params.get('raceId')).toBe('11');
       expect(save.request.params.get('severityId')).toBe('3');
       expect(save.request.body).toEqual([
-        new Penalty(0, race, driver, 'Provoca una colisión.', severity, component.actualSeason),
-        new Penalty(0, race, driver, 'Ignora las banderas azules.', severity, component.actualSeason),
+        new Penalty(0, race, driver, 'Exceso en pit lane (60.5 km/h).', severity, component.actualSeason),
+        new Penalty(0, race, driver, 'art. 4.2 del reglamento.', severity, component.actualSeason),
       ]);
+      save.flush('Guardado');
+    });
+
+    it('loads one penalty per line and saves the same reasons without editing', async () => {
+      const reasons = ['Exceso en pit lane (60.5 km/h).', 'art. 4.2 del reglamento.'];
+      selectGroup();
+      http.expectOne(isLoad).flush(reasons.map((reason, index) => ({ ...stored(), id: index + 1, reason })));
+      await render();
+      expect(textarea().value).toBe(reasons.join('\n'));
+      saveButton().click();
+      const save = http.expectOne(isSave);
+      expect(save.request.body.map((penalty: Penalty) => penalty.reason)).toEqual(reasons);
+      save.flush('Guardado');
+    });
+
+    it('ignores blank lines and preserves text with and without a final period', async () => {
+      selectGroup();
+      http.expectOne(isLoad).flush([]);
+      await render();
+      textarea().value = '\n  \n  Sin punto final  \n\n Con punto. \n \n';
+      textarea().dispatchEvent(new Event('input', { bubbles: true }));
+      await render();
+      saveButton().click();
+      const save = http.expectOne(isSave);
+      expect(save.request.body.map((penalty: Penalty) => penalty.reason)).toEqual(['Sin punto final', 'Con punto.']);
       save.flush('Guardado');
     });
 
@@ -266,8 +360,8 @@ describe('AdminPenaltiesComponent', () => {
     component.onDriverChange(driver);
     component.onPenaltySeverityChange(severity);
     http.expectOne(request => request.url.endsWith('/penalties/perDriverPerRace'))
-      .flush([new Penalty(1, race, driver, 'Motivo existente.', severity, driver.season)]);
-    expect(component.penaltiesToShow()).toBe('Motivo existente.');
+      .flush([]);
+    expect(component.penaltiesToShow()).toBe('');
 
     component.penaltiesToShow.set('');
     component.savePenalties();

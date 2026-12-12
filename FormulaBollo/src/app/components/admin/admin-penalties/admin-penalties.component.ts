@@ -54,6 +54,8 @@ export class AdminPenaltiesComponent implements OnDestroy {
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
   readonly loadFailed = signal(false);
+  readonly loadedPenaltyCount = signal(0);
+  readonly deleteConfirmationVisible = signal(false);
   private readonly loadedSelection = signal<PenaltySelection | undefined>(undefined);
   readonly canSave = computed(() => {
     const loaded = this.loadedSelection();
@@ -98,7 +100,8 @@ export class AdminPenaltiesComponent implements OnDestroy {
       }),
       takeUntil(this.destroy$),
     ).subscribe(({ selection, penalties }) => {
-      this.penaltiesToShow.set(penalties.map(penalty => penalty.reason).join(' '));
+      this.penaltiesToShow.set(penalties.map(penalty => penalty.reason).join('\n'));
+      this.loadedPenaltyCount.set(penalties.length);
       this.loadedSelection.set(selection);
       this.isLoading.set(false);
     });
@@ -130,10 +133,9 @@ export class AdminPenaltiesComponent implements OnDestroy {
   
   cleanPenalties(): void {
     const cleanPenalties: string[] = this.penaltiesToShow()
-      .split(".")
+      .split(/\r?\n/)
       .map(item => item.trim())
-      .filter(item => item !== "")
-      .map(item => item + ".");
+      .filter(item => item !== "");
     
     this.penaltiesToSave = [];
 
@@ -150,6 +152,8 @@ export class AdminPenaltiesComponent implements OnDestroy {
 
   getPenaltiesPerDriverAndPerRace(): void {
     this.penaltiesToShow.set('');
+    this.loadedPenaltyCount.set(0);
+    this.deleteConfirmationVisible.set(false);
     this.loadedSelection.set(undefined);
     this.loadFailed.set(false);
     const selection = this.driverSelected && this.raceSelected && this.penaltySeveritySelected
@@ -163,7 +167,22 @@ export class AdminPenaltiesComponent implements OnDestroy {
     if (!this.isValidForm() || !this.canSave()) return;
 
     this.cleanPenalties();
+    if (this.penaltiesToSave.length === 0 && this.loadedPenaltyCount() > 0) {
+      this.deleteConfirmationVisible.set(true);
+      return;
+    }
+    this.persistPenalties();
+  }
 
+  confirmDeletePenalties(): void {
+    if (!this.deleteConfirmationVisible() || !this.canSave()) return;
+    this.cleanPenalties();
+    this.persistPenalties();
+  }
+
+  private persistPenalties(): void {
+    const selection = this.loadedSelection();
+    const savedCount = this.penaltiesToSave.length;
     this.isSaving.set(true);
     defer(() => this.penaltyApiService.savePenalties(
       this.penaltiesToSave, this.driverSelected!.id, this.raceSelected!.id, this.penaltySeveritySelected!.id,
@@ -176,6 +195,10 @@ export class AdminPenaltiesComponent implements OnDestroy {
       }),
       finalize(() => this.isSaving.set(false)),
     ).subscribe((success: string) => {
+      if (this.loadedSelection() === selection) {
+        this.loadedPenaltyCount.set(savedCount);
+        this.deleteConfirmationVisible.set(false);
+      }
       this.messageInfoService.showSuccess(success);
     });
   }
