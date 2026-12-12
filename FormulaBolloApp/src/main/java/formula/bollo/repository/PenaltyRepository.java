@@ -18,12 +18,15 @@ public interface PenaltyRepository extends JpaRepository<Penalty, Long> {
             """)
     List<Penalty> findForStatistics(int season);
 
+    @Query("""
+            SELECT p FROM Penalty p LEFT JOIN FETCH p.penaltySeverity JOIN FETCH p.driver d LEFT JOIN FETCH d.season ds
+            JOIN FETCH d.team t LEFT JOIN FETCH t.season ts LEFT JOIN FETCH p.season ps
+            WHERE (:season = 0 OR ps.number = :season OR ds.number = :season OR ts.number = :season) ORDER BY p.id
+            """)
+    List<Penalty> findForOverview(int season);
+
     @Query(value = "SELECT COUNT(p) FROM Penalty p WHERE p.driver.id IN :driverIds")
     int findByDriverIds(List<Long> driverIds);
-
-    /** Pares [driverId, nº de sanciones] de una sola vez (pilotos sin sanciones no aparecen). */
-    @Query("SELECT p.driver.id, COUNT(p) FROM Penalty p WHERE p.driver.id IN :driverIds GROUP BY p.driver.id")
-    List<Object[]> countByDriver(List<Long> driverIds);
 
     @Query(value = "SELECT p FROM Penalty p WHERE p.race.id = :race")
     List<Penalty> findByRaceId(Long race);

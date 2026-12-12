@@ -20,6 +20,13 @@ public interface ResultRepository extends JpaRepository<Result, Long> {
             """)
     List<Result> findForStatistics(int season);
 
+    @Query("""
+            SELECT r FROM Result r JOIN FETCH r.race race LEFT JOIN FETCH race.season rs LEFT JOIN FETCH r.position
+            JOIN FETCH r.driver d LEFT JOIN FETCH d.season ds JOIN FETCH d.team t LEFT JOIN FETCH t.season ts
+            WHERE (:season = 0 OR rs.number = :season OR ds.number = :season OR ts.number = :season) ORDER BY r.id
+            """)
+    List<Result> findForOverview(int season);
+
     @Modifying
     @Transactional
     @Query("DELETE FROM Result r WHERE r.race.id = :raceId")

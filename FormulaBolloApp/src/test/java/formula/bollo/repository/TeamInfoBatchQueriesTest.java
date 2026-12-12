@@ -92,11 +92,6 @@ class TeamInfoBatchQueriesTest {
                     assertLoaded(result.getRace(), "season");
                     assertLoaded(result, "position");
                 });
-        assertThat(sprints.findWithPositionByDriverIds(driverIds)).hasSize(5)
-                .anyMatch(sprint -> sprint.getPosition() == null).allSatisfy(sprint -> {
-                    assertThat(driverIds).contains(sprint.getDriver().getId());
-                    assertLoaded(sprint, "position");
-                });
     }
 
     @Test

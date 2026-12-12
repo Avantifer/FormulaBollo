@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatusCode;
@@ -60,12 +61,23 @@ public class FantasyPointsService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveDriverTeamPoints(int raceId) {
+        return saveDriverTeamPoints(raceId, this::createDriversPoints);
+    }
+
+    @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
+    @Transactional
+    public ResponseEntity<String> saveDriverTeamPoints(int raceId, Map<String, Integer> historical) {
+        return saveDriverTeamPoints(raceId, results -> createDriversPoints(results, historical));
+    }
+
+    private ResponseEntity<String> saveDriverTeamPoints(int raceId,
+            Function<List<Result>, List<FantasyPointsDriver>> createDrivers) {
         raceService.requireCurrentSeasonRace(raceId);
         List<Result> results = this.resultRepository.findByRaceId(raceId);
         fantasyPriceService.validateResults(results);
         List<FantasyPointsDriver> fantasyDriversPrevious = this.fantasyPointsDriverRepository.findByRaceId(raceId);
 
-        List<FantasyPointsDriver> fantasyPointsDriver = this.createDriversPoints(results);
+        List<FantasyPointsDriver> fantasyPointsDriver = createDrivers.apply(results);
 
         if (fantasyPointsDriver.isEmpty()) {
             log.error("Hubo un problema con los puntos para la carrera {}", raceId);
@@ -115,11 +127,22 @@ public class FantasyPointsService {
      *         for each driver in the results.
      */
     public List<FantasyPointsDriver> createDriversPoints(List<Result> results) {
+        return createDriversPoints(results, race -> fantasyPriceService.pricesByDriver(race,
+                results.stream().map(Result::getDriver).toList()));
+    }
+
+    public List<FantasyPointsDriver> createDriversPoints(List<Result> results, Map<String, Integer> historical) {
+        return createDriversPoints(results, race -> fantasyPriceService.pricesByDriver(race,
+                results.stream().map(Result::getDriver).toList(), historical));
+    }
+
+    private List<FantasyPointsDriver> createDriversPoints(List<Result> results,
+            Function<Race, Map<Long, FantasyPriceDriver>> pricesByRace) {
         List<FantasyPointsDriver> fantasyPoints = new ArrayList<>();
         if (results.isEmpty())
             return fantasyPoints;
         Race race = results.getFirst().getRace();
-        Map<Long, FantasyPriceDriver> prices = fantasyPriceService.pricesByDriver(race, results.stream().map(Result::getDriver).toList());
+        Map<Long, FantasyPriceDriver> prices = pricesByRace.apply(race);
         fantasyPriceService.requireDriverPrices(race, results.stream().filter(r -> r.getPosition() != null).map(Result::getDriver).toList(), prices);
         int sizeResults = results.stream().filter(result -> result.getPosition() != null).toList().size();
 

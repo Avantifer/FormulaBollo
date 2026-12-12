@@ -2,6 +2,8 @@ package formula.bollo.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -713,9 +715,9 @@ class StatisticsServiceJpaTest {
             var cachedStats = context.getBean(StatisticsService.class);
             var raceWriter = context.getBean(RaceService.class);
             var prices = mock(FantasyPriceService.class);
-            when(prices.saveDriverTeamPrices(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
+            when(prices.saveDriverTeamPrices(eq(pending.getId().intValue()), anyMap())).thenReturn(ResponseEntity.ok("OK"));
             var fantasyPoints = mock(FantasyPointsService.class);
-            when(fantasyPoints.saveDriverTeamPoints(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
+            when(fantasyPoints.saveDriverTeamPoints(eq(pending.getId().intValue()), anyMap())).thenReturn(ResponseEntity.ok("OK"));
             var close = new RaceCloseService(cachedResults, raceWriter, fantasyPoints, prices, em, versions, false);
             var initial = cachedResults.getTotalResultsPerDriver(3);
             var initialOverview = cachedStats.getOverview(3);
@@ -807,10 +809,100 @@ class StatisticsServiceJpaTest {
         statistics.clear();
         StatisticsOverviewDTO overview = service.getOverview(0);
         json.writeValueAsString(overview);
-        // Sin las consultas de campeonatos y constructores, que el overview no publica.
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(13);
+        // Drivers, teams, races, results, sprints, penalties y drivers de equipo.
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(7);
         System.out.println("statistics/overview: " + count + " teams, "
                 + statistics.getPrepareStatementCount() + " SELECTs");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2})
+    void overviewPreservesIndependentDriverTeamRaceAndPenaltySeasons(int scope) {
+        Season first = season(1);
+        Season second = season(2);
+        Team alpha = team("Alpha", first);
+        Team beta = team("Beta", second);
+        Driver ana = driver("Ana", alpha);
+        Driver bea = driver("Bea", beta);
+        // The schema permits a season-2 driver in a season-1 team.
+        Driver cid = persist(new Driver(null, "Cid", 3, "", second, alpha));
+        Race opening = race(first, 1, 1);
+        Race foreign = race(second, 2, 1);
+        Position runnerUp = position(2, 18);
+        result(ana, opening, runnerUp, 0, 0);
+        result(ana, foreign, position(1, 25), 1, 1);
+        persist(new Sprint(null, foreign, ana, persist(new SprintPosition(null, 1, 8))));
+        result(bea, foreign, runnerUp, 0, 0);
+        result(cid, foreign, position(3, 15), 0, 0);
+        persist(new Penalty(null, foreign, ana, "Other season", persist(new PenaltySeverity(null, "Aviso")), second));
+        persist(new Penalty(null, opening, cid, "Other season", persist(new PenaltySeverity(null, "Grave")), first));
+        flushAndClear();
+
+        StatisticsOverviewDTO overview = service.getOverview(scope);
+        assertThat(overview.getSeason()).isEqualTo(scope);
+        // Counters follow driver identity and team membership, even outside the requested calendar.
+        assertThat(overview.getDrivers()).extracting(row -> row.getDriver().getName(),
+                DriverStatsDTO::getTotalPoints, DriverStatsDTO::getVictories, DriverStatsDTO::getPenalties,
+                DriverStatsDTO::getRank, DriverStatsDTO::getPointsBySeason,
+                DriverStatsDTO::getRaces, DriverStatsDTO::getRacesFinished)
+                .containsExactlyElementsOf(switch (scope) {
+                    case 0 -> List.of(tuple("Ana", 52, 1, 1, 1, Map.of(1, 52), 2, 2),
+                            tuple("Bea", 18, 0, 0, 2, Map.of(2, 18), 1, 1),
+                            tuple("Cid", 15, 0, 1, 3, Map.of(2, 15), 1, 1));
+                    case 1 -> List.of(tuple("Ana", 52, 1, 1, 1, Map.of(1, 52), 1, 2));
+                    case 2 -> List.of(tuple("Bea", 18, 0, 0, 1, Map.of(2, 18), 1, 1),
+                            tuple("Cid", 15, 0, 1, 2, Map.of(2, 15), 1, 1));
+                    default -> throw new AssertionError(scope);
+                });
+        assertThat(overview.getTeams()).extracting(row -> row.getTeam().getName(),
+                TeamStatsDTO::getTotalPoints, TeamStatsDTO::getVictories, TeamStatsDTO::getPenalties,
+                TeamStatsDTO::getRank, TeamStatsDTO::getPointsBySeason,
+                TeamStatsDTO::getRaces, TeamStatsDTO::getRacesFinished)
+                .containsExactlyElementsOf(switch (scope) {
+                    case 0 -> List.of(tuple("Alpha", 67, 1, 2, 1, Map.of(1, 67), 3, 3),
+                            tuple("Beta", 18, 0, 0, 2, Map.of(2, 18), 1, 1));
+                    case 1 -> List.of(tuple("Alpha", 67, 1, 2, 1, Map.of(1, 67), 1, 3));
+                    case 2 -> List.of(tuple("Beta", 18, 0, 0, 1, Map.of(2, 18), 1, 1));
+                    default -> throw new AssertionError(scope);
+                });
+        // The severity breakdown follows penalty.season, unlike the identity-based penalty count.
+        assertThat(overview.getDrivers()).extracting(row -> row.getDriver().getName(), DriverStatsDTO::getPenaltiesBy)
+                .containsExactlyElementsOf(switch (scope) {
+                    case 0 -> List.of(tuple("Ana", new StatisticsPenaltiesDTO(1, 0, 0)),
+                            tuple("Bea", new StatisticsPenaltiesDTO(0, 0, 0)),
+                            tuple("Cid", new StatisticsPenaltiesDTO(0, 0, 1)));
+                    case 1 -> List.of(tuple("Ana", new StatisticsPenaltiesDTO(0, 0, 0)));
+                    case 2 -> List.of(tuple("Bea", new StatisticsPenaltiesDTO(0, 0, 0)),
+                            tuple("Cid", new StatisticsPenaltiesDTO(0, 0, 0)));
+                    default -> throw new AssertionError(scope);
+                });
+        List<Long> axis = scope == 0 ? List.of(opening.getId(), foreign.getId())
+                : List.of(scope == 1 ? opening.getId() : foreign.getId());
+        assertThat(overview.getDriverEvolution().getRaces()).extracting(StatisticsRaceDTO::getId)
+                .containsExactlyElementsOf(axis);
+        assertThat(overview.getTeamEvolution().getRaces()).extracting(StatisticsRaceDTO::getId)
+                .containsExactlyElementsOf(axis);
+        assertThat(overview.getDriverEvolution().getSeries()).extracting(row -> row.getDriver().getName(),
+                DriverStatisticsSeriesDTO::getCumulative).containsExactlyElementsOf(switch (scope) {
+                    case 0 -> List.of(tuple("Ana", List.of(18, 52)), tuple("Bea", List.of(0, 18)),
+                            tuple("Cid", List.of(0, 15)));
+                    case 1 -> List.of(tuple("Ana", List.of(18)));
+                    case 2 -> List.of(tuple("Bea", List.of(18)), tuple("Cid", List.of(15)));
+                    default -> throw new AssertionError(scope);
+                });
+        assertThat(overview.getTeamEvolution().getSeries()).extracting(row -> row.getTeam().getName(),
+                TeamStatisticsSeriesDTO::getCumulative).containsExactlyElementsOf(switch (scope) {
+                    case 0 -> List.of(tuple("Alpha", List.of(18, 67)), tuple("Beta", List.of(0, 18)));
+                    case 1 -> List.of(tuple("Alpha", List.of(18)));
+                    case 2 -> List.of(tuple("Beta", List.of(18)));
+                    default -> throw new AssertionError(scope);
+                });
+        assertThat(overview.getSummary()).isEqualTo(switch (scope) {
+            case 0 -> new StatisticsSummaryDTO(2, 2, 1, 100.0, 0, 34);
+            case 1 -> new StatisticsSummaryDTO(1, 1, 0, null, 0, 0);
+            case 2 -> new StatisticsSummaryDTO(1, 1, 1, 0.0, 0, 3);
+            default -> throw new AssertionError(scope);
+        });
     }
 
     @ParameterizedTest
@@ -1590,6 +1682,37 @@ class StatisticsServiceJpaTest {
             assertThat(wire.path("averagePosition").isNull()).isTrue();
         }
         assertThat(service.getRecords()).isNotNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 3})
+    void overviewExcludesDriversWithoutSeasonFromBreakdownsAndEvolution(int scope) {
+        Season season = season(3);
+        Team regularTeam = team("Regular", season);
+        Team orphanTeam = team("Orphan", season);
+        Driver regular = driver("Ana", regularTeam);
+        Driver orphan = persist(new Driver(null, "Ana", 2, "", null, orphanTeam));
+        Race closed = race(season, 1, 1);
+        result(orphan, closed, position(1, 25), 0, 0);
+        result(regular, closed, position(2, 18), 0, 0);
+        persist(new Sprint(null, closed, orphan, persist(new SprintPosition(null, 1, 8))));
+        persist(new Penalty(null, closed, orphan, "Penalty", persist(new PenaltySeverity(null, "Leve")), season));
+        flushAndClear();
+
+        var overview = service.getOverview(scope);
+        org.junit.jupiter.api.Assertions.assertAll(
+                () -> assertThat(overview.getSummary().getDistinctWinners()).isZero(),
+                () -> assertThat(driver(overview, "Ana").getPositionDistribution()[0]).isZero(),
+                () -> assertThat(driver(overview, "Ana").getPositionDistribution()[1]).isEqualTo(1),
+                () -> assertThat(driver(overview, "Ana").getPenaltiesBy().getMinor()).isZero(),
+                () -> assertThat(team(overview, "Orphan").getRaces()).isZero(),
+                () -> assertThat(team(overview, "Orphan").getDrivers()).isEmpty(),
+                () -> assertThat(team(overview, "Orphan").getTotalPoints()).isEqualTo(33),
+                () -> assertThat(team(overview, "Orphan").getPenalties()).isEqualTo(1),
+                () -> assertThat(overview.getDriverEvolution().getSeries()).singleElement()
+                        .extracting(DriverStatisticsSeriesDTO::getCumulative).isEqualTo(List.of(18)),
+                () -> assertThat(overview.getTeamEvolution().getSeries())
+                        .extracting(series -> series.getTeam().getName()).containsExactly("Regular"));
     }
 
     private DriverStatsDTO driver(StatisticsOverviewDTO overview, String name) {

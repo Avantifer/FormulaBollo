@@ -233,10 +233,17 @@ public class FantasyPriceService {
     }
 
     public Map<Long, FantasyPriceDriver> pricesByDriver(Race race, List<Driver> drivers) {
-        return pricesByDriver(race, drivers, fantasyPriceDriverRepository.findByRaceId(race.getId().intValue()));
+        return pricesByDriver(race, drivers, fantasyPriceDriverRepository.findByRaceId(race.getId().intValue()),
+                this::effectiveDriverHistory);
     }
 
-    private Map<Long, FantasyPriceDriver> pricesByDriver(Race race, List<Driver> drivers, List<FantasyPriceDriver> stored) {
+    public Map<Long, FantasyPriceDriver> pricesByDriver(Race race, List<Driver> drivers, Map<String, Integer> historical) {
+        return pricesByDriver(race, drivers, fantasyPriceDriverRepository.findByRaceId(race.getId().intValue()),
+                event -> historical);
+    }
+
+    private Map<Long, FantasyPriceDriver> pricesByDriver(Race race, List<Driver> drivers, List<FantasyPriceDriver> stored,
+            Function<Race, Map<String, Integer>> history) {
         Map<Long, FantasyPriceDriver> prices = new HashMap<>();
         for (FantasyPriceDriver price : stored) {
             if (price == null || price.getDriver() == null || price.getDriver().getId() == null
@@ -245,16 +252,25 @@ public class FantasyPriceService {
             }
             prices.putIfAbsent(price.getDriver().getId(), price);
         }
-        Map<String, Integer> historical = effectiveHistory(race,
-                fantasyPriceDriverRepository.findHistory(race.getSeason().getNumber()),
-                FantasyPriceDriver::getRace, p -> p.getDriver().getId(),
-                p -> p.getDriver().getName(), FantasyPriceDriver::getPrice);
+        Map<String, Integer> historical = history.apply(race);
         for (Driver driver : drivers) {
             Integer price = historical.get("id:" + driver.getId());
             if (price == null) price = historical.get("name:" + driver.getName());
             if (price != null) prices.putIfAbsent(driver.getId(), new FantasyPriceDriver(null, driver, race, price));
         }
         return prices;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Integer> effectiveDriverHistory(int raceId) {
+        return effectiveDriverHistory(raceService.requireCurrentSeasonRace(raceId));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Integer> effectiveDriverHistory(Race race) {
+        return effectiveHistory(race, fantasyPriceDriverRepository.findHistory(race.getSeason().getNumber()),
+                FantasyPriceDriver::getRace, p -> p.getDriver().getId(),
+                p -> p.getDriver().getName(), FantasyPriceDriver::getPrice);
     }
 
     /** Resolve once in calendar order, keeping same-season identity ahead of earlier-season names. */
@@ -278,10 +294,20 @@ public class FantasyPriceService {
     @Transactional(readOnly = true)
     public List<Driver> missingDriverPrices(int raceId) {
         Race race = raceService.requireCurrentSeasonRace(raceId);
+        return missingDriverPrices(raceId, race, effectiveDriverHistory(race));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Driver> missingDriverPrices(int raceId, Map<String, Integer> historical) {
+        Race race = raceService.requireCurrentSeasonRace(raceId);
+        return missingDriverPrices(raceId, race, historical);
+    }
+
+    private List<Driver> missingDriverPrices(int raceId, Race race, Map<String, Integer> historical) {
         List<Driver> drivers = resultRepository.findByRaceId(raceId).stream()
                 .map(Result::getDriver).distinct()
                 .sorted(Comparator.comparing(Driver::getId)).toList();
-        return missingDriverPrices(drivers, pricesByDriver(race, drivers));
+        return missingDriverPrices(drivers, pricesByDriver(race, drivers, historical));
     }
 
     private List<Driver> missingDriverPrices(List<Driver> drivers, Map<Long, FantasyPriceDriver> prices) {
@@ -303,7 +329,7 @@ public class FantasyPriceService {
         int season = race.getSeason().getNumber();
         List<Driver> drivers = fantasyPriceDriverRepository.findSeasonDrivers(season);
         List<FantasyPriceDriver> driverStored = fantasyPriceDriverRepository.findByRaceId(raceId);
-        Map<Long, FantasyPriceDriver> effective = pricesByDriver(race, drivers, driverStored);
+        Map<Long, FantasyPriceDriver> effective = pricesByDriver(race, drivers, driverStored, this::effectiveDriverHistory);
         Map<Long, Integer> stored = driverStored.stream()
                 .collect(Collectors.toMap(p -> p.getDriver().getId(), FantasyPriceDriver::getPrice, (first, second) -> first));
         List<FantasyPriceTeam> teamHistory = fantasyPriceTeamRepository.findHistory(season);
@@ -396,6 +422,16 @@ public class FantasyPriceService {
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
     @Transactional
     public ResponseEntity<String> saveDriverTeamPrices(int raceId) {
+        return saveDriverTeamPrices(raceId, this::effectiveDriverHistory);
+    }
+
+    @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
+    @Transactional
+    public ResponseEntity<String> saveDriverTeamPrices(int raceId, Map<String, Integer> historical) {
+        return saveDriverTeamPrices(raceId, race -> historical);
+    }
+
+    private ResponseEntity<String> saveDriverTeamPrices(int raceId, Function<Race, Map<String, Integer>> history) {
         Race race = raceService.requireCurrentSeasonRace(raceId);
         List<Result> results = this.resultRepository.findByRaceId(raceId);
         validateResults(results);
@@ -409,7 +445,8 @@ public class FantasyPriceService {
 
         int nextRaceId = nextRace.get().getId().intValue();
         List<FantasyPriceDriver> fantasyDriversPrevious = this.fantasyPriceDriverRepository.findByRaceId(nextRaceId);
-        List<FantasyPriceDriver> fantasyPricesDriver = this.createDriversPrices(results, nextRace.get());
+        List<FantasyPriceDriver> fantasyPricesDriver = this.createDriversPrices(results, nextRace.get(),
+                results.isEmpty() ? Map.of() : history.apply(race));
         if (fantasyPricesDriver.isEmpty()) {
             log.error("Hubo un problema con los precios para la carrera {}", raceId);
             return new ResponseEntity<>("Debes guardar resultados y puntos antes de calcular precios para la carrera " + race.getName(),
@@ -469,6 +506,11 @@ public class FantasyPriceService {
      *         driver in the results.
      */
     public List<FantasyPriceDriver> createDriversPrices(List<Result> results, Race nextRace) {
+        return createDriversPrices(results, nextRace,
+                results.isEmpty() ? Map.of() : effectiveDriverHistory(results.getFirst().getRace()));
+    }
+
+    public List<FantasyPriceDriver> createDriversPrices(List<Result> results, Race nextRace, Map<String, Integer> historical) {
         List<FantasyPriceDriver> fantasydriverPrices = new ArrayList<>();
         if (results.isEmpty())
             return fantasydriverPrices;
@@ -476,7 +518,7 @@ public class FantasyPriceService {
         List<Driver> drivers = new ArrayList<>(fantasyPriceDriverRepository.findSeasonDrivers(race.getSeason().getNumber()));
         // Also supports callers calculating a supplied subset of results.
         for (Result result : results) if (drivers.stream().noneMatch(d -> d.getId().equals(result.getDriver().getId()))) drivers.add(result.getDriver());
-        Map<Long, FantasyPriceDriver> prices = pricesByDriver(race, drivers);
+        Map<Long, FantasyPriceDriver> prices = pricesByDriver(race, drivers, historical);
         requireDriverPrices(race, results.stream().map(Result::getDriver).toList(), prices);
         Map<Long, FantasyPointsDriver> points = pointsByDriver(results.getFirst().getRace());
         if (results.stream().anyMatch(result -> !points.containsKey(result.getDriver().getId())))

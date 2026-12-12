@@ -143,7 +143,7 @@ class StatsCacheTest {
         StatisticsService statisticsService(ResultRepository results, SprintRepository sprints,
                 DriverRepository drivers, RaceRepository races, PenaltyRepository penalties) {
             TeamService teams = mock(TeamService.class);
-            when(teams.totalsByName(org.mockito.ArgumentMatchers.anyList())).thenReturn(
+            when(teams.totalsByName(org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.any())).thenReturn(
                     new TeamService.Totals(java.util.List.of(), java.util.Map.of()));
             return new StatisticsService(drivers,
                     mock(TeamRepository.class), races, results, sprints,
@@ -380,7 +380,8 @@ class StatsCacheTest {
         var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
         verify(transactionManager).getTransaction(definition.capture());
         assertTrue(definition.getValue().isReadOnly());
-        verify(resultRepository).findForStatistics(51);
+        if (endpoint.equals("overview")) verify(resultRepository).findForOverview(51);
+        else verify(resultRepository).findForStatistics(51);
 
         clearInvocations(transactionManager, resultRepository);
         assertSame(response, read.get());
@@ -501,15 +502,15 @@ class StatsCacheTest {
         statisticsController.getOverview(1);
         statisticsController.getOverview(1);
         statisticsController.getOverview(2);
-        verify(resultRepository, times(1)).findForStatistics(1);
-        verify(resultRepository, times(1)).findForStatistics(2);
+        verify(resultRepository, times(1)).findForOverview(1);
+        verify(resultRepository, times(1)).findForOverview(2);
 
         cacheNotifier.publish();
 
         statisticsController.getOverview(1);
         statisticsController.getOverview(2);
-        verify(resultRepository, times(2)).findForStatistics(1);
-        verify(resultRepository, times(2)).findForStatistics(2);
+        verify(resultRepository, times(2)).findForOverview(1);
+        verify(resultRepository, times(2)).findForOverview(2);
     }
 
     @Test

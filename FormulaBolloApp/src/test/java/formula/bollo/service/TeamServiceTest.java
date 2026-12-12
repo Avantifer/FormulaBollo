@@ -68,7 +68,8 @@ class TeamServiceTest {
 
     @Test
     void totalsByNameOfNoTeamsDoesNotReadRepositories() {
-        assertEquals(List.of(), teamService.totalsByName(List.of()).byName());
+        assertEquals(List.of(), teamService.totalsByName(List.of(),
+                DriverService.Rows.from(List.of(), List.of(), List.of())).byName());
         verifyNoInteractions(resultRepository, sprintRepository, driverRepository, constructorRepository,
                 driverService);
     }
@@ -107,7 +108,7 @@ class TeamServiceTest {
             return profile;
         }).toList();
 
-        TeamService.Totals totals = fixture.service.totalsByName(teams);
+        TeamService.Totals totals = fixture.service.totalsByName(teams, fixture.rows());
 
         assertEquals(expected, totals.byName());
         for (Team team : teams)
@@ -121,16 +122,11 @@ class TeamServiceTest {
         BatchFixture fixture = new BatchFixture();
         List<Team> teams = fixture.teams.subList(0, teamCount);
         List<Long> teamIds = teams.stream().map(Team::getId).toList();
-        List<Long> driverIds = fixture.drivers.stream().filter(driver -> teamIds.contains(driver.getTeam().getId()))
-                .map(Driver::getId).toList();
-
-        assertEquals(teamCount, fixture.service.totalsByName(teams).byName().size());
+        assertEquals(teamCount, fixture.service.totalsByName(teams, fixture.rows()).byName().size());
 
         verify(fixture.driversRepository, times(1)).findByTeamIdIn(teamIds);
-        verify(fixture.resultsRepository, times(1)).findWithRaceAndPositionByDriverIds(driverIds);
-        verify(fixture.sprintsRepository, times(1)).findWithPositionByDriverIds(driverIds);
-        verify(fixture.penalties, times(1)).countByDriver(driverIds);
-        verifyNoInteractions(fixture.constructors, fixture.championships);
+        verifyNoInteractions(fixture.constructors, fixture.championships, fixture.resultsRepository,
+                fixture.sprintsRepository, fixture.penalties);
         verifyNoMoreInteractions(fixture.driversRepository, fixture.resultsRepository, fixture.sprintsRepository,
                 fixture.penalties);
     }
@@ -215,7 +211,12 @@ class TeamServiceTest {
         final List<Driver> drivers = new ArrayList<>();
         final List<Result> results = new ArrayList<>();
         final List<Sprint> sprints = new ArrayList<>();
+        final List<Penalty> penaltyRows = new ArrayList<>();
         final TeamService service;
+
+        DriverService.Rows rows() {
+            return DriverService.Rows.from(results, sprints, penaltyRows);
+        }
 
         BatchFixture() {
             TeamMapper teamMapper = Mappers.getMapper(TeamMapper.class);
@@ -237,6 +238,10 @@ class TeamServiceTest {
                     for (int number = 0; number < (kind == 0 ? 4 : 1); number++) {
                         Driver driver = new Driver((long) drivers.size() + 1, "Driver " + number, number, "", season, team);
                         drivers.add(driver);
+                        if (driver.getId() % 2 == 1) {
+                            penaltyRows.add(new Penalty(null, null, driver, "", null, null));
+                            penaltyRows.add(new Penalty(null, null, driver, "", null, null));
+                        }
                         if (kind == 2) // driver without results
                             continue;
                         Race race = new Race((long) seasonNumber, "Race", "", "",
@@ -259,12 +264,8 @@ class TeamServiceTest {
                     .filter(result -> call.<List<Long>>getArgument(0).contains(result.getDriver().getId())).toList());
             lenient().when(resultsRepository.findWithRaceAndPositionByDriverIds(anyList())).thenAnswer(call -> results.stream()
                     .filter(result -> call.<List<Long>>getArgument(0).contains(result.getDriver().getId())).toList());
-            lenient().when(sprintsRepository.findWithPositionByDriverIds(anyList())).thenAnswer(call -> sprints.stream()
-                    .filter(sprint -> call.<List<Long>>getArgument(0).contains(sprint.getDriver().getId())).toList());
             lenient().when(sprintsRepository.findByDriverIds(anyList())).thenAnswer(call -> sprints.stream()
                     .filter(sprint -> call.<List<Long>>getArgument(0).contains(sprint.getDriver().getId())).toList());
-            lenient().when(penalties.countByDriver(anyList())).thenAnswer(call -> call.<List<Long>>getArgument(0).stream()
-                    .filter(id -> id % 2 == 1).map(id -> new Object[] { id, 2L }).toList());
             lenient().when(penalties.findByDriverIds(anyList())).thenAnswer(call ->
                     (int) call.<List<Long>>getArgument(0).stream().filter(id -> id % 2 == 1).count() * 2);
             lenient().when(championships.findByDriverIds(anyList())).thenAnswer(call ->

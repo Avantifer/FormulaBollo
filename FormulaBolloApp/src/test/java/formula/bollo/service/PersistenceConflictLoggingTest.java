@@ -218,7 +218,7 @@ class PersistenceConflictLoggingTest {
         Race next = new Race(RACE_ID + 1, "Next", "", "", race.getDateStart().plusDays(7), season, 0);
         when(races.findBySeason(Constants.ACTUAL_SEASON)).thenReturn(List.of(race, next));
         doReturn(List.of(new FantasyPriceDriver(null, driver, next, 1_000_000)))
-                .when(service).createDriversPrices(anyList(), eq(next));
+                .when(service).createDriversPrices(anyList(), eq(next), anyMap());
         doReturn(List.of()).when(service).createTeamsPrices(anyList(), eq(next));
         return () -> service.saveDriverTeamPrices((int) RACE_ID);
     }

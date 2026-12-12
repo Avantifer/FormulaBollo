@@ -2,6 +2,8 @@ package formula.bollo.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
@@ -311,7 +313,7 @@ class LoggingOpsBehaviorTest {
         var driver = new formula.bollo.entity.Driver();
         driver.setId(8601L);
         driver.setName(USERNAME);
-        when(prices.missingDriverPrices(7341)).thenReturn(List.of(driver));
+        when(prices.missingDriverPrices(eq(7341), anyMap())).thenReturn(List.of(driver));
 
         closeTransaction().executeWithoutResult(tx ->
                 assertEquals(200, service.closeRace(closeRequest(), "version").getStatusCode().value()));
@@ -320,7 +322,7 @@ class LoggingOpsBehaviorTest {
         assertEquals(1, warnings.size(), renderedLogs());
         assertEquals("Fantasy no calculado: raceId=7341, driverIds=[8601]", warnings.getFirst().getFormattedMessage());
         assertFalse(renderedLogs().contains(USERNAME), renderedLogs());
-        verify(prices, never()).saveDriverTeamPrices(7341);
+        verify(prices, never()).saveDriverTeamPrices(eq(7341), anyMap());
     }
 
     private RaceCloseDTO closeRequest() {
@@ -348,8 +350,8 @@ class LoggingOpsBehaviorTest {
         when(entityManager.find(formula.bollo.entity.Race.class, 7341L)).thenReturn(storedRace);
         when(results.saveResults(any())).thenReturn(ResponseEntity.ok("saved"));
         when(races.saveRace(any())).thenReturn(ResponseEntity.ok("saved"));
-        when(points.saveDriverTeamPoints(7341)).thenReturn(ResponseEntity.ok("saved"));
-        when(prices.saveDriverTeamPrices(7341)).thenReturn(ResponseEntity.status(priceStatus).body("prices"));
+        when(points.saveDriverTeamPoints(eq(7341), anyMap())).thenReturn(ResponseEntity.ok("saved"));
+        when(prices.saveDriverTeamPrices(eq(7341), anyMap())).thenReturn(ResponseEntity.status(priceStatus).body("prices"));
         return new RaceCloseService(results, races, points, prices, entityManager, mock(ResultsVersionService.class), false);
     }
 

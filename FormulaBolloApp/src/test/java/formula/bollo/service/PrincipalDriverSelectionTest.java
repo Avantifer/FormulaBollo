@@ -150,7 +150,7 @@ class PrincipalDriverSelectionTest {
         when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all);
         for (List<Driver> order : List.of(List.of(older, kick, ferrari), List.of(ferrari, kick, older),
                 List.of(kick, ferrari, older))) {
-            var overview = service.counters(order, service.loadRows(order));
+            var overview = service.counters(order, DriverService.Rows.from(all, List.of(), List.of()));
             var profile = service.getAllInfoDriver(order);
             assertThat(overview.getDriver()).isEqualTo(profile.getDriver());
             assertThat(overview.getDriver().getTeam().getName()).isEqualTo("Kick Sauber");
