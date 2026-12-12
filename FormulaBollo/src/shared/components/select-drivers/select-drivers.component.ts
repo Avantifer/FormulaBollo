@@ -28,6 +28,7 @@ export class SelectDriversComponent implements OnInit {
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
 
   @Output() driverChanged = new EventEmitter<Driver>();
+  readonly loading = signal(true);
   @Input() position?: number;
   @Input() ariaLabel = 'Piloto';
   private _driverId?: number;
@@ -78,10 +79,12 @@ export class SelectDriversComponent implements OnInit {
   }
 
   obtainAllDrivers(): void {
+    this.loading.set(true);
     this.driverApiService
     .getAllDrivers(this.season().number)
     .subscribe({
       next: (drivers: Driver[]) => {
+          this.loading.set(false);
           this.drivers.set(drivers);
           
           if (this.position != undefined) {
@@ -94,6 +97,7 @@ export class SelectDriversComponent implements OnInit {
 
         },
         error: (error) => {
+          this.loading.set(false);
           this.messageInfoService.showError(ERROR_DRIVER_FETCH, error);
           console.log(error);
           throw error;

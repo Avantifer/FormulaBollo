@@ -19,6 +19,7 @@ export class SelectPenaltySeveritiesComponent implements OnInit {
   private readonly penaltySeverityApiService: PenaltySeverityApiService = inject(PenaltySeverityApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
   @Output() penaltySeverityChanged = new EventEmitter<PenaltySeverity>();
+  readonly loading = signal(true);
   
   public readonly penaltySeverities: WritableSignal<PenaltySeverity[]> = signal<PenaltySeverity[]>([]);
   public penaltySeveritiesForm: FormGroup = new FormGroup({
@@ -38,9 +39,11 @@ export class SelectPenaltySeveritiesComponent implements OnInit {
   }
 
   obtainAllPenaltySeverities(): void {
+    this.loading.set(true);
     this.penaltySeverityApiService.getAllPenaltiesSeverity()
       .subscribe({
         next: (penaltySeverities) => {
+          this.loading.set(false);
           this.penaltySeverities.set(penaltySeverities);
           if (this.penaltySeverities().length > 0) {
             setTimeout(() => {
@@ -49,6 +52,7 @@ export class SelectPenaltySeveritiesComponent implements OnInit {
           }
         },
         error: (error) => {
+          this.loading.set(false);
           this.messageInfoService.showError(ERROR_PENALTIES_FETCH, error);
           console.error(error);
         }

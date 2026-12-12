@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, HostListener, inject, OnDestroy, Signal, signal, viewChild, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, HostListener, inject, OnDestroy, signal, viewChild, WritableSignal } from '@angular/core';
 import { UnsavedChangesDialogComponent } from '../../../../shared/components/unsaved-changes-dialog/unsaved-changes-dialog.component';
 import { SelectDriversComponent } from '../../../../shared/components/select-drivers/select-drivers.component';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
@@ -16,10 +16,8 @@ import { CardModule } from 'primeng/card';
 import { AbstractControl, FormsModule } from '@angular/forms';
 import { Penalty } from '../../../../shared/models/penalty';
 import { PenaltiesApiService } from '../../../../shared/services/api/penalties-api.service';
-import { catchError, defer, EMPTY, finalize, map, Subject, switchMap, takeUntil } from 'rxjs';
+import { catchError, defer, EMPTY, finalize, map, startWith, Subject, switchMap, takeUntil } from 'rxjs';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { UtilsService } from '../../../../shared/services/utils.service';
 import { ERROR_PENALTIES_FETCH } from '../../../constants';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { TableModule } from 'primeng/table';
@@ -51,7 +49,6 @@ export class AdminPenaltiesComponent implements OnDestroy {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly penaltyApiService: PenaltiesApiService = inject(PenaltiesApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
-  private readonly utilsService: UtilsService = inject(UtilsService);
   private readonly raceSelector = viewChild(SelectRacesComponent);
   private readonly driverSelector = viewChild(SelectDriversComponent);
   private readonly severitySelector = viewChild(SelectPenaltySeveritiesComponent);
@@ -78,18 +75,36 @@ export class AdminPenaltiesComponent implements OnDestroy {
   visible: boolean = false;
   readonly penaltiesToShow: WritableSignal<string> = signal("");
   penaltiesToSave: Penalty[] = [];
-  penaltiesTable: Signal<Penalty[]> = toSignal(
-    this.penaltyApiService.getPenaltiesPerDriver()
-    .pipe(
-      catchError((error) => this.utilsService.handleError(ERROR_PENALTIES_FETCH, error, []))
-    ),
-    { initialValue: [] }
-  );
+  readonly penaltiesTable = signal<Penalty[]>([]);
+  readonly tableLoading = signal(true);
+  readonly tableLoadFailed = signal(false);
+  private readonly tableReload$ = new Subject<void>();
 
   private readonly destroy$: Subject<void> = new Subject<void>();
   private readonly selectionChanges$ = new Subject<PenaltySelection | undefined>();
 
   constructor() {
+    this.tableReload$.pipe(
+      startWith(undefined),
+      switchMap(() => {
+        this.tableLoading.set(true);
+        this.tableLoadFailed.set(false);
+        return this.penaltyApiService.getPenaltiesPerDriver().pipe(
+          catchError(error => {
+            this.tableLoading.set(false);
+            this.tableLoadFailed.set(true);
+            this.messageInfoService.showError(ERROR_PENALTIES_FETCH, error);
+            console.error(error);
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntil(this.destroy$),
+    ).subscribe(penalties => {
+      this.penaltiesTable.set(penalties);
+      this.tableLoading.set(false);
+    });
+
     this.selectionChanges$.pipe(
       switchMap(selection => {
         if (!selection) return EMPTY;
@@ -120,6 +135,11 @@ export class AdminPenaltiesComponent implements OnDestroy {
     this.destroy$.next();
     this.destroy$.complete();
     this.selectionChanges$.complete();
+    this.tableReload$.complete();
+  }
+
+  reloadPenaltiesTable(): void {
+    this.tableReload$.next();
   }
 
   onPenaltySeverityChange(newPenaltySeverity: PenaltySeverity): void {
@@ -245,6 +265,7 @@ export class AdminPenaltiesComponent implements OnDestroy {
         this.deleteConfirmationVisible.set(false);
       }
       this.messageInfoService.showSuccess(success);
+      this.reloadPenaltiesTable();
     });
   }
 }

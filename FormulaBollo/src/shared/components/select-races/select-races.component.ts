@@ -77,13 +77,16 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
 
   racesFinishedAndActual(): void {
     this.loadSubscription?.unsubscribe();
+    this.loading.set(true);
     this.loadSubscription = this.raceService.getAllRacesFinishedAndActual(this.season().number)
       .pipe(
         catchError((error) => {
+          this.loading.set(false);
           return this.utilsService.handleError<Race[]>(ERROR_RACE_FETCH, error)
         })
       )
       .subscribe((races: Race[]) => {
+        this.loading.set(false);
         this.races.set(races);
         if (races.length > 0) {
           this.racesForm.get('race')?.setValue(races[races.length - 1]);
