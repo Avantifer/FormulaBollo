@@ -36,7 +36,7 @@
 			[attr.aria-describedby]="loadFailed() ? 'penalty-load-error' : null"
 			[ngModel]="penaltiesToShow()"
 			(ngModelChange)="penaltiesToShow.set($event)"
-			placeholder="Describe la razón de la penalización... (Tip: Separa múltiples penalizaciones con puntos)"
+			placeholder="Escribe una sanción por línea..."
 			[autoResize]="true"
 			class="w-full"></textarea>
 		@if (loadFailed()) {
@@ -49,6 +49,25 @@
 	<div class="flex justify-end mt-8">
 		<p-button label="Guardar Penalizaciones" [disabled]="isLoading() || isSaving() || (!!raceSelected && !!driverSelected && !!penaltySeveritySelected && !canSave())" (onClick)="savePenalties()" class="savePenalties" />
 	</div>
+	<p-dialog [visible]="deleteConfirmationVisible()" (visibleChange)="deleteConfirmationVisible.set($event)" [modal]="true" [dismissableMask]="!isSaving()" [closable]="false" [style]="{ width: '30rem' }">
+		<ng-template #header>
+			<div class="flex items-center gap-3 mb-4">
+				<div class="size-12 shrink-0 rounded-row bg-panel-alt flex items-center justify-center">
+					<i class="pi pi-exclamation-triangle text-sector-down" style="font-size: 22px"></i>
+				</div>
+				<div>
+					<h3 class="text-lg font-display uppercase text-ink">Confirmar Borrado</h3>
+					<p class="text-sm text-ink-soft">Esta acción no se puede deshacer</p>
+				</div>
+			</div>
+		</ng-template>
+		<span class="text-ink-soft block mb-8">Vas a borrar {{ loadedPenaltyCount() }} penalizaciones de este grupo. Esta acción no se puede deshacer.</span>
+		<p-divider />
+		<ng-template #footer>
+			<p-button label="Cancelar" [disabled]="isSaving()" (onClick)="deleteConfirmationVisible.set(false)" class="flex-1 min-w-0" />
+			<p-button label="Borrar" icon="pi pi-trash" [disabled]="isSaving()" (onClick)="confirmDeletePenalties()" class="deletePenalties flex-1 min-w-0" />
+		</ng-template>
+	</p-dialog>
 	<p-divider />
 	<h2 class="font-display uppercase tracking-wide text-ink text-display-md mt-7">Penalizaciones Existentes</h2>
 	<p-table styleClass="timing-tower" [value]="penaltiesTable()" [scrollable]="true" [tableStyle]="{ 'min-width': '50rem' }" class="mb-4 penaltiesTable">
@@ -106,16 +125,17 @@
 		</ng-template>
 		<div class="rounded-row p-4 mb-4 bg-panel-alt border border-rule">
 			<span class="text-ink-soft">
-				Puedes agregar múltiples penalizaciones en el campo de razón separándolas con un
-				<strong class="text-ink">punto (.)</strong>
+				Puedes agregar múltiples penalizaciones en el campo de razón escribiendo
+				<strong class="text-ink">una sanción por línea</strong>.
 			</span>
 			<p-card>
 				<p class="text-xs font-medium mb-2 text-ink">Ejemplo:</p>
-				<p class="m-0 text-ink">Se ha estrellado contra otro piloto. Se ha saltado una curva.</p>
+				<p class="m-0 text-ink">Se ha estrellado contra otro piloto.</p>
+				<p class="m-0 text-ink">Se ha saltado una curva.</p>
 			</p-card>
 			<span class="text-xs text-ink-soft">
 				<i class="pi pi-lightbulb mr-1 text-warn"></i>
-				<strong>Tip:</strong> Cada frase separada por punto se considerará una penalización independiente para el mismo piloto.
+				<strong>Tip:</strong> Cada línea se considerará una penalización independiente para el mismo piloto.
 			</span>
 		</div>
 		<p-divider />

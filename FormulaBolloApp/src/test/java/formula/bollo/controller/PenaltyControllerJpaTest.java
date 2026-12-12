@@ -2,7 +2,9 @@ package formula.bollo.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
@@ -76,6 +78,41 @@ class PenaltyControllerJpaTest {
         penaltyB = persist(new Penalty(null, race, driver, "Reason B", severityB, season));
         em.flush();
         em.clear();
+    }
+
+    @Test
+    void getReturnsTheRequestedGroupInTheCurrentSeason() throws Exception {
+        mvc.perform(get("/penalties/perDriverPerRace")
+                .param("driverId", driver.getId().toString())
+                .param("raceId", race.getId().toString())
+                .param("severityId", severityB.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].reason").value("Reason B"))
+                .andExpect(jsonPath("$[0].id").value(penaltyB.getId().intValue()));
+    }
+
+    @Test
+    void getReturnsOnlyTheRequestedGroupInAPastSeason() throws Exception {
+        Season season = persist(new Season(null, "Past season", Constants.ACTUAL_SEASON - 1, 2025));
+        Team team = persist(new Team(null, "Past team", "", "", season));
+        Driver pastDriver = persist(new Driver(null, "Ana", 1, "", season, team));
+        Race pastRace = persist(new Race(null, "Past GP", "", "",
+                LocalDateTime.of(2025, 1, 1, 12, 0), season, 1));
+        Penalty pastPenalty = persist(new Penalty(null, pastRace, pastDriver, "Past reason", severityB, season));
+        persist(new Penalty(null, pastRace, pastDriver, "Other severity", penaltyA.getPenaltySeverity(), season));
+        persist(new Penalty(null, race, driver, "Other race", severityB, race.getSeason()));
+        em.flush();
+        em.clear();
+
+        mvc.perform(get("/penalties/perDriverPerRace")
+                .param("driverId", pastDriver.getId().toString())
+                .param("raceId", pastRace.getId().toString())
+                .param("severityId", severityB.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].reason").value("Past reason"))
+                .andExpect(jsonPath("$[0].id").value(pastPenalty.getId().intValue()));
     }
 
     @Test

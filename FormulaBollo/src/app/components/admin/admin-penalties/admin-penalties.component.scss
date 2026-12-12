@@ -9,6 +9,18 @@
     background: color-mix(in srgb, var(--accent) 85%, black);
   }
 
+  .deletePenalties .p-button {
+    background: transparent;
+    color: var(--sector-down);
+    border: 1px solid var(--sector-down);
+    box-shadow: none;
+  }
+
+  .deletePenalties .p-button:hover {
+    background: var(--sector-down);
+    color: var(--panel);
+  }
+
   .p-dialog {
     box-shadow: none;
   }

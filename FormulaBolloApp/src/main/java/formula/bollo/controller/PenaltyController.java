@@ -85,6 +85,6 @@ public class PenaltyController {
         log.info("Se recoge la penalizacion del piloto {} y de la carrera {} y con la severidad de {}", driverId,
                 raceId, severityId);
         return this.penaltyMapper.convertPenaltiesToPenaltiesDTO(penaltyRepository
-                .findByDriverAndRaceAndSeverity(driverId, raceId, severityId, Constants.ACTUAL_SEASON));
+                .findByDriverAndRaceAndSeverity(driverId, raceId, severityId));
     }
 }
