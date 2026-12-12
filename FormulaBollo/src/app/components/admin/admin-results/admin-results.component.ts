@@ -309,6 +309,13 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
     defer(save).pipe(
       takeUntil(this.destroy$),
       tap(response => {
+        if (!sprint) {
+          this.raceSelector()?.races.update(races => races.map(option =>
+            option.id === race.id ? { ...option, dateStart } : option));
+          if (race.id === this.raceSelected?.id) {
+            this.raceSelected = { ...this.raceSelected, dateStart };
+          }
+        }
         if (generation === this.raceGeneration && race.id === this.raceSelected?.id
             && sprint === this.isSprint && version === this.resultsVersion) {
           this.baseline = submittedValues;
