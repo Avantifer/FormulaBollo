@@ -55,16 +55,22 @@ describe('HomeDriversComponent ranking and retry', () => {
     expect(fixture.nativeElement.textContent).toContain('Tercero');
   });
 
-  it('places the single full standings link immediately after the top three and before the unchanged top ten', () => {
+  it('shows the full standings link after the podium on mobile and after the top ten from md', () => {
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
     const links = root.querySelectorAll<HTMLAnchorElement>('a[href="/drivers"]');
-    expect(links.length).toBe(1);
+    expect(links.length).toBe(2);
+    expect(links[0].parentElement?.classList.contains('md:hidden')).toBeTrue();
     expect(links[0]?.textContent).toContain('Ver clasificación completa');
     const top3 = root.querySelector('app-top3-drivers')!;
     const top10 = root.querySelector('app-top10-drivers')!;
     expect(top3.nextElementSibling?.contains(links[0])).toBeTrue();
-    expect(links[0].compareDocumentPosition(top10) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const desktopLink = links[1];
+    expect(desktopLink).not.toBeNull();
+    expect(desktopLink?.parentElement?.classList.contains('hidden')).toBeTrue();
+    expect(desktopLink?.parentElement?.classList.contains('md:block')).toBeTrue();
+    expect(desktopLink?.querySelector('i[aria-hidden="true"]')).not.toBeNull();
+    expect(top10.querySelector('.drivers-top10')?.classList.contains('md:pb-0')).toBeTrue();
     expect(top10.querySelectorAll('.drivers-top10-container').length).toBe(3);
   });
 
