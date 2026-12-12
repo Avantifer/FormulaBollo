@@ -1,7 +1,9 @@
 <div class="pb-[76px] md:pb-0">
+	<a href="#main" class="fixed top-2 left-2 z-[10000] inline-flex min-h-11 -translate-y-[calc(100%+1rem)] items-center rounded-row border border-rule bg-panel px-4 py-2 text-ink focus:translate-y-0" (click)="skipToContent($event)">Saltar al contenido</a>
 	<p-toast [life]="10000" [preventOpenDuplicates]="true" />
 	<app-header />
-	<main class="block min-h-screen">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{{ pageAnnouncement() }}</div>
+	<main #mainContent id="main" tabindex="-1" class="block min-h-screen">
 		@if (seasonBootstrap.failed()) {
 			<section class="my-container mx-auto my-4 rounded-panel border border-rule border-l-4 border-l-warn bg-panel-alt p-4" role="status" aria-label="Estado de la temporada">
 				<p class="text-sm text-ink">No se ha podido confirmar la temporada actual. La administración no está disponible hasta confirmarla.</p>

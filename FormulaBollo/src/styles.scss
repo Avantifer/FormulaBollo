@@ -191,6 +191,10 @@ button:not(:disabled),
   outline-offset: 2px;
 }
 
+main:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
