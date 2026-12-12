@@ -70,7 +70,8 @@ public class StatisticsService {
         var drivers = driverRepository.findForStatistics(scope);
         var teams = teamRepository.findForStatistics(scope);
         List<Race> races = raceRepository.findForStatistics(scope).stream().sorted(CALENDAR_ORDER).toList();
-        List<Result> original = resultRepository.findForStatistics(scope);
+        List<Result> original = resultRepository.findForStatistics(scope).stream()
+                .filter(row -> row.getRace().getFinished() == 1).toList();
         List<Sprint> sprints = sprintRepository.findForStatistics(scope);
         List<Penalty> penalties = penaltyRepository.findForStatistics(scope);
 
