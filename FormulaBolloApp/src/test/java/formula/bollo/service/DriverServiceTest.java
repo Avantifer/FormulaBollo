@@ -117,6 +117,7 @@ class DriverServiceTest {
         Driver latest = new Driver(2L, "Ana", 1, "", new Season(2L, "T2", 2, 2024), team);
         Race race = new Race();
         race.setId(1L);
+        race.setFinished(1);
         Result win = new Result(1L, race, older, new Position(1L, 1, 25), 1, 1);
         Result fourth = new Result(2L, race, latest, new Position(4L, 4, 12), 0, 0);
         Result dnf = new Result(3L, race, latest, null, 1, 0);

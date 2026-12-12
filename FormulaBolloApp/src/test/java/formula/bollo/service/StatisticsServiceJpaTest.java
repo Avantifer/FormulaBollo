@@ -1,6 +1,7 @@
 package formula.bollo.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -535,6 +536,70 @@ class StatisticsServiceJpaTest {
         assertThat(overview.getDriverEvolution().getSeries()).isEmpty();
         assertThat(overview.getTeamEvolution().getSeries()).isEmpty();
         assertThat(overview.getSummary()).isEqualTo(new StatisticsSummaryDTO(0, 0, 0, null, 0, 0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 3})
+    void overviewExcludesResultsUntilTheRaceIsClosed(int scope) {
+        Season season = season(3);
+        Driver ana = driver("Ana", team("Alpha", season));
+        Driver bea = driver("Bea", team("Beta", season));
+        Race opening = race(season, 1, 1);
+        Race pending = race(season, 2, 0);
+        Position win = position(1, 25);
+        result(ana, opening, win, 1, 0);
+        result(bea, opening, position(2, 18), 0, 1);
+        result(bea, pending, win, 1, 1);
+        result(ana, pending, null, 0, 0);
+        flushAndClear();
+
+        for (int finished : new int[]{0, 2}) {
+            races.findById(pending.getId()).orElseThrow().setFinished(finished);
+            flushAndClear();
+            StatisticsOverviewDTO overview = service.getOverview(scope);
+            org.junit.jupiter.api.Assertions.assertAll("finished=" + finished,
+                    () -> assertThat(overview.getDrivers()).extracting(dto -> dto.getDriver().getName(),
+                            DriverStatsDTO::getTotalPoints, DriverStatsDTO::getVictories, DriverStatsDTO::getPoles,
+                            DriverStatsDTO::getFastlaps, DriverStatsDTO::getPodiums,
+                            DriverStatsDTO::getRacesFinished, DriverStatsDTO::getAveragePosition)
+                            .containsExactly(tuple("Ana", 26, 1, 0, 1, 1, 1, 1.0),
+                                    tuple("Bea", 18, 0, 1, 0, 1, 1, 2.0)),
+                    () -> assertThat(overview.getTeams()).extracting(dto -> dto.getTeam().getName(),
+                            TeamStatsDTO::getTotalPoints, TeamStatsDTO::getVictories, TeamStatsDTO::getPoles,
+                            TeamStatsDTO::getFastlaps, TeamStatsDTO::getPodiums,
+                            TeamStatsDTO::getRacesFinished, TeamStatsDTO::getAveragePosition)
+                            .containsExactly(tuple("Alpha", 26, 1, 0, 1, 1, 1, 1.0),
+                                    tuple("Beta", 18, 0, 1, 0, 1, 1, 2.0)),
+                    () -> assertThat(overview.getDrivers()).allSatisfy(dto -> {
+                        assertThat(dto.getRaces()).isEqualTo(1);
+                        assertThat(dto.getDnfs()).isZero();
+                        assertThat(dto.getPoleWins()).isZero();
+                        assertThat(dto.getPositionDistribution()[0]).isEqualTo(dto.getVictories());
+                        assertThat(dto.getPositionDistribution()[20]).isZero();
+                        assertThat(dto.getPointsBySeason()).containsOnly(Map.entry(3, dto.getTotalPoints()));
+                    }),
+                    () -> assertThat(overview.getTeams()).allSatisfy(dto -> {
+                        assertThat(dto.getRaces()).isEqualTo(1);
+                        assertThat(dto.getDnfs()).isZero();
+                        assertThat(dto.getPointsBySeason()).containsOnly(Map.entry(3, dto.getTotalPoints()));
+                    }),
+                    () -> assertThat(overview.getSummary().getDistinctWinners()).isEqualTo(1),
+                    () -> assertThat(overview.getSummary().getDnfRate()).isZero(),
+                    () -> assertThat(overview.getSummary().getPoleWinRate()).isEqualTo(0.0),
+                    () -> assertThat(overview.getSummary().getMargin()).isEqualTo(8),
+                    () -> assertThat(overview.getSummary().getRaceCount()).isEqualTo(2),
+                    () -> assertThat(overview.getSummary().getFinishedRaces()).isEqualTo(1),
+                    () -> assertThat(overview.getDriverEvolution().getRaces()).extracting(StatisticsRaceDTO::getId)
+                            .containsExactly(opening.getId()),
+                    () -> assertThat(overview.getTeamEvolution().getRaces()).extracting(StatisticsRaceDTO::getId)
+                            .containsExactly(opening.getId()),
+                    () -> assertThat(overview.getDriverEvolution().getSeries()).hasSize(2).allSatisfy(series ->
+                            assertThat(series.getCumulative()).containsExactly(
+                                    driver(overview, series.getDriver().getName()).getTotalPoints())),
+                    () -> assertThat(overview.getTeamEvolution().getSeries()).hasSize(2).allSatisfy(series ->
+                            assertThat(series.getCumulative()).containsExactly(
+                                    team(overview, series.getTeam().getName()).getTotalPoints())));
+        }
     }
 
     @ParameterizedTest

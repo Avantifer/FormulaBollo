@@ -117,6 +117,7 @@ public class DriverService {
         List<Long> ids = drivers.stream().map(Driver::getId).toList();
         return new Rows(
                 this.resultRepository.findWithRaceAndPositionByDriverIds(ids).stream()
+                        .filter(result -> result.getRace().getFinished() == 1)
                         .collect(Collectors.groupingBy(result -> result.getDriver().getId())),
                 this.sprintRepository.findWithPositionByDriverIds(ids).stream()
                         .collect(Collectors.groupingBy(sprint -> sprint.getDriver().getId())),
