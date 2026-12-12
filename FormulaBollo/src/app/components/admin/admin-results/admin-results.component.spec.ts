@@ -4,6 +4,7 @@ import { NEVER, Observable, of, Subject, throwError, map } from 'rxjs';
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { provideComponentTesting, driverPointsFixture } from '../../../../testing/component-test-providers';
 import { SelectDriversComponent } from '../../../../shared/components/select-drivers/select-drivers.component';
+import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { Driver } from '../../../../shared/models/driver';
 import { Position } from '../../../../shared/models/position';
 import { Race } from '../../../../shared/models/race';
@@ -39,7 +40,7 @@ describe('AdminResultsComponent', () => {
     race = new Race(11, 'Carrera A', 'flag.png', 'circuit.png',
       '2026-05-01T10:00:00' as unknown as Date, drivers[0].season, 0);
     resultApi = jasmine.createSpyObj<ResultApiService>('ResultApiService',
-      ['getAdminResults']);
+      ['getAdminResults', 'deleteResultsFromRace']);
     sprintApi = jasmine.createSpyObj<SprintApiService>('SprintApiService',
       ['getAdminSprints', 'saveSprints']);
     raceApi = jasmine.createSpyObj<ClosingRaceApi>('RaceApiService', ['getAllRaces', 'closeRace']);
@@ -428,6 +429,122 @@ describe('AdminResultsComponent', () => {
     expect(messages.showSuccess).toHaveBeenCalledOnceWith('Carrera cerrada');
     expect((savedRows(false) as Result[]).map(row => [row.driver.id, row.position?.points ?? null, row.fastlap, row.pole]))
       .toEqual([[1, 0, 1, 1]]);
+  });
+
+  describe('saved race dates in the real selector', () => {
+    let selector: SelectRacesComponent;
+    let cachedRaces: Race[];
+    const savedDate = '2026-06-02T14:30:00';
+
+    beforeEach(async () => {
+      cachedRaces = [race, { ...race, id: 22, name: 'Carrera B' }];
+      raceApi.getAllRaces.and.returnValue(of(cachedRaces));
+      resultApi.deleteResultsFromRace.and.returnValue(of('Resultados borrados'));
+      selector = fixture.debugElement.query(By.directive(SelectRacesComponent)).componentInstance;
+      selector.obtainAllRaces();
+      await settle();
+    });
+
+    async function selectRace(id: number): Promise<void> {
+      selector.racesForm.get('race')!.setValue(selector.races().find(option => option.id === id));
+      await settle();
+    }
+
+    function fillGrid(): void {
+      component.onDriverChangeResult(drivers[0], 0);
+      component.onDriverChangeFastLap(drivers[0]);
+      component.onDriverChangePole(drivers[0]);
+    }
+
+    async function saveEditedDate(): Promise<void> {
+      fillGrid();
+      component.raceDate = new Date(2026, 5, 2, 14, 30);
+      component.saveResults();
+      await settle();
+    }
+
+    it('keeps the saved date after selecting another race and back, including the next close payload', async () => {
+      const onRaceChange = spyOn(component, 'onRaceChange').and.callThrough();
+      const confirmDiscard = spyOn(component, 'confirmDiscard').and.callThrough();
+      const loads = resultApi.getAdminResults.calls.count();
+      await saveEditedDate();
+      expect(component.raceSelected?.dateStart).toBe(savedDate);
+      expect(selector.races().find(option => option.id === race.id)?.dateStart).toBe(savedDate);
+      expect(selector.races()).not.toBe(cachedRaces);
+      expect(cachedRaces[0].dateStart).toBe('2026-05-01T10:00:00');
+      expect(selector.races()[1]).toBe(cachedRaces[1]);
+      expect(onRaceChange).not.toHaveBeenCalled();
+      expect(confirmDiscard).not.toHaveBeenCalled();
+      expect(resultApi.getAdminResults.calls.count()).toBe(loads);
+      await selectRace(22);
+      await selectRace(11);
+      expect(component.raceDate).toEqual(new Date(2026, 5, 2, 14, 30));
+      fillGrid();
+      component.saveResults();
+      expect(raceApi.closeRace).toHaveBeenCalledTimes(2);
+      expect(raceApi.closeRace.calls.mostRecent().args[0].dateStart).toBe(savedDate);
+    });
+
+    it('keeps the saved date when reloading the race', async () => {
+      await saveEditedDate();
+      component.reloadRace();
+      await settle();
+      expect(component.raceDate).toEqual(new Date(2026, 5, 2, 14, 30));
+    });
+
+    it('keeps the saved date after deleting results and saving again', async () => {
+      await saveEditedDate();
+      component.deleteResults();
+      await settle();
+      expect(resultApi.deleteResultsFromRace).toHaveBeenCalledOnceWith(11);
+      expect(component.raceDate).toEqual(new Date(2026, 5, 2, 14, 30));
+      fillGrid();
+      component.saveResults();
+      expect(raceApi.closeRace).toHaveBeenCalledTimes(2);
+      expect(raceApi.closeRace.calls.mostRecent().args[0].dateStart).toBe(savedDate);
+    });
+
+    it('updates the saved option even when another race is selected while closing', async () => {
+      const pending = new Subject<string>();
+      raceApi.closeRace.and.returnValue(versioned(pending));
+      await saveEditedDate();
+      selector.racesForm.get('race')!.setValue(selector.races()[1]);
+      await discardChanges();
+      const selected = component.raceSelected;
+      const date = component.raceDate;
+      complete(pending, 'Carrera cerrada');
+      await settle();
+      expect(component.raceSelected).toBe(selected);
+      expect(component.raceDate).toBe(date);
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      expect(selector.races()[0].dateStart).toBe(savedDate);
+      expect(cachedRaces[0].dateStart).toBe('2026-05-01T10:00:00');
+      await selectRace(11);
+      expect(component.raceDate).toEqual(new Date(2026, 5, 2, 14, 30));
+    });
+
+    for (const status of [409, 500]) {
+      it(`does not update race dates after a failed close (${status})`, async () => {
+        const selected = component.raceSelected;
+        raceApi.closeRace.and.returnValue(throwError(() => ({ status })));
+        await saveEditedDate();
+        expect(component.raceSelected).toBe(selected);
+        expect(selector.races()).toBe(cachedRaces);
+        expect(component.raceSelected?.dateStart).toBe('2026-05-01T10:00:00');
+        expect(component.hasUnsavedChanges()).toBeTrue();
+      });
+    }
+
+    it('does not update race dates after saving sprints', async () => {
+      component.isSprint = true;
+      await selectRace(11);
+      const selected = component.raceSelected;
+      await saveEditedDate();
+      expect(sprintApi.saveSprints).toHaveBeenCalledTimes(1);
+      expect(component.raceSelected).toBe(selected);
+      expect(selector.races()).toBe(cachedRaces);
+      expect(component.raceSelected?.dateStart).toBe('2026-05-01T10:00:00');
+    });
   });
 
   it('stops on a results save error without finishing or mutating the cached race', async () => {
