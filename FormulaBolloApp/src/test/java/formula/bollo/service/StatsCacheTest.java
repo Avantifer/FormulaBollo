@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.any;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.time.Clock;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -23,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.parallel.Execution;
@@ -50,9 +52,15 @@ import formula.bollo.mapper.FantasyElectionMapper;
 import formula.bollo.mapper.FantasyPointsMapper;
 import formula.bollo.mapper.FantasyPriceMapper;
 import formula.bollo.controller.FantasyController;
+import formula.bollo.controller.ResultController;
 import formula.bollo.controller.StatisticsController;
 import formula.bollo.controller.StatisticsRequestValidator;
 import formula.bollo.entity.Season;
+import formula.bollo.entity.Driver;
+import formula.bollo.entity.Position;
+import formula.bollo.entity.Race;
+import formula.bollo.entity.Result;
+import formula.bollo.entity.Team;
 import formula.bollo.config.WebSocketConfig;
 import formula.bollo.config.CacheConfig;
 import formula.bollo.repository.CacheRepository;
@@ -110,8 +118,15 @@ class StatsCacheTest {
         @Bean
         ResultService resultService(ResultRepository results, SprintRepository sprints,
                 RaceRepository races, DriverRepository drivers, PositionRepository positions) {
-            return new ResultService(results, sprints, mock(ResultMapper.class), mock(DriverMapper.class),
+            return new ResultService(results, sprints, mock(ResultMapper.class), Mappers.getMapper(DriverMapper.class),
                     races, drivers, positions);
+        }
+
+        @Bean
+        ResultController resultController(ResultRepository results, ResultService service,
+                SeasonRepository seasons, DriverRepository drivers) {
+            return new ResultController(results, mock(ResultMapper.class), service,
+                    new StatisticsRequestValidator(seasons, drivers), mock(RaceCloseService.class));
         }
 
         @Bean
@@ -240,6 +255,9 @@ class StatsCacheTest {
 
     @Autowired
     private ResultService resultService;
+
+    @Autowired
+    private ResultController resultController;
 
     @Autowired
     private ResultRepository resultRepository;
@@ -506,14 +524,52 @@ class StatsCacheTest {
     }
 
     @Test
+    void driverResultLimitsReuseTheCompleteSeasonRanking() {
+        Season season = new Season(46L, "Season 46", 46, 2026);
+        Team team = new Team(46L, "Bollo", null, null, season);
+        Race race = new Race(46L, "Race", "", "", java.time.LocalDateTime.of(2026, 1, 1, 12, 0), season, 1);
+        List<Result> rows = java.util.stream.LongStream.rangeClosed(1, 4)
+                .mapToObj(id -> new Result(id, race, new Driver(id, "Driver " + id, (int) id, "", season, team),
+                        new Position(id, (int) id, 30 - (int) id), 0, 0)).toList();
+        when(resultRepository.findBySeason(46)).thenReturn(rows);
+
+        var topThree = resultController.getTotalResultsPerDriver(46, 3);
+        var topTen = resultController.getTotalResultsPerDriver(46, 10);
+        var full = resultController.getTotalResultsPerDriver(46, null);
+
+        assertEquals(4, full.size());
+        assertEquals(List.of("Driver 1", "Driver 2", "Driver 3", "Driver 4"),
+                full.stream().map(row -> row.getDriver().getName()).toList());
+        assertEquals(full.subList(0, 3), topThree);
+        assertEquals(full, topTen);
+        verify(resultRepository, times(1)).findBySeason(46);
+    }
+
+    @Test
+    void driverResultsCacheMissStartsOneReadOnlyTransactionAndHitStartsNone() {
+        clearInvocations(transactionManager);
+
+        var full = resultController.getTotalResultsPerDriver(47, null);
+        var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        verify(transactionManager).getTransaction(definition.capture());
+        assertTrue(definition.getValue().isReadOnly());
+        verify(resultRepository).findBySeason(47);
+
+        clearInvocations(transactionManager);
+        assertSame(full, resultController.getTotalResultsPerDriver(47, null));
+        verifyNoInteractions(transactionManager);
+        verify(resultRepository, times(1)).findBySeason(47);
+    }
+
+    @Test
     void statsAreCachedAndEvictedWhenResultsChange() {
-        resultService.getTotalResultsPerDriver(2, null);
-        resultService.getTotalResultsPerDriver(2, null);
+        resultService.getTotalResultsPerDriver(2);
+        resultService.getTotalResultsPerDriver(2);
         verify(resultRepository, times(1)).findBySeason(2);
 
         resultService.deleteResults(1);
 
-        resultService.getTotalResultsPerDriver(2, null);
+        resultService.getTotalResultsPerDriver(2);
         verify(resultRepository, times(2)).findBySeason(2);
     }
 

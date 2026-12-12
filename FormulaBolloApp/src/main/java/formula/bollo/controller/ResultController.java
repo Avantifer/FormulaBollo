@@ -5,6 +5,7 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.mapper.ResultMapper;
 import formula.bollo.model.DriverPointsDTO;
@@ -52,13 +54,17 @@ public class ResultController {
     }
 
     @Operation(summary = "Get results total per driver", tags = Constants.TAG_RESULT)
-    @Transactional(readOnly = true)
     @GetMapping(path = "/totalPerDriver", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<DriverPointsDTO> getTotalResultsPerDriver(
             @RequestParam Integer season,
             @RequestParam(required = false) Integer numResults) {
+        if (numResults != null && numResults < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El numero de resultados no puede ser negativo");
+        }
+        validator.validateSeason(season);
         log.info("Coger todos los resultados de la temporada {} y con la cantidad de {}", season, numResults);
-        return this.resultService.getTotalResultsPerDriver(season, numResults);
+        List<DriverPointsDTO> results = this.resultService.getTotalResultsPerDriver(season);
+        return numResults == null ? results : results.subList(0, Math.min(numResults, results.size()));
     }
 
     @Operation(summary = "Get results total per indicated driver", tags = Constants.TAG_RESULT)

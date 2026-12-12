@@ -114,7 +114,7 @@ class ResultServiceTest {
                 new Result(2L, race, driver, new Position(2L, 2, 20), 0, 0),
                 new Result(3L, race, second, new Position(1L, 1, 30), 0, 0)));
 
-        List<DriverPointsDTO> resultList = resultService.getTotalResultsPerDriver(2, null);
+        List<DriverPointsDTO> resultList = resultService.getTotalResultsPerDriver(2);
 
         assertEquals(1, resultList.size());
         assertEquals(50, resultList.getFirst().getTotalPoints());
@@ -153,7 +153,7 @@ class ResultServiceTest {
 
     @Test
     void getTotalResultsPerDriverResultsEmpty() {
-        List<DriverPointsDTO> driverPointsDTOs = resultService.getTotalResultsPerDriver(0, 10);
+        List<DriverPointsDTO> driverPointsDTOs = resultService.getTotalResultsPerDriver(0);
         assertEquals(0, driverPointsDTOs.size());
     }
 
@@ -176,7 +176,7 @@ class ResultServiceTest {
         when(sprintRepository.findPublished()).thenReturn(List.of(
                 new Sprint(1L, race, driver, new SprintPosition(1L, 1, 8))));
 
-        List<DriverPointsDTO> driverPointsDTOs = resultService.getTotalResultsPerDriver(0, 10);
+        List<DriverPointsDTO> driverPointsDTOs = resultService.getTotalResultsPerDriver(0);
 
         assertEquals(1, driverPointsDTOs.size());
         assertEquals(34, driverPointsDTOs.getFirst().getTotalPoints());
@@ -210,9 +210,11 @@ class ResultServiceTest {
         when(resultRepository.findBySeason(anyInt())).thenReturn(Arrays.asList(result1, result2));
         when(sprintRepository.findBySeason(anyInt())).thenReturn(Collections.emptyList());
 
-        List<DriverPointsDTO> result = resultService.getTotalResultsPerDriver(2, 1);
+        List<DriverPointsDTO> result = resultService.getTotalResultsPerDriver(2);
 
-        assertEquals(1, result.size());
+        assertEquals(2, result.size());
+        assertEquals(25, result.get(0).getTotalPoints());
+        assertEquals(25, result.get(1).getTotalPoints());
     }
 
     @Test
@@ -467,7 +469,7 @@ class ResultServiceTest {
                 new Result(6L, previous, driver2, new Position(6L, 6, 15), 0, 0),
                 result, result1, result2));
         when(sprintRepository.findBySeason(1)).thenReturn(List.of(sprint, sprint1));
-        List<DriverPointsDTO> list = resultService.getTotalResultsPerDriver(1, null);
+        List<DriverPointsDTO> list = resultService.getTotalResultsPerDriver(1);
         assertEquals(List.of(2L, 1L, 3L), list.stream().map(entry -> entry.getDriver().getId()).toList());
         assertEquals(List.of(45, 30, 15), list.stream().map(DriverPointsDTO::getTotalPoints).toList());
         DriverPointsDTO first = list.stream().filter(entry -> entry.getDriver().equals(driverDTO)).findFirst().orElseThrow();
@@ -501,7 +503,7 @@ class ResultServiceTest {
 
         when(driverMapper.driverToDriverDTO(driver)).thenReturn(driverDTO);
         when(resultRepository.findBySeason(1)).thenReturn(List.of(result));
-        List<DriverPointsDTO> list = resultService.getTotalResultsPerDriver(1, null);
+        List<DriverPointsDTO> list = resultService.getTotalResultsPerDriver(1);
 
         assertEquals(PositionChange.SAME, list.get(0).getPositionChange());
         assertEquals(0, list.get(0).getPositionChangeAmount());
@@ -521,7 +523,7 @@ class ResultServiceTest {
                 new Result(2L, tied, driver, null, 0, 0), new Result(3L, older, driver, null, 0, 0));
 
         when(resultRepository.findBySeason(1)).thenReturn(unordered);
-        resultService.getTotalResultsPerDriver(1, null);
+        resultService.getTotalResultsPerDriver(1);
 
         Mockito.verify(resultRepository).findByRaceId(3);
         Mockito.verify(sprintRepository).findPublishedByRaceId(3);

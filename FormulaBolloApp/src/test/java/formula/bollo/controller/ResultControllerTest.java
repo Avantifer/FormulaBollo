@@ -50,6 +50,50 @@ class ResultControllerTest {
     }
 
     @Test
+    void totalDriverResultsLimitReturnsTheFirstDriversWithoutChangingTheFullList() throws Exception {
+        List<DriverPointsDTO> full = List.of(
+                new DriverPointsDTO(new DriverDTO(1L, "Ana", 1, "", null, null), 50),
+                new DriverPointsDTO(new DriverDTO(2L, "Bea", 2, "", null, null), 30));
+        when(service.getTotalResultsPerDriver(1)).thenReturn(full);
+
+        mvc.perform(get("/results/totalPerDriver").param("season", "1").param("numResults", "1"))
+                .andExpect(status().isOk()).andExpect(content().json(json.writeValueAsString(List.of(full.getFirst()))));
+        for (String limit : List.of("10", String.valueOf(Integer.MAX_VALUE))) {
+            mvc.perform(get("/results/totalPerDriver").param("season", "1").param("numResults", limit))
+                    .andExpect(status().isOk()).andExpect(content().json(json.writeValueAsString(full)));
+        }
+        mvc.perform(get("/results/totalPerDriver").param("season", "1").param("numResults", "0"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(get("/results/totalPerDriver").param("season", "1"))
+                .andExpect(status().isOk()).andExpect(content().json(json.writeValueAsString(full)));
+    }
+
+    @Test
+    void allSeasonsCanReturnAnEmptyRankingWithALimit() throws Exception {
+        mvc.perform(get("/results/totalPerDriver").param("season", "0").param("numResults", "10"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        verifyNoInteractions(seasons);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 999})
+    void negativeResultLimitIsBadRequestBeforeReadingResults(int season) throws Exception {
+        mvc.perform(get("/results/totalPerDriver").param("season", String.valueOf(season)).param("numResults", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("El numero de resultados no puede ser negativo"));
+        verifyNoInteractions(service, repository, mapper, seasons, drivers);
+    }
+
+    @Test
+    void invalidSeasonsAreRejectedBeforeReadingTotalDriverResults() throws Exception {
+        mvc.perform(get("/results/totalPerDriver").param("season", "-1"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/results/totalPerDriver").param("season", "999"))
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(service, repository, mapper, drivers);
+    }
+
+    @Test
     void fiftyOneDriversAreRejectedBeforeCallingTheService() throws Exception {
         mvc.perform(post("/results/totalPerSpecificDrivers").param("season", "1")
                 .contentType("application/json").content(json.writeValueAsString(ids(51))))

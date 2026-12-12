@@ -145,16 +145,13 @@ public class ResultService {
     /**
      * Retrieves the total results per driver for the current season.
      *
-     * @param numResults The optional number of drivers to return. If null, all
-     *                   drivers will be returned.
+     * @param seasonNumber The number of the season. If not season selected is 0.
      * @return A list of DriverPointsDTO objects, representing each driver's total
      *         points for the season.
      */
     @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
-    public List<DriverPointsDTO> getTotalResultsPerDriver(Integer seasonNumber, Integer numResults) {
-        if (numResults != null && numResults < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El numero de resultados no puede ser negativo");
-        }
+    @Transactional(readOnly = true)
+    public List<DriverPointsDTO> getTotalResultsPerDriver(Integer seasonNumber) {
         List<Result> results;
 
         if (seasonNumber == 0) {
@@ -175,10 +172,6 @@ public class ResultService {
         setTotalResultPointsByDriver(results, totalPointsByDriver);
         setTotalSprintsPointsByDriver(sprints, totalPointsByDriver);
         List<DriverPointsDTO> driverPointsDTOList = reOrderDriverPoints(totalPointsByDriver, results, seasonNumber == 0);
-
-        if (numResults != null && numResults < driverPointsDTOList.size()) {
-            return driverPointsDTOList.subList(0, numResults);
-        }
 
         return driverPointsDTOList;
     }
