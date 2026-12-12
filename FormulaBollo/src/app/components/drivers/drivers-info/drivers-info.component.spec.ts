@@ -694,6 +694,19 @@ describe('DriversInfoComponent season navigation', () => {
     return fixture.debugElement.query(By.directive(SelectSeasonsComponent)).componentInstance as SelectSeasonsComponent;
   }
 
+  it('trims the driver route name before loading seasons and team history', async () => {
+    params.next({ name: ' Moraga' });
+    Object.assign(route.snapshot, { paramMap: convertToParamMap({ name: ' Moraga' }) });
+    const seasons = TestBed.inject(SeasonApiService).getSeasonByDriverName as jasmine.Spy;
+    seasons.and.callFake(name => of(name === 'Moraga' ? [season] : []));
+    const history = spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+    await render();
+    expect(seasons).toHaveBeenCalledOnceWith('Moraga');
+    expect(fetchInfo).toHaveBeenCalledOnceWith('Moraga', 0);
+    expect(history).toHaveBeenCalledOnceWith('Moraga');
+    expect(navigate).not.toHaveBeenCalledWith(['/not-found'], jasmine.anything());
+  });
+
   it('opens a valid season by number and keeps Total first and selectable', async () => {
     const selector = await render('1');
     expect(selector.seasonForm.get('season')!.value).toEqual(season);

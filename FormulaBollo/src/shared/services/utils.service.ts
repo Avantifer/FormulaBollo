@@ -3,6 +3,10 @@ import { EMPTY, Observable, of } from 'rxjs';
 import { MessageInfoService } from './toastInfo.service';
 import { Position } from '../models/position';
 
+export function normalizeRouteName(name: string): string {
+  return name.replaceAll('_', ' ').trim();
+}
+
 @Injectable({
   providedIn: 'root'
 })

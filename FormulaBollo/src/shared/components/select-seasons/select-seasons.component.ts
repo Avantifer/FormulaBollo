@@ -56,6 +56,16 @@ export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {
   protected loadSeasons(): void {
     this.loadSubscription?.unsubscribe();
     this.loadError.set(null);
+    if (this.driverName !== undefined && !this.driverName) {
+      void this.router.navigate(['/not-found'], { skipLocationChange: true });
+      this.messageInfoService.showError(ERROR_DRIVER_NAME_NOT_FOUND, '');
+      return;
+    }
+    if (this.teamName !== undefined && !this.teamName) {
+      void this.router.navigate(['/not-found'], { skipLocationChange: true });
+      this.messageInfoService.showError(ERROR_TEAM_NAME_NOT_FOUND, '');
+      return;
+    }
     const includeTotal = !!this.driverName || !!this.teamName || this.statistics === 'general';
     let loaded = false;
     this.loadSubscription = this.cache.refreshOnPublish(() => this.driverName

@@ -92,6 +92,20 @@ describe('TeamsInfoComponent', () => {
     fixture.detectChanges();
   }
 
+  for (const name of [' McLaren', '_McLaren']) {
+    it(`trims route name ${JSON.stringify(name)} before loading seasons and drivers`, async () => {
+      params.next({ name });
+      Object.assign(route.snapshot, { paramMap: convertToParamMap({ name }) });
+      seasonsRequest.and.callFake(value => of(value === 'McLaren' ? [season1] : []));
+      create();
+      await fixture.whenStable();
+      expect(seasonsRequest).toHaveBeenCalledOnceWith('McLaren');
+      expect(infoRequest).toHaveBeenCalledOnceWith('McLaren', 0);
+      expect(driversRequest).toHaveBeenCalledOnceWith('McLaren', 0);
+      expect(navigate).not.toHaveBeenCalledWith(['/not-found'], jasmine.anything());
+    });
+  }
+
   it('toasts once per consecutive standings failure and resets on retry or season change', () => {
     const error = new Error('standings unavailable');
     standingsRequest.and.returnValue(throwError(() => error));

@@ -1,6 +1,6 @@
 import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
-import { UtilsService } from '../../../../shared/services/utils.service';
+import { normalizeRouteName, UtilsService } from '../../../../shared/services/utils.service';
 import { Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { SelectSeasonsComponent } from "../../../../shared/components/select-seasons/select-seasons.component";
 import { Season } from '../../../../shared/models/season';
@@ -42,7 +42,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
   private readonly resultApiService = inject(ResultApiService);
   protected readonly router: Router = inject(Router);
 
-  protected driverName: string = this.activatedRoute.snapshot.paramMap.get("name")!.replaceAll("_", " ");
+  protected driverName: string = normalizeRouteName(this.activatedRoute.snapshot.paramMap.get("name")!);
   protected initialSeasonNumber?: number;
   protected readonly selectedSeasonNumber = signal(0);
   protected readonly loadError = signal<string | null>(null);
@@ -84,7 +84,7 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.activatedRoute.params.pipe(
-      map(params => params['name'].replaceAll('_', ' ') as string),
+      map(params => normalizeRouteName(params['name'])),
       distinctUntilChanged(),
       takeUntil(this.destroy$)
     ).subscribe(name => {

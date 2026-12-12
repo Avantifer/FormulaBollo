@@ -117,6 +117,15 @@ describe('PageTitleStrategy', () => {
     expect(title.getTitle()).toBe('Escuderías · FormulaBollo');
   });
 
+  for (const [section, name] of [['drivers', 'Moraga'], ['teams', 'McLaren']] as const) {
+    it(`keeps the loaded ${section} title through query navigation with a leading space`, async () => {
+      await harness.navigateByUrl(`/${section}/%20${name}?season=3`);
+      TestBed.inject(PageTitleStrategy).setLoadedPage(section, name, name, 3);
+      await TestBed.inject(Router).navigate([], { queryParams: { season: 4 } });
+      expect(title.getTitle()).toBe(`${name} · Temporada 4 · FormulaBollo`);
+    });
+  }
+
   it('uses the deepest available title, including an admin parent', async () => {
     TestBed.inject(Router).resetConfig([
       { path: 'admin', title: 'Administración', children: [
