@@ -27,6 +27,9 @@ export class MessageInfoService {
   /** Algunos llamadores pasan el HttpErrorResponse entero: se muestra su mensaje, no "[object Object]". */
   private toText(message: unknown): string {
     if (typeof message === "string") return message;
+    if ((message as { status?: number })?.status === 401) {
+      return "Tu sesión ha caducado. Vuelve a iniciar sesión.";
+    }
     const body = (message as { error?: unknown })?.error;
     if (typeof body === "string" && body) return body;
     return (body as { message?: string })?.message ?? (message as { message?: string })?.message ?? "Ha ocurrido un error";

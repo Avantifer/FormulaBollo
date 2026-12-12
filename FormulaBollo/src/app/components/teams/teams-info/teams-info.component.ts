@@ -15,7 +15,7 @@ import { TeamApiService } from '../../../../shared/services/api/team-api.service
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
 import { ResultApiService } from '../../../../shared/services/api/result-api.service';
 import { ImageService } from '../../../../shared/services/image.service';
-import { UtilsService } from '../../../../shared/services/utils.service';
+import { normalizeRouteName, UtilsService } from '../../../../shared/services/utils.service';
 import { PageTitleStrategy } from '../../../../shared/services/page-title.strategy';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { ERROR_DRIVER_FETCH, ERROR_TEAM_INFO_FETCH } from '../../../constants';
@@ -39,7 +39,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
   private readonly driverApiService = inject(DriverApiService);
   private readonly resultApiService = inject(ResultApiService);
 
-  protected teamName = this.activatedRoute.snapshot.paramMap.get('name')!.replaceAll('_', ' ');
+  protected teamName = normalizeRouteName(this.activatedRoute.snapshot.paramMap.get('name')!);
   protected initialSeasonNumber?: number;
   protected readonly selectedSeasonNumber = signal(0);
   protected readonly loadError = signal<string | null>(null);
@@ -80,7 +80,7 @@ export class TeamsInfoComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.activatedRoute.params.pipe(
-      map(params => params['name'].replaceAll('_', ' ') as string),
+      map(params => normalizeRouteName(params['name'])),
       distinctUntilChanged(),
       takeUntil(this.destroy$)
     ).subscribe(name => {

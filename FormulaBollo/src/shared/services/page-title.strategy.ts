@@ -3,6 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { normalizeRouteName } from './utils.service';
 
 export function driverSeasonTitle(name: string, season: number): string {
   return `${name} · ${season ? `Temporada ${season}` : 'Total'} · FormulaBollo`;
@@ -51,7 +52,7 @@ export class PageTitleStrategy extends TitleStrategy {
     while (route.firstChild) route = route.firstChild;
     const path = route.routeConfig?.path ?? '';
     const section = path.split('/')[0];
-    const requestedName = (route.paramMap.get('name') ?? '').replaceAll('_', ' ');
+    const requestedName = normalizeRouteName(route.paramMap.get('name') ?? '');
     const loaded = this.loadedPage;
     if (loaded && loaded.section === section && loaded.requestedName.toLowerCase() === requestedName.toLowerCase()
       && (section !== 'results' || loaded.season === Number(route.paramMap.get('season')))) {
