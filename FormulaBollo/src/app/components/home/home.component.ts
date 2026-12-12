@@ -5,6 +5,7 @@ import { HomeTeamsComponent } from "./home-teams/home-teams.component";
 import { IMAGE_LOADER, NgOptimizedImage } from '@angular/common';
 import { ImageService } from '../../../shared/services/image.service';
 import { HomeConfigurationComponent } from "./home-configuration/home-configuration.component";
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-home',
@@ -20,6 +21,7 @@ import { HomeConfigurationComponent } from "./home-configuration/home-configurat
   styleUrl: './home.component.scss'
 })
 export class HomeComponent {
+  protected readonly seasonNumber = environment.seasonActual.number;
   protected readonly imageService: ImageService = inject(ImageService);
   protected readonly heroImageFailed = signal(false);
 

@@ -24,9 +24,9 @@
 				<div class="hero-shade absolute inset-0 -z-10 bg-linear-to-t from-pit from-35% to-transparent md:left-[45%] md:bg-linear-to-r md:from-15%" aria-hidden="true"></div>
 				<div class="hero-copy min-w-0 w-full md:w-1/2">
 					@if (race.finished) {
-						<span class="inline-flex items-center gap-1 rounded-row bg-pit px-2 py-1 font-display text-xs font-semibold uppercase text-on-pit"><i class="pi pi-check text-sector-up" aria-hidden="true"></i>Completada</span>
+						<span class="inline-flex items-center gap-1 rounded-row bg-pit px-2 py-1 font-display text-xs font-semibold uppercase text-on-pit"><i class="pi pi-check text-sector-up" aria-hidden="true"></i>{{ raceStatusLabel(race) }}</span>
 					} @else {
-						<span class="inline-flex rounded-row bg-accent px-2 py-1 font-display text-xs font-semibold uppercase text-on-accent">Próxima</span>
+						<span class="inline-flex rounded-row bg-accent px-2 py-1 font-display text-xs font-semibold uppercase text-on-accent">{{ raceStatusLabel(race) }}</span>
 					}
 					<h2 id="featured-race-title" class="hero-title font-display font-extrabold uppercase">{{ race.name }}</h2>
 					<div class="flex items-center gap-3">

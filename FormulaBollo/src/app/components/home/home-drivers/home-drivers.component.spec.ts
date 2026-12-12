@@ -47,11 +47,31 @@ describe('HomeDriversComponent ranking and retry', () => {
     await fixture.whenStable();
     expect(points.getAllDriverPoints).toHaveBeenCalledOnceWith(environment.seasonActual.number, 10);
     expect(drivers.getAllDrivers).not.toHaveBeenCalled();
-    expect((fixture.componentInstance as any).top3DriverPoints).toEqual([ranking[1], ranking[0], ranking[2]]);
+    expect(Array.from(fixture.nativeElement.querySelectorAll('app-top3-drivers a'),
+      (link: any) => link.querySelector('h3')?.textContent?.trim())).toEqual(ranking.map(point => point.driver.name));
     expect((fixture.componentInstance as any).driverPoints()).toEqual(ranking);
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Segundo');
     expect(fixture.nativeElement.textContent).toContain('Tercero');
+  });
+
+  it('shows the full standings link after the podium on mobile and after the top ten from md', () => {
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const links = root.querySelectorAll<HTMLAnchorElement>('a[href="/drivers"]');
+    expect(links.length).toBe(2);
+    expect(links[0].parentElement?.classList.contains('md:hidden')).toBeTrue();
+    expect(links[0]?.textContent).toContain('Ver clasificación completa');
+    const top3 = root.querySelector('app-top3-drivers')!;
+    const top10 = root.querySelector('app-top10-drivers')!;
+    expect(top3.nextElementSibling?.contains(links[0])).toBeTrue();
+    const desktopLink = links[1];
+    expect(desktopLink).not.toBeNull();
+    expect(desktopLink?.parentElement?.classList.contains('hidden')).toBeTrue();
+    expect(desktopLink?.parentElement?.classList.contains('md:block')).toBeTrue();
+    expect(desktopLink?.querySelector('i[aria-hidden="true"]')).not.toBeNull();
+    expect(top10.querySelector('.drivers-top10')?.classList.contains('md:pb-0')).toBeTrue();
+    expect(top10.querySelectorAll('.drivers-top10-container').length).toBe(3);
   });
 
   it('recovers through the rendered retry button after the API fails', async () => {

@@ -252,7 +252,11 @@ describe('Frontend regressions', () => {
     spyOn(TestBed.inject(DriverApiService), 'getAllDrivers').and.returnValue(of([driverPointsFixture.driver]));
     const fixture = TestBed.createComponent(HomeDriversComponent);
     fixture.detectChanges();
-    expect((fixture.componentInstance as any).top3Drivers).toEqual([driverPointsFixture.driver]);
+    const cards = fixture.nativeElement.querySelectorAll('app-top3-drivers a');
+    expect(cards.length).toBe(1);
+    expect(cards[0].getAttribute('href')).toBe('/drivers/Piloto_de_prueba');
+    expect(cards[0].querySelector('h3').textContent).toBe(driverPointsFixture.driver.name);
+    expect(cards[0].querySelector('.driver-rank').textContent).toBe('1º');
   });
 
   it('executes logout from the footer and uses the statistics route', () => {
