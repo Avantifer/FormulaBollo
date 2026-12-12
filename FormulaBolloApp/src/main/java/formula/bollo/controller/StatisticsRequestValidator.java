@@ -23,11 +23,19 @@ public class StatisticsRequestValidator {
     }
 
     public void validateSeason(Integer season) {
+        validateSeason(season, HttpStatus.NOT_FOUND);
+    }
+
+    public void validateSeasonBadRequest(Integer season) {
+        validateSeason(season, HttpStatus.BAD_REQUEST);
+    }
+
+    private void validateSeason(Integer season, HttpStatus missingSeasonStatus) {
         if (season == null || season < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid season");
         }
         if (season != 0 && seasons.findByNumber(season) == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found");
+            throw new ResponseStatusException(missingSeasonStatus, "Season not found");
         }
     }
 

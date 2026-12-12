@@ -2,7 +2,6 @@ package formula.bollo.controller;
 
 import java.util.List;
 
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,15 +59,13 @@ public class DriverController {
     }
 
     @Operation(summary = "Get info of a driver", tags = Constants.TAG_DRIVER)
-    @Cacheable(cacheNames = Constants.CACHE_STATS, unless = "#result == null")
-    @Transactional(readOnly = true)
     @GetMapping(path = "/infoDriverByName", produces = MediaType.APPLICATION_JSON_VALUE)
     public DriverInfoDTO getinfoDriverByName(@RequestParam(required = false) Integer season,
             @RequestParam String driverName) {
         log.info("Se coge la informacion del piloto {}y de la temporada {}", driverName, season);
-        List<Driver> drivers = (season == null || season == 0) ? driverRepository.findByName(driverName)
-                : driverRepository.findByNameAndSeason(season, driverName);
-        return this.driverService.getAllInfoDriver(drivers);
+        int normalizedSeason = season == null ? 0 : season;
+        return driverRepository.findCanonicalNames(normalizedSeason, driverName.strip()).stream().findFirst()
+                .map(name -> driverService.getInfoDriverByName(normalizedSeason, name)).orElse(null);
     }
 
     @Operation(summary = "Get a driver's team history", tags = Constants.TAG_DRIVER)

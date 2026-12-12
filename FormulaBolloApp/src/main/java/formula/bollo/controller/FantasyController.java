@@ -43,14 +43,17 @@ public class FantasyController {
     private FantasyClasificationService fantasyClasificationService;
     private FantasyPriceService fantasyPriceService;
     private FantasyElectionService fantasyElectionService;
+    private final StatisticsRequestValidator validator;
 
     public FantasyController(
             FantasyClasificationService fantasyClasificationService,
             FantasyPriceService fantasyPriceService,
-            FantasyElectionService fantasyElectionService) {
+            FantasyElectionService fantasyElectionService,
+            StatisticsRequestValidator validator) {
         this.fantasyClasificationService = fantasyClasificationService;
         this.fantasyPriceService = fantasyPriceService;
         this.fantasyElectionService = fantasyElectionService;
+        this.validator = validator;
     }
 
     @GetMapping(path = "/adminPrices", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -112,6 +115,7 @@ public class FantasyController {
     @Operation(summary = Constants.FANTASY_CLASIFICATION_SUMMARY, tags = Constants.TAG_FANTASY)
     @GetMapping(path = "/clasification", produces = MediaType.APPLICATION_JSON_VALUE)
     public FantasyClasificationDTO getFantasyClasification(@RequestParam Integer numberSeason) {
+        validator.validateSeasonBadRequest(numberSeason);
         return this.fantasyClasificationService.getFantasyClasification(numberSeason);
     }
 

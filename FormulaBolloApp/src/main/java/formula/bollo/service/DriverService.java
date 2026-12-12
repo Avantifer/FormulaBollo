@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.transaction.annotation.Transactional;
 
 import formula.bollo.entity.Driver;
 import formula.bollo.entity.Result;
@@ -18,6 +20,7 @@ import formula.bollo.model.DriverTeamHistoryDTO;
 import formula.bollo.model.DriverInfoDTO;
 import formula.bollo.repository.*;
 import formula.bollo.utils.PrincipalDriver;
+import formula.bollo.utils.Constants;
 
 @Service
 public class DriverService {
@@ -31,6 +34,7 @@ public class DriverService {
     private ResultMapper resultMapper;
 
     private ResultService resultService;
+    private final DriverRepository driverRepository;
 
     public DriverService(
             ResultRepository resultRepository,
@@ -39,7 +43,8 @@ public class DriverService {
             SprintRepository sprintRepository,
             DriverMapper driverMapper,
             ResultMapper resultMapper,
-            ResultService resultService) {
+            ResultService resultService,
+            DriverRepository driverRepository) {
         this.resultRepository = resultRepository;
         this.championshipRepository = championshipRepository;
         this.penaltyRepository = penaltyRepository;
@@ -47,6 +52,15 @@ public class DriverService {
         this.driverMapper = driverMapper;
         this.resultMapper = resultMapper;
         this.resultService = resultService;
+        this.driverRepository = driverRepository;
+    }
+
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
+    @Transactional(readOnly = true)
+    public DriverInfoDTO getInfoDriverByName(int season, String canonicalName) {
+        List<Driver> drivers = season == 0 ? driverRepository.findByName(canonicalName)
+                : driverRepository.findByNameAndSeason(season, canonicalName);
+        return getAllInfoDriver(drivers);
     }
 
     /**

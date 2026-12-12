@@ -30,7 +30,9 @@ class OptionalSeasonControllerTest {
     @Test
     void omittedDriverSeasonBehavesLikeZero() throws Exception {
         DriverRepository drivers = mock(DriverRepository.class);
-        DriverController controller = new DriverController(drivers, mock(DriverMapper.class), mock(DriverService.class));
+        DriverService service = mock(DriverService.class);
+        when(drivers.findCanonicalNames(0, "Driver")).thenReturn(List.of("Driver"));
+        DriverController controller = new DriverController(drivers, mock(DriverMapper.class), service);
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         mvc.perform(get("/drivers/byTeamName").param("teamName", "Team")).andExpect(status().isOk());
@@ -41,22 +43,26 @@ class OptionalSeasonControllerTest {
                 .andExpect(status().isOk());
 
         verify(drivers, times(2)).findByTeamName("Team");
-        verify(drivers, times(2)).findByName("Driver");
+        verify(drivers, times(2)).findCanonicalNames(0, "Driver");
+        verify(service, times(2)).getInfoDriverByName(0, "Driver");
         verifyNoMoreInteractions(drivers);
     }
 
     @Test
     void omittedTeamSeasonBehavesLikeZero() throws Exception {
         TeamRepository teams = mock(TeamRepository.class);
+        TeamService service = mock(TeamService.class);
+        when(teams.findCanonicalNames(0, "Team")).thenReturn(List.of("Team"));
         TeamController controller = new TeamController(teams, mock(DriverRepository.class), mock(TeamMapper.class),
-                mock(TeamService.class));
+                service, mock(StatisticsRequestValidator.class));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         mvc.perform(get("/teams/infoTeamByName").param("teamName", "Team")).andExpect(status().isOk());
         mvc.perform(get("/teams/infoTeamByName").param("teamName", "Team").param("season", "0"))
                 .andExpect(status().isOk());
 
-        verify(teams, times(2)).findByName("Team");
+        verify(teams, times(2)).findCanonicalNames(0, "Team");
+        verify(service, times(2)).getInfoTeamByName(0, "Team");
         verifyNoMoreInteractions(teams);
     }
 

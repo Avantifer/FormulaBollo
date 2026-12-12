@@ -15,6 +15,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.transaction.annotation.Transactional;
 
 import formula.bollo.entity.Driver;
 import formula.bollo.entity.Race;
@@ -37,6 +39,8 @@ import formula.bollo.repository.ConstructorRepository;
 import formula.bollo.repository.DriverRepository;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.repository.SprintRepository;
+import formula.bollo.repository.TeamRepository;
+import formula.bollo.utils.Constants;
 
 @Service
 public class TeamService {
@@ -50,6 +54,7 @@ public class TeamService {
     private ResultMapper resultMapper;
 
     private DriverService driverService;
+    private final TeamRepository teamRepository;
 
     public TeamService(
             ResultRepository resultRepository,
@@ -59,7 +64,8 @@ public class TeamService {
             TeamMapper teamMapper,
             DriverMapper driverMapper,
             ResultMapper resultMapper,
-            DriverService driverService) {
+            DriverService driverService,
+            TeamRepository teamRepository) {
         this.resultRepository = resultRepository;
         this.sprintRepository = sprintRepository;
         this.driverRepository = driverRepository;
@@ -68,6 +74,15 @@ public class TeamService {
         this.driverMapper = driverMapper;
         this.resultMapper = resultMapper;
         this.driverService = driverService;
+        this.teamRepository = teamRepository;
+    }
+
+    @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
+    @Transactional(readOnly = true)
+    public TeamInfoDTO getInfoTeamByName(int season, String canonicalName) {
+        List<Team> teams = season == 0 ? teamRepository.findByName(canonicalName)
+                : teamRepository.findByNameAndSeason(season, canonicalName);
+        return getAllInfoTeam(teams);
     }
 
     /**

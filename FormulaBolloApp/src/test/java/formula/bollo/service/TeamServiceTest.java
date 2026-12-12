@@ -224,9 +224,9 @@ class TeamServiceTest {
             DriverService driverCalculator = new DriverService(resultsRepository, championships, penalties,
                     sprintsRepository, driverMapper, resultMapper,
                     new ResultService(resultsRepository, sprintsRepository, resultMapper, driverMapper,
-                            mock(RaceRepository.class), driversRepository, mock(PositionRepository.class)));
+                            mock(RaceRepository.class), driversRepository, mock(PositionRepository.class)), driversRepository);
             service = new TeamService(resultsRepository, sprintsRepository, driversRepository, constructors,
-                    teamMapper, driverMapper, resultMapper, driverCalculator);
+                    teamMapper, driverMapper, resultMapper, driverCalculator, mock(TeamRepository.class));
             for (int seasonNumber = 1; seasonNumber <= 3; seasonNumber++) {
                 Season season = new Season((long) seasonNumber, "Season " + seasonNumber, seasonNumber, 2026);
                 for (int kind = 0; kind < 5; kind++) {

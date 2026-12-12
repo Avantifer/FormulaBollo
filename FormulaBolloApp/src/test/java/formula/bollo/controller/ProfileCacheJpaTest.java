@@ -2,9 +2,12 @@ package formula.bollo.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -44,6 +47,8 @@ import formula.bollo.config.WebSocketConfig.CacheWebSocketHandler;
 import formula.bollo.entity.*;
 import formula.bollo.mapper.*;
 import formula.bollo.model.*;
+import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.TeamRepository;
 import formula.bollo.service.*;
 import formula.bollo.utils.Constants;
 import jakarta.persistence.EntityManager;
@@ -59,6 +64,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CacheConfig.class, DriverController.class, TeamController.class, DriverService.class, TeamService.class,
+        StatisticsRequestValidator.class,
         ResultService.class, SprintService.class, ResultsVersionService.class, PenaltyService.class,
         RaceService.class, CacheService.class, CacheNotifier.class, ProfileCacheJpaTest.Config.class})
 @Isolated
@@ -76,6 +82,8 @@ class ProfileCacheJpaTest {
     @Autowired RaceService races;
     @MockitoSpyBean DriverService driverService;
     @MockitoSpyBean TeamService teamService;
+    @MockitoSpyBean DriverRepository driverNames;
+    @MockitoSpyBean TeamRepository teamNames;
     final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
     Statistics sql;
     TransactionTemplate transaction;
@@ -119,6 +127,44 @@ class ProfileCacheJpaTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"driver", "team"})
+    void databaseCanonicalNameControlsCaseWhitespaceAndAccentVariants(String endpoint) {
+        // H2 does not provide MariaDB's accent-insensitive collation. The lookup's
+        // stored spelling is authoritative, including for equivalences supplied by MariaDB.
+        if (endpoint.equals("driver"))
+            doReturn(List.of("Ana")).when(driverNames).findCanonicalNames(0, "Aná");
+        else
+            doReturn(List.of("Ana")).when(teamNames).findCanonicalNames(0, "Aná");
+        Object first = read(endpoint, 0, "Ana");
+        assertAll(Stream.of("ANA", "Ana ", "\u2003Ana\u2003", "Aná")
+                .map(name -> () -> assertThat(read(endpoint, 0, name)).isSameAs(first)));
+        if (endpoint.equals("driver"))
+            verify(driverService).getAllInfoDriver(anyList());
+        else
+            verify(teamService).getAllInfoTeam(anyList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driver", "team"})
+    void nameVariantsAndNullSeasonShareOneComputation(String endpoint) {
+        Object first = read(endpoint, null, "Ana");
+        assertThat(points(first)).isEqualTo(56);
+        for (String name : List.of("Ana", "ANA", "Ana ", "\u2003Ana\u2003")) {
+            assertThat(read(endpoint, 0, name)).isSameAs(first);
+        }
+        assertThat(((com.github.benmanes.caffeine.cache.Cache<?, ?>) caches.getCache(Constants.CACHE_STATS)
+                .getNativeCache()).estimatedSize()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 999})
+    void invalidStandingsSeasonReturns400AndCachesNothing(int season) throws Exception {
+        mvc.perform(request("withDrivers", season, "Ana")).andExpect(status().isBadRequest());
+        assertThat(((com.github.benmanes.caffeine.cache.Cache<?, ?>) caches.getCache(Constants.CACHE_STATS)
+                .getNativeCache()).estimatedSize()).isZero();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"driver", "team", "withDrivers"})
     void secondCallExecutesNoSqlOrTransactionAndKeepsHttpResponse(String endpoint) throws Exception {
         var first = mvc.perform(request(endpoint, 1, "Ana")).andExpect(status().isOk())
@@ -134,9 +180,11 @@ class ProfileCacheJpaTest {
         assertThat(second.getHeaderNames()).containsExactlyInAnyOrderElementsOf(first.getHeaderNames());
         for (String header : first.getHeaderNames())
             assertThat(second.getHeaders(header)).isEqualTo(first.getHeaders(header));
-        assertThat(sql.getPrepareStatementCount()).as(endpoint + ": warm SELECTs, cold=" + coldQueries).isZero();
+        long warmQueries = endpoint.equals("withDrivers") ? 0 : 1;
+        assertThat(sql.getPrepareStatementCount()).as(endpoint + ": warm SELECTs, cold=" + coldQueries)
+                .isEqualTo(warmQueries);
         assertThat(sql.getTransactionCount()).isZero();
-        System.out.println("Profile cache " + endpoint + ": cold=" + coldQueries + ", warm=0 queries");
+        System.out.println("Profile cache " + endpoint + ": cold=" + coldQueries + ", warm=" + warmQueries + " queries");
     }
 
     @ParameterizedTest
@@ -152,19 +200,32 @@ class ProfileCacheJpaTest {
         sql.clear();
         assertThat(points(read(endpoint, 1, "Ana"))).isEqualTo(33);
         assertThat(points(read(endpoint, 2, "Ana"))).isEqualTo(23);
-        assertThat(sql.getPrepareStatementCount()).isZero();
+        assertThat(sql.getPrepareStatementCount()).isEqualTo(endpoint.equals("withDrivers") ? 0 : 2);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"driver", "team"})
     void notFoundDoesNotStickWithoutAPublish(String endpoint) throws Exception {
         mvc.perform(request(endpoint, 1, "New")).andExpect(status().isOk()).andExpect(content().string(""));
+        assertThat(((com.github.benmanes.caffeine.cache.Cache<?, ?>) caches.getCache(Constants.CACHE_STATS)
+                .getNativeCache()).estimatedSize()).isZero();
         transaction.executeWithoutResult(status -> {
             Season season = em.find(Driver.class, driverId).getSeason();
             Team team = persist(new Team(null, "New", "car", "logo", season));
             persist(new Driver(null, "New", 9, "image", season, team));
         });
         assertThat(read(endpoint, 1, "New")).isNotNull();
+    }
+
+    @Test
+    void standingsSeasonZeroIsAcceptedAndCached() throws Exception {
+        mvc.perform(request("withDrivers", 0, "Ana")).andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+        sql.clear();
+        mvc.perform(request("withDrivers", 0, "Ana")).andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+        assertThat(sql.getPrepareStatementCount()).isZero();
+        assertThat(sql.getTransactionCount()).isZero();
     }
 
     @ParameterizedTest
@@ -179,7 +240,7 @@ class ProfileCacheJpaTest {
         assertThat(points(read(endpoint, 1, "Ana"))).isEqualTo(33);
         sql.clear();
         assertThat(points(read(endpoint, 1, "Ana"))).isEqualTo(33);
-        assertThat(sql.getPrepareStatementCount()).isZero();
+        assertThat(sql.getPrepareStatementCount()).isEqualTo(endpoint.equals("withDrivers") ? 0 : 1);
     }
 
     @Test
@@ -237,7 +298,7 @@ class ProfileCacheJpaTest {
             assertThat(json.writeValueAsString(after)).contains("Renamed race");
         sql.clear();
         assertThat(json.writeValueAsString(read(endpoint, 1, "Ana"))).isEqualTo(json.writeValueAsString(after));
-        assertThat(sql.getPrepareStatementCount()).isZero();
+        assertThat(sql.getPrepareStatementCount()).isEqualTo(endpoint.equals("withDrivers") ? 0 : 1);
     }
 
     @Test
@@ -249,7 +310,7 @@ class ProfileCacheJpaTest {
         });
         sql.clear();
         assertThat(json.writeValueAsString(read("driver", 1, "Ana"))).isEqualTo(before);
-        assertThat(sql.getPrepareStatementCount()).isZero();
+        assertThat(sql.getPrepareStatementCount()).isEqualTo(1);
     }
 
     private void write(String write) {
