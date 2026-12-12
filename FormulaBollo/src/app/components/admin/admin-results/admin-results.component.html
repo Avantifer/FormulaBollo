@@ -33,7 +33,10 @@
 			<p-button label="Recargar datos de la carrera" (onClick)="reloadRace()" />
 		</div>
 	}
-	<div data-testid="classified-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+	@if (isLoading()) {
+		<p role="status" class="text-ink-soft">Cargando resultados…</p>
+	}
+	<div data-testid="classified-grid" [attr.aria-busy]="isLoading()" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
 		@for (driver of driversSelected; track $index) {
 			<div class="flex items-center gap-2 min-w-0">
 				<p class="font-display tabular-nums text-ink-soft w-8 shrink-0 text-right">P{{ $index + 1 }}</p>

@@ -1,5 +1,7 @@
 <form [formGroup]="driversForm">
 	<p-select
+		[loading]="loading()"
+		[attr.aria-busy]="loading()"
     [invalid]="invalid"
     [pt]="{ label: { 'aria-invalid': invalid ? 'true' : undefined, 'aria-describedby': describedBy } }"
 		[ariaLabel]="ariaLabel"
