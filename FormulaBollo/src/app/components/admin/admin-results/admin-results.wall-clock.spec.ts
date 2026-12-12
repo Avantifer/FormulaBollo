@@ -48,7 +48,8 @@ describe('Admin results Madrid wall-clock HTTP contract', () => {
         let loadedRace = race;
 
         for (let cycle = 1; cycle <= 2; cycle++) {
-          component.onRaceChange(loadedRace);
+          if (cycle === 1) component.onRaceChange(loadedRace);
+          else component.reloadRace();
           http.expectOne(request => request.method === 'GET' && request.params.get('raceId') === '11')
             .flush([{ race: loadedRace, driver, position: { id: 1, positionNumber: 1, points: 25 }, fastlap: 1, pole: 1 }]);
           fixture.changeDetectorRef.markForCheck();

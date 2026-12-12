@@ -1,5 +1,6 @@
 import { Position } from './../../../../shared/models/position';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, HostListener, inject, signal, viewChild, WritableSignal, OnInit, OnDestroy } from '@angular/core';
+import { UnsavedChangesDialogComponent } from '../../../../shared/components/unsaved-changes-dialog/unsaved-changes-dialog.component';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { Season } from '../../../../shared/models/season';
 import { environment } from '../../../../environments/environment';
@@ -24,6 +25,7 @@ import { RaceApiService } from '../../../../shared/services/api/race-api.service
 import { DialogModule } from 'primeng/dialog';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { HttpResponse } from '@angular/common/http';
+import { confirmSelectionChange } from '../../../../shared/helpers/confirm-selection-change';
 
 @Component({
   selector: 'app-admin-results',
@@ -35,6 +37,7 @@ import { HttpResponse } from '@angular/common/http';
     SelectDriversComponent,
     DividerModule,
     DialogModule,
+    UnsavedChangesDialogComponent,
     ButtonModule
 ],
   templateUrl: './admin-results.component.html',
@@ -50,6 +53,9 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   private readonly sprintApiService: SprintApiService = inject(SprintApiService);
   private readonly raceApiService: RaceApiService = inject(RaceApiService);
   private readonly cacheService = inject(CacheService);
+  private readonly raceSelector = viewChild(SelectRacesComponent);
+  private readonly unsavedChanges = viewChild(UnsavedChangesDialogComponent);
+  private raceGeneration = 0;
   private resultsVersion = '';
   readonly reloadMessage = signal('');
   
@@ -77,6 +83,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   retiredDrivers: (Driver | null)[] = [];
   private readonly positions = new Map<number, Position>();
   private isNewRace = true;
+  private selectedSprint = false;
 
   readonly submitted = signal(false);
   readonly fastlapDriver: WritableSignal<Driver | undefined> = signal<Driver | undefined>(undefined);
@@ -94,6 +101,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
 
   private readonly destroy$: Subject<void> = new Subject<void>();
   private readonly raceChanges$ = new Subject<{ raceId: number; sprint: boolean }>();
+  private baseline = this.snapshot();
 
   constructor() {
     this.raceChanges$.pipe(
@@ -143,6 +151,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
         this.poleDriver.set(results.find(row => row.pole)?.driver);
       }
       this.loadedRaceId.set(raceId);
+      this.baseline = this.snapshot();
       this.isLoading.set(false);
     });
     this.cacheService.screenDataOutdated$.pipe(
@@ -170,7 +179,13 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   }
 
   reloadRace(): void {
-    if (this.raceSelected) this.onRaceChange(this.raceSelected);
+    const race = this.raceSelected;
+    if (!race) return;
+    const confirmation = this.confirmDiscard();
+    if (confirmation === true) this.loadRace(race);
+    else if (confirmation !== false) void confirmation.then(discard => {
+      if (discard) this.loadRace(race);
+    });
   }
   
   ngOnInit(): void {
@@ -183,6 +198,42 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   }
 
   onRaceChange(newRace: Race): void {
+    if (!newRace || (newRace.id === this.raceSelected?.id && this.selectedSprint === this.isSprint
+        && this.loadedRaceId() !== undefined)) return;
+    confirmSelectionChange(this.confirmDiscard(), this.raceSelector()?.racesForm.get('race'),
+      this.raceSelected, newRace, () => this.loadRace(newRace));
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.snapshot() !== this.baseline;
+  }
+
+  confirmDiscard(): boolean | Promise<boolean> {
+    const dirty = this.hasUnsavedChanges();
+    return this.unsavedChanges()?.confirm(dirty) ?? !dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  private snapshot(): string {
+    return JSON.stringify({
+      positions: this.driversSelected.map(driver => driver?.id ?? null),
+      retired: this.retiredDrivers.filter(driver => driver != null).map(driver => driver.id),
+      fastlap: this.fastlapDriver()?.id ?? null,
+      pole: this.poleDriver()?.id ?? null,
+      date: this.raceDateToSave == null ? null : new Date(this.raceDateToSave).getTime(),
+    });
+  }
+
+  private loadRace(newRace: Race): void {
+    ++this.raceGeneration;
+    this.selectedSprint = this.isSprint;
     this.resultsVersion = '';
     this.reloadMessage.set('');
     this.resetValuesRaceChange(newRace);
@@ -208,6 +259,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
     this.retiredDrivers = [];
     this.positions.clear();
     this.isNewRace = true;
+    this.baseline = this.snapshot();
   }
  
   onDriverChangeFastLap(newDriver: Driver): void  {
@@ -247,6 +299,8 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
     const sprints = rows.map(({ driver, position }) => new Sprint(race, driver, position));
     const sprint = this.isSprint;
     const version = this.resultsVersion;
+    const generation = this.raceGeneration;
+    const submittedValues = this.snapshot();
     const save = sprint
       ? () => this.sprintApiService.saveSprints(sprints, version)
       : () => this.raceApiService.closeRace({ ...race, finished: 1 }, results, version);
@@ -255,7 +309,9 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
     defer(save).pipe(
       takeUntil(this.destroy$),
       tap(response => {
-        if (race.id === this.raceSelected?.id && sprint === this.isSprint && version === this.resultsVersion) {
+        if (generation === this.raceGeneration && race.id === this.raceSelected?.id
+            && sprint === this.isSprint && version === this.resultsVersion) {
+          this.baseline = submittedValues;
           this.resultsVersion = response.headers.get('X-Results-Version') ?? '';
           this.reloadMessage.set('');
         }
@@ -351,7 +407,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
       ).subscribe((success: string) => {
         this.messageInfoService.showSuccess(success);
         this.visible.set(false);
-        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.reloadRace();
+        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.loadRace(this.raceSelected);
       });
     } else {
       this.resultApiService.deleteResultsFromRace(raceId).pipe(
@@ -364,7 +420,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
       ).subscribe((success: string) => {
         this.messageInfoService.showSuccess(success);
         this.visible.set(false);
-        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.reloadRace();
+        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.loadRace(this.raceSelected);
       });
     }
   }

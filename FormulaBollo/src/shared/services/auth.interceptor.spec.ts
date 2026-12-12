@@ -120,6 +120,40 @@ describe('Opt-in session authorization', () => {
     }
   }
 
+  for (const currentUrl of [
+    '/', '/admin/results', '/admin/prices?race=71#prices',
+    '/fantasy/login', '/fantasy/login?returnUrl=%2Fadmin%2Fpenalties',
+  ]) {
+    for (const marked of [false, true]) {
+      it(`handles a ${marked ? 'marked' : 'explicit bearer'} 401 at ${currentUrl} without losing the return URL`, () => {
+        localStorage.setItem('auth', 'expired');
+        const auth = TestBed.inject(AuthJWTService);
+        auth.isUserLogged = true;
+        const clearSession = spyOn(auth, 'clearSession').and.callThrough();
+        const router = TestBed.inject(Router);
+        spyOnProperty(router, 'url', 'get').and.returnValue(currentUrl);
+        const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+        const error = jasmine.createSpy('error');
+        client.get(url, marked ? { context: withSession() } : {
+          headers: { Authorization: 'Bearer expired' },
+        }).subscribe({ error });
+        http.expectOne(url).flush('', { status: 401, statusText: 'Unauthorized' });
+
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(clearSession).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem('auth')).toBeNull();
+        expect(auth.isUserLogged).toBeFalse();
+        if (currentUrl.startsWith('/fantasy/login')) {
+          expect(navigate).not.toHaveBeenCalled();
+        } else if (currentUrl === '/') {
+          expect(navigate).toHaveBeenCalledOnceWith(['/fantasy/login']);
+        } else {
+          expect(navigate).toHaveBeenCalledOnceWith(['/fantasy/login'], { queryParams: { returnUrl: currentUrl } });
+        }
+      });
+    }
+  }
+
   it('preserves the session on a marked foreign-origin 401', () => {
     localStorage.setItem('auth', 'session-token');
     const auth = TestBed.inject(AuthJWTService);

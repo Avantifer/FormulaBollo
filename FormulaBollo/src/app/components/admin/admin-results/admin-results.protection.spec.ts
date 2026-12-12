@@ -179,6 +179,19 @@ describe('Admin results protection over HTTP and visible controls', () => {
       expect(reload).withContext('409 must offer an explicit reload action').toBeDefined();
       if (!reload) return; // Avoid turning the missing UI assertion into a TypeError.
       reload.click();
+      // Reloading also discards the edited winner and date; require the explicit choice.
+      for (let turn = 0; turn < 8; turn++) await Promise.resolve();
+      fixture.detectChanges();
+      const dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'))
+        .find(element => element.textContent?.includes('Cambios sin guardar'));
+      expect(dialog).toBeDefined();
+      expect(winnerText()).toContain('Bea');
+      http.expectNone(request => request.method === 'GET');
+      const discard = Array.from(dialog?.querySelectorAll('button') ?? [])
+        .find(button => button.textContent?.trim() === 'Descartar cambios');
+      expect(discard).toBeDefined();
+      discard?.click();
+      for (let turn = 0; turn < 8; turn++) await Promise.resolve();
       readRequest(sprint).flush(rows(sprint), { headers: { [VERSION]: 'race-81-v2' } });
       await settle();
       expect(winnerText()).toContain('Ana');

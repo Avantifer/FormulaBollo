@@ -25,6 +25,7 @@ export class FantasyLoginComponent {
   private readonly accountApiService = inject(AccountApiService);
   private readonly messageInfoService = inject(MessageInfoService);
   private readonly router = inject(Router);
+  private readonly returnUrl: string | null;
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('stepHeading');
@@ -51,6 +52,9 @@ export class FantasyLoginComponent {
   readonly sentEmail = signal('');
 
   constructor() {
+    const returnUrl = inject(ActivatedRoute).snapshot.queryParamMap?.get('returnUrl');
+    this.returnUrl = returnUrl?.startsWith('/') && !returnUrl.includes('//')
+      && !returnUrl.includes('\\') && !/[a-z][a-z0-9+.-]*:/i.test(returnUrl) ? returnUrl : null;
     this.destroyRef.onDestroy(() => {
       this.stopCountdown();
       this.leaveRecovery.complete();
@@ -121,7 +125,8 @@ export class FantasyLoginComponent {
         this.pending.set(false);
         localStorage.setItem('auth', token);
         this.messageInfoService.showSuccess('Has iniciado sesión correctamente.');
-        void this.router.navigate(['/fantasy']);
+        if (this.returnUrl) void this.router.navigateByUrl(this.returnUrl);
+        else void this.router.navigate(['/fantasy']);
       },
       error: error => {
         this.pending.set(false);

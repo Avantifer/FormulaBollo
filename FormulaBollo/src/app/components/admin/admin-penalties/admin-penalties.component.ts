@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, OnDestroy, Signal, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, HostListener, inject, OnDestroy, Signal, signal, viewChild, WritableSignal } from '@angular/core';
+import { UnsavedChangesDialogComponent } from '../../../../shared/components/unsaved-changes-dialog/unsaved-changes-dialog.component';
 import { SelectDriversComponent } from '../../../../shared/components/select-drivers/select-drivers.component';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
 import { SelectPenaltySeveritiesComponent } from '../../../../shared/components/select-penalty-severities/select-penalty-severities.component';
@@ -12,7 +13,7 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { DividerModule } from 'primeng/divider';
 import { CardModule } from 'primeng/card';
-import { FormsModule } from '@angular/forms';
+import { AbstractControl, FormsModule } from '@angular/forms';
 import { Penalty } from '../../../../shared/models/penalty';
 import { PenaltiesApiService } from '../../../../shared/services/api/penalties-api.service';
 import { catchError, defer, EMPTY, finalize, map, Subject, switchMap, takeUntil } from 'rxjs';
@@ -22,6 +23,7 @@ import { UtilsService } from '../../../../shared/services/utils.service';
 import { ERROR_PENALTIES_FETCH } from '../../../constants';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { TableModule } from 'primeng/table';
+import { confirmSelectionChange } from '../../../../shared/helpers/confirm-selection-change';
 
 type PenaltySelection = { driverId: number; raceId: number; severityId: number };
 
@@ -38,6 +40,7 @@ type PenaltySelection = { driverId: number; raceId: number; severityId: number }
     SelectDriversComponent,
     SelectRacesComponent,
     SelectPenaltySeveritiesComponent,
+    UnsavedChangesDialogComponent,
     SpaceToUnderscorePipe
   ],
   templateUrl: './admin-penalties.component.html',
@@ -49,6 +52,11 @@ export class AdminPenaltiesComponent implements OnDestroy {
   private readonly penaltyApiService: PenaltiesApiService = inject(PenaltiesApiService);
   private readonly messageInfoService: MessageInfoService = inject(MessageInfoService);
   private readonly utilsService: UtilsService = inject(UtilsService);
+  private readonly raceSelector = viewChild(SelectRacesComponent);
+  private readonly driverSelector = viewChild(SelectDriversComponent);
+  private readonly severitySelector = viewChild(SelectPenaltySeveritiesComponent);
+  private readonly unsavedChanges = viewChild(UnsavedChangesDialogComponent);
+  private baselineText = '';
 
   readonly submitted = signal(false);
   readonly isLoading = signal(false);
@@ -101,6 +109,7 @@ export class AdminPenaltiesComponent implements OnDestroy {
       takeUntil(this.destroy$),
     ).subscribe(({ selection, penalties }) => {
       this.penaltiesToShow.set(penalties.map(penalty => penalty.reason).join('\n'));
+      this.baselineText = this.penaltiesToShow();
       this.loadedPenaltyCount.set(penalties.length);
       this.loadedSelection.set(selection);
       this.isLoading.set(false);
@@ -114,21 +123,46 @@ export class AdminPenaltiesComponent implements OnDestroy {
   }
 
   onPenaltySeverityChange(newPenaltySeverity: PenaltySeverity): void {
-    this.changeDetector.markForCheck();
-    this.penaltySeveritySelected = newPenaltySeverity;
-    this.getPenaltiesPerDriverAndPerRace();
+    this.changeSelection(this.penaltySeveritySelected, newPenaltySeverity,
+      this.severitySelector()?.penaltySeveritiesForm.get('penaltySeverity'),
+      value => { this.penaltySeveritySelected = value; });
   }
 
   onDriverChange(newDriver: Driver): void {
-    this.changeDetector.markForCheck();
-    this.driverSelected = newDriver;
-    this.getPenaltiesPerDriverAndPerRace();
+    this.changeSelection(this.driverSelected, newDriver, this.driverSelector()?.driversForm.get('driver'),
+      value => { this.driverSelected = value; });
   }
 
   onRaceChange(newRace: Race): void {
+    this.changeSelection(this.raceSelected, newRace, this.raceSelector()?.racesForm.get('race'),
+      value => { this.raceSelected = value; });
+  }
+
+  private changeSelection<T extends { id: number }>(previous: T | undefined, next: T | null | undefined,
+    control: AbstractControl | null | undefined, select: (value: T | undefined) => void): void {
     this.changeDetector.markForCheck();
-    this.raceSelected = newRace;
-    this.getPenaltiesPerDriverAndPerRace();
+    if (previous?.id === next?.id) return;
+    confirmSelectionChange(this.confirmDiscard(), control, previous, next, () => {
+      select(next ?? undefined);
+      this.loadPenalties();
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.penaltiesToShow() !== this.baselineText;
+  }
+
+  confirmDiscard(): boolean | Promise<boolean> {
+    const dirty = this.hasUnsavedChanges();
+    return this.unsavedChanges()?.confirm(dirty) ?? !dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
   
   cleanPenalties(): void {
@@ -151,7 +185,16 @@ export class AdminPenaltiesComponent implements OnDestroy {
   }
 
   getPenaltiesPerDriverAndPerRace(): void {
+    const confirmation = this.confirmDiscard();
+    if (confirmation === true) this.loadPenalties();
+    else if (confirmation !== false) void confirmation.then(discard => {
+      if (discard) this.loadPenalties();
+    });
+  }
+
+  private loadPenalties(): void {
     this.penaltiesToShow.set('');
+    this.baselineText = '';
     this.loadedPenaltyCount.set(0);
     this.deleteConfirmationVisible.set(false);
     this.loadedSelection.set(undefined);
@@ -183,6 +226,7 @@ export class AdminPenaltiesComponent implements OnDestroy {
   private persistPenalties(): void {
     const selection = this.loadedSelection();
     const savedCount = this.penaltiesToSave.length;
+    const submittedText = this.penaltiesToShow();
     this.isSaving.set(true);
     defer(() => this.penaltyApiService.savePenalties(
       this.penaltiesToSave, this.driverSelected!.id, this.raceSelected!.id, this.penaltySeveritySelected!.id,
@@ -196,6 +240,7 @@ export class AdminPenaltiesComponent implements OnDestroy {
       finalize(() => this.isSaving.set(false)),
     ).subscribe((success: string) => {
       if (this.loadedSelection() === selection) {
+        this.baselineText = submittedText;
         this.loadedPenaltyCount.set(savedCount);
         this.deleteConfirmationVisible.set(false);
       }

@@ -123,6 +123,20 @@ describe('AdminResultsComponent', () => {
     subject.complete();
   }
 
+  async function discardChanges(): Promise<void> {
+    for (let turn = 0; turn < 8; turn++) await Promise.resolve();
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'))
+      .find(element => element.textContent?.includes('Cambios sin guardar'));
+    expect(dialog).withContext('Confirmar el descarte antes de cambiar de carrera').toBeDefined();
+    const discard = Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Descartar cambios');
+    expect(discard).toBeDefined();
+    discard?.click();
+    await settle();
+  }
+
   function selectNewRace(sprint = false): void {
     component.isSprint = sprint;
     component.onRaceChange(race);
@@ -544,7 +558,11 @@ describe('AdminResultsComponent', () => {
       expect(messages.showError).toHaveBeenCalled();
       if (sprint) sprintApi.getAdminSprints.and.returnValue(versioned(of([])));
       else resultApi.getAdminResults.and.returnValue(versioned(of([])));
-      selectNewRace(sprint);
+      component.onRaceChange(race);
+      await discardChanges();
+      component.onDriverChangeResult(drivers[0], 0);
+      component.onDriverChangeFastLap(drivers[0]);
+      component.onDriverChangePole(drivers[0]);
       await settle();
       expect(saveButton().disabled).toBeFalse();
       component.saveResults();
@@ -625,6 +643,8 @@ describe('AdminResultsComponent', () => {
     component.raceDate = new Date(2026, 5, 2, 14, 30);
     component.saveResults();
     component.onRaceChange({ ...race, id: 22, name: 'Carrera B' });
+    await discardChanges();
+    expect(component.raceSelected?.id).toBe(22);
     component.raceDate = new Date(2026, 6, 3, 15, 0);
     complete(pendingResults, 'Carrera cerrada');
     await settle();

@@ -279,25 +279,54 @@ describe('Precios Fantasy through the real admin routes and HTTP backend', () =>
   });
 
   for (const failure of [false, true]) {
-    it(`ignores a stale save ${failure ? 'failure' : 'success'} after switching races`, async () => {
+    it(`reports a previous race's save ${failure ? 'failure' : 'success'} without changing the current race`, async () => {
       await open();
       saveButton().click();
       await settle();
       const pendingSave = put();
       await switchRace();
       http.expectOne(request => request.url.endsWith('/fantasy/adminPrices')
-        && request.params.get('raceId') === String(secondRace.id)).flush(dataset);
+        && request.params.get('raceId') === String(secondRace.id)).flush({
+          ...dataset,
+          drivers: dataset.drivers.map(driver => driver.id === 11 ? { ...driver, storedPrice: 19_000_000 } : driver),
+        });
       await settle();
-      await type('Ana', '19000000');
+      expect(pendingSave.cancelled).toBeFalse();
+      expect(moneyValue('Ana')).toBe(19_000_000);
+      expect(inputs().length).toBe(6);
+      expect(inputs().every(input => input.disabled)).toBeTrue();
+      expect(saveButton().disabled).toBeTrue();
+      saveButton().click();
+      http.expectNone(request => request.method === 'PUT');
+      const feedback = () => harness!.routeNativeElement!.querySelector('p[role="status"], p[role="alert"]')?.textContent;
+      expect(feedback()?.trim()).toBe('');
+      const originalInput = priceInput('Ana');
       messages.calls.reset();
       if (!pendingSave.cancelled) {
         if (failure) pendingSave.flush('Old race failed', { status: 422, statusText: 'Unprocessable Entity' });
         else pendingSave.flush('Old race saved');
       }
       await settle();
-      expect(messages).not.toHaveBeenCalled();
+      expect(messages).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+        severity: failure ? 'error' : 'success', detail: failure ? 'Old race failed' : 'Old race saved',
+      }));
+      expect(priceInput('Ana')).toBe(originalInput);
       expect(moneyValue('Ana')).toBe(19_000_000);
+      expect(moneyValue('Bea')).toBe(7_000_000);
+      expect(row('Bea').textContent).toMatch(/suger|sin guardar|no guardad/i);
+      expect(feedback()?.trim()).toBe('');
+      expect(inputs().every(input => !input.disabled)).toBeTrue();
+      expect(saveButton().disabled).toBeFalse();
       expect(TestBed.inject(Router).url).toBe('/admin/prices');
+      // The completed old save must not dirty the baseline of the newly loaded race.
+      const selector = harness!.fixture.debugElement.query(By.directive(SelectRacesComponent))
+        .componentInstance as SelectRacesComponent;
+      selector.racesForm.get('race')!.setValue(race);
+      await settle();
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      http.expectOne(request => request.url.endsWith('/fantasy/adminPrices')
+        && request.params.get('raceId') === String(race.id)).flush(dataset);
+      await settle();
     });
   }
 

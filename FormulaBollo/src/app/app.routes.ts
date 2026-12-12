@@ -4,6 +4,7 @@ import { adminGuard } from '../shared/guards/AdminGuard';
 import { loginGuard } from '../shared/guards/LoginGuard';
 import { recoverPasswordGuard } from '../shared/guards/RecoverPasswordGuard';
 import { fantasyTeamGuard } from '../shared/guards/FantasyTeamGuard';
+import { unsavedChangesGuard } from '../shared/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -77,19 +78,23 @@ export const routes: Routes = [
       },
       {
         path: "results",
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./components/admin/admin-results/admin-results.component').then(m => m.AdminResultsComponent),
       },
       {
         path: "penalties",
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./components/admin/admin-penalties/admin-penalties.component').then(m => m.AdminPenaltiesComponent),
       },
       {
         path: 'prices',
+        canDeactivate: [unsavedChangesGuard],
         title: 'Precios Fantasy',
         loadComponent: () => import('./components/admin/admin-prices/admin-prices.component').then(m => m.AdminPricesComponent),
       },
       {
         path: "sprints",
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./components/admin/admin-results/admin-results.component').then(m => m.AdminResultsComponent),
       }
     ],
