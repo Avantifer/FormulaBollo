@@ -40,7 +40,7 @@ export class Top10DriversComponent {
         positionChange: "SAME",
         positionChangeAmount: 0
       };
-    });
+    }).slice(3, 10);
   }
 
 }
