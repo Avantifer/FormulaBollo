@@ -2,6 +2,7 @@ import { Component, computed, inject, signal, Signal, WritableSignal, OnInit } f
 import { Router, RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AuthJWTService } from '../../services/authJWT.service';
+import { FANTASY_BUDGET, formatMoney } from '../../../app/components/fantasy/fantasy-team/fantasy-team.helpers';
 
 @Component({
   selector: 'app-footer',
@@ -47,9 +48,9 @@ export class FooterComponent implements OnInit {
       ]);
 
       this.informationRouters.set([
-        { label: 'Presupuesto: $80M', routerLink: '' },
-        { label: 'Precios dinámicos', routerLink: '' },
-        { label: 'Liga competitiva', routerLink: '' }
+        { label: `Presupuesto: ${formatMoney(FANTASY_BUDGET)}` },
+        { label: 'Precios dinámicos' },
+        { label: 'Liga competitiva' }
       ]);
 
     } else {

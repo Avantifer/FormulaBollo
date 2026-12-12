@@ -25,7 +25,7 @@
 			</aside>
 			<button type="submit" class="auth-primary flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft" [disabled]="registerForm.invalid || pending()">Regístrate<i class="pi pi-arrow-right" aria-hidden="true"></i></button>
 		</form>
-		@if (registerForm.invalid) { <p class="auth-note mt-[9px] text-center text-[11px] text-ink-soft">Cumple los tres requisitos para crear tu cuenta.</p> }
+		@if (registerForm.invalid) { <p class="auth-note mt-[9px] text-center text-2xs text-ink-soft">Cumple los tres requisitos para crear tu cuenta.</p> }
 		<p class="auth-alternative mt-[25px] border-t border-rule pt-[17px] text-[13px] text-ink-soft">¿Tienes cuenta? <a class="auth-link inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-fantasy-text hover:underline hover:underline-offset-4" routerLink="/fantasy/login">Inicia sesión.</a></p>
 	}
 </app-fantasy-auth-layout>

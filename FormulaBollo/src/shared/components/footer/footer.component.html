@@ -37,9 +37,9 @@
 				</h3>
 				@for (navigation of informationRouters(); track $index) {
 					@if (isFantasy()) {
-						<button type="button" (click)="scrollToTop()" class="my-1 text-left">
+						<p class="my-1 py-2">
 							{{ navigation.label }}
-						</button>
+						</p>
 					} @else {
 						<a [routerLink]="[navigation.routerLink]" (click)="scrollToTop()" class="my-1">
 							{{ navigation.label }}
