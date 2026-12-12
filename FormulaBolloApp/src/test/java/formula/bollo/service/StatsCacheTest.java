@@ -214,7 +214,8 @@ class StatsCacheTest {
         }
 
         @Bean
-        FantasyController fantasyController(RaceRepository races, FantasyClasificationService clasificationService) {
+        FantasyController fantasyController(RaceRepository races, FantasyClasificationService clasificationService,
+                SeasonRepository seasons, DriverRepository drivers) {
             FantasyPointsDriverRepository driverPoints = mock(FantasyPointsDriverRepository.class);
             FantasyPointsTeamRepository teamPoints = mock(FantasyPointsTeamRepository.class);
             FantasyPriceDriverRepository driverPrices = mock(FantasyPriceDriverRepository.class);
@@ -228,7 +229,8 @@ class StatsCacheTest {
                     driverPrices, teamPrices, driverPoints, teamPoints, priceMapper, mock(FantasyPointsMapper.class), mock(RaceService.class));
             FantasyElectionService electionService = new FantasyElectionService(accounts, races, elections,
                     driverPrices, teamPrices, mock(FantasyElectionMapper.class), accountMapper, Clock.systemUTC(), true);
-            return new FantasyController(clasificationService, priceService, electionService);
+            return new FantasyController(clasificationService, priceService, electionService,
+                    new StatisticsRequestValidator(seasons, drivers));
         }
 
         @Bean
@@ -293,6 +295,9 @@ class StatsCacheTest {
     private PlatformTransactionManager transactionManager;
 
     @Autowired
+    private CacheManager cacheManager;
+
+    @Autowired
     private FantasyElectionRepository fantasyElectionRepository;
 
     @Autowired
@@ -300,6 +305,48 @@ class StatsCacheTest {
 
     @Autowired
     private FantasyPointsTeamRepository fantasyPointsTeamRepository;
+
+    @Test
+    void reorderedSpecificDriverIdsShareOneReadOnlyComputation() {
+        cacheNotifier.publish();
+        when(driverRepository.countByIdIn(java.util.List.of(1L, 2L))).thenReturn(2L);
+        var controller = new formula.bollo.controller.ResultController(resultRepository, mock(ResultMapper.class),
+                resultService, new StatisticsRequestValidator(seasonRepository, driverRepository), null);
+        clearInvocations(transactionManager, resultRepository, sprintRepository);
+
+        var first = controller.getTotalResultsSpecificPerDriver(51, java.util.List.of(2L, 1L));
+        assertSame(first, controller.getTotalResultsSpecificPerDriver(51, java.util.List.of(1L, 2L)));
+        verify(resultRepository).findBySeasonAndDrivers(51, java.util.List.of(1L, 2L));
+        verify(sprintRepository).findBySeasonAndDrivers(51, java.util.List.of(1L, 2L));
+        var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        verify(transactionManager).getTransaction(definition.capture());
+        assertTrue(definition.getValue().isReadOnly());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 999})
+    void invalidFantasySeasonReturns400AndCachesNothing(int season) throws Exception {
+        cacheNotifier.publish();
+        when(seasonRepository.findByNumber(999)).thenReturn(null);
+        clearInvocations(raceRepository);
+        org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(fantasyController).build()
+                .perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/fantasy/clasification")
+                        .param("numberSeason", String.valueOf(season)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+        verifyNoInteractions(raceRepository);
+        assertEquals(0, ((com.github.benmanes.caffeine.cache.Cache<?, ?>) cacheManager
+                .getCache(Constants.CACHE_STATS).getNativeCache()).estimatedSize());
+    }
+
+    @Test
+    void fantasySeasonZeroIsAcceptedAndCached() {
+        cacheNotifier.publish();
+        clearInvocations(raceRepository);
+        var classification = fantasyController.getFantasyClasification(0);
+        assertEquals(0, classification.getSeason());
+        assertSame(classification, fantasyController.getFantasyClasification(0));
+        verify(raceRepository).findBySeason(0);
+    }
 
     @Test
     void recordsCacheMissStartsOneReadOnlyTransactionAndHitTouchesNoRepository() {

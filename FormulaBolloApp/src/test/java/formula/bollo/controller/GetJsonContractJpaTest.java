@@ -263,6 +263,16 @@ class GetJsonContractJpaTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"/teams/withDrivers", "/fantasy/clasification"})
+    void standingsRejectInvalidSeasonsAndAcceptZero(String path) throws Exception {
+        String parameter = path.startsWith("/teams/") ? "season" : "numberSeason";
+        for (String invalid : List.of("-1", "999")) {
+            mvc.perform(get(path).param(parameter, invalid)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(path).param(parameter, "0")).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"driverPrice", "driverPoints", "teamPrice", "teamPoints"})
     void fantasyHistoryUsesSubjectSeasonAndCalendarOrder(String route) throws Exception {
         List<Long> expected = new TransactionTemplate(transactions).execute(status -> {

@@ -19,7 +19,8 @@ class AdminPricesJsonTest {
         when(service.getAdminPrices(1)).thenReturn(new AdminPricesDTO(List.of(
                 new AdminPricesDTO.Entry(1L, "Ana", 6_000_000, 6_000_000),
                 new AdminPricesDTO.Entry(2L, "Bea", null, null)), List.of()));
-        var mvc = MockMvcBuilders.standaloneSetup(new FantasyController(null, service, null)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new FantasyController(null, service, null,
+                mock(StatisticsRequestValidator.class))).build();
         String body = mvc.perform(get("/fantasy/adminPrices").param("raceId", "1"))
                 .andReturn().getResponse().getContentAsString();
         var drivers = JsonMapper.builder().build().readTree(body).get("drivers");

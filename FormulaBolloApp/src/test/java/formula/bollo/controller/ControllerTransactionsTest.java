@@ -323,7 +323,7 @@ class ControllerTransactionsTest {
                 @Qualifier("fantasyPointsTeamRepository") FantasyPointsTeamRepository teamPoints, FantasyClasificationService service,
                 FantasyPriceService prices) {
             return new FantasyController(service,
-                    prices, mock(FantasyElectionService.class));
+                    prices, mock(FantasyElectionService.class), mock(StatisticsRequestValidator.class));
         }
     }
 }

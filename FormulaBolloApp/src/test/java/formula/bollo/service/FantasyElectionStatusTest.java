@@ -91,7 +91,7 @@ class FantasyElectionStatusTest {
     void publicEndpointReflectsServiceConfiguration(boolean enabled) {
         context.withPropertyValues("fantasy.election.enabled=" + enabled).run(ctx -> {
             FantasyController controller = new FantasyController(ctx.getBean(FantasyClasificationService.class), ctx.getBean(FantasyPriceService.class),
-                    ctx.getBean(FantasyElectionService.class));
+                    ctx.getBean(FantasyElectionService.class), mock(formula.bollo.controller.StatisticsRequestValidator.class));
             MockMvcBuilders.standaloneSetup(controller).build().perform(get("/fantasy/electionStatus"))
                     .andExpect(status().isOk())
                     .andExpect(content().json("{\"enabled\":" + enabled + "}"));

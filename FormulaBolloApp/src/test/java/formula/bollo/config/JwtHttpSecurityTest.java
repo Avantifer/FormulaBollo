@@ -1094,7 +1094,8 @@ class JwtHttpSecurityTest {
         }
         @Bean FantasyController fantasyController(FantasyClasificationService service, FantasyPriceService fantasyPrices,
                 FantasyElectionService fantasyElection) {
-            return new FantasyController(service, fantasyPrices, fantasyElection);
+            return new FantasyController(service, fantasyPrices, fantasyElection,
+                    mock(formula.bollo.controller.StatisticsRequestValidator.class));
         }
     }
 }

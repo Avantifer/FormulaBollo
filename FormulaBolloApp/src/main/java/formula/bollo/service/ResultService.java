@@ -185,7 +185,7 @@ public class ResultService {
      *         points for the season.
      */
     @Cacheable(cacheNames = Constants.CACHE_STATS, sync = true)
-    @Transactional
+    @Transactional(readOnly = true)
     public List<DriverPointsDTO> getTotalResultsSpecificPerDriver(Integer seasonNumber, List<Long> ids) {
         List<Result> results;
         List<Sprint> sprints;

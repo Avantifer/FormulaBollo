@@ -98,9 +98,9 @@ class StatisticsServiceJpaTest {
         ResultMapper resultMapper = Mappers.getMapper(ResultMapper.class);
         resultService = new ResultService(results, sprints, resultMapper, driverMapper, races, drivers, positions);
         driverService = new DriverService(results, championships, penalties, sprints, driverMapper, resultMapper,
-                resultService);
+                resultService, drivers);
         teamService = new TeamService(results, sprints, drivers, constructors, teamMapper,
-                driverMapper, resultMapper, driverService);
+                driverMapper, resultMapper, driverService, teams);
         service = new StatisticsService(drivers, teams, races, results, sprints, penalties,
                 driverService, teamService);
     }

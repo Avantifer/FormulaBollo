@@ -60,9 +60,9 @@ class TeamInfoBatchQueriesTest {
         ResultMapper resultMapper = Mappers.getMapper(ResultMapper.class);
         DriverService driverService = new DriverService(results, championships, penalties, sprints,
                 driverMapper, resultMapper,
-                new ResultService(results, sprints, resultMapper, driverMapper, races, drivers, positions));
+                new ResultService(results, sprints, resultMapper, driverMapper, races, drivers, positions), drivers);
         service = new TeamService(results, sprints, drivers, constructors, teamMapper,
-                driverMapper, resultMapper, driverService);
+                driverMapper, resultMapper, driverService, teams);
     }
 
     @Test

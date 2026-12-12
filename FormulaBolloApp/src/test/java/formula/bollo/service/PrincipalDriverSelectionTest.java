@@ -26,10 +26,11 @@ class PrincipalDriverSelectionTest {
     final PenaltyRepository penalties = mock(PenaltyRepository.class);
     final ChampionshipRepository championships = mock(ChampionshipRepository.class);
     final DriverMapper mapper = Mappers.getMapper(DriverMapper.class);
+    final DriverRepository repository = mock(DriverRepository.class);
     final ResultService points = new ResultService(results, sprints, mock(ResultMapper.class), mapper,
             mock(RaceRepository.class), mock(DriverRepository.class), mock(PositionRepository.class));
     final DriverService service = new DriverService(results, championships, penalties, sprints,
-            mapper, mock(ResultMapper.class), points);
+            mapper, mock(ResultMapper.class), points, repository);
 
     @ParameterizedTest
     @CsvSource({"5,8", "4,4", "0,0", "1,0"})
@@ -88,8 +89,9 @@ class PrincipalDriverSelectionTest {
         Driver older = driver(1, 2, "Alpine");
         Driver kick = driver(45, 3, "Kick Sauber");
         Driver ferrari = driver(62, 3, "Ferrari");
-        var repository = mock(DriverRepository.class);
         var controller = new DriverController(repository, mapper, service);
+        when(repository.findCanonicalNames(0, "Robe")).thenReturn(List.of("Robe"));
+        when(repository.findCanonicalNames(3, "Robe")).thenReturn(List.of("Robe"));
         List<Result> all = races(older, 22);
         all.addAll(races(kick, 5));
         all.addAll(races(ferrari, 8));

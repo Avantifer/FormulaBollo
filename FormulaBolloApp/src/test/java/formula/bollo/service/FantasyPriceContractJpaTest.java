@@ -50,6 +50,7 @@ import formula.bollo.config.CacheVersionInterceptor;
 import formula.bollo.config.CacheVersionWebConfig;
 import formula.bollo.config.WebSocketConfig.CacheWebSocketHandler;
 import formula.bollo.controller.FantasyController;
+import formula.bollo.controller.StatisticsRequestValidator;
 import formula.bollo.entity.*;
 import formula.bollo.mapper.*;
 import formula.bollo.repository.*;
@@ -66,7 +67,7 @@ import jakarta.persistence.EntityManager;
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({RaceService.class, FantasyController.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyPointsService.class, FantasyElectionService.class, CacheService.class, CacheNotifier.class,
-        CacheVersionInterceptor.class, CacheVersionWebConfig.class, CacheConfig.class,
+        StatisticsRequestValidator.class, CacheVersionInterceptor.class, CacheVersionWebConfig.class, CacheConfig.class,
         FantasyPriceContractJpaTest.Config.class})
 @Isolated
 class FantasyPriceContractJpaTest {

@@ -39,6 +39,7 @@ import formula.bollo.config.*;
 import formula.bollo.config.WebSocketConfig.CacheWebSocketHandler;
 import formula.bollo.controller.AccountController;
 import formula.bollo.controller.FantasyController;
+import formula.bollo.controller.StatisticsRequestValidator;
 import formula.bollo.entity.*;
 import formula.bollo.mapper.*;
 import formula.bollo.model.AccountDTO;
@@ -55,7 +56,7 @@ import jakarta.persistence.EntityManager;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({RaceService.class, AccountService.class, AccountController.class, JwtConfig.class, FantasyClasificationService.class, FantasyPriceService.class, FantasyElectionService.class, FantasyController.class,
-        CacheService.class, CacheNotifier.class, CacheConfig.class, AccountDeletionJpaTest.Config.class})
+        StatisticsRequestValidator.class, CacheService.class, CacheNotifier.class, CacheConfig.class, AccountDeletionJpaTest.Config.class})
 @Isolated
 class AccountDeletionJpaTest {
     @TestConfiguration

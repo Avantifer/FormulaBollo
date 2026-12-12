@@ -54,6 +54,9 @@ class FantasyControllerTest {
     @Mock
     private FantasyElectionService fantasyElectionService;
 
+    @Mock
+    private StatisticsRequestValidator validator;
+
     private FantasyElectionDTO electionOf(String username) {
         FantasyElectionDTO election = new FantasyElectionDTO();
         election.setAccount(new AccountDTO(1L, username, null, 0, null, 0));

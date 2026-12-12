@@ -11,6 +11,10 @@ import formula.bollo.entity.Team;
 @Repository
 public interface TeamRepository extends JpaRepository<Team, Long> {
 
+    @Query("SELECT t.name FROM Team t WHERE (:season = 0 OR t.season.number = :season) "
+            + "AND LOWER(TRIM(t.name)) = LOWER(:name) ORDER BY t.id")
+    List<String> findCanonicalNames(int season, String name);
+
     @Query("""
             SELECT t FROM Team t JOIN FETCH t.season
             WHERE (:season = 0 OR t.season.number = :season) ORDER BY t.id
