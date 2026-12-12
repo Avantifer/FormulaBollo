@@ -58,7 +58,7 @@ class PrincipalDriverSelectionTest {
                     new SprintPosition(1L, 1, 8)));
             when(results.findBySeason(3)).thenReturn(standings);
             when(sprints.findBySeason(3)).thenReturn(sprintRows);
-            var ranking = points.getTotalResultsPerDriver(3, null);
+            var ranking = points.getTotalResultsPerDriver(3);
             assertThat(ranking).hasSize(1);
             assertThat(ranking.getFirst().getDriver().getId()).isEqualTo(45);
             assertThat(ranking.getFirst().getTotalPoints()).isEqualTo(25 * (kickRaces + ferrariRaces) + 8);
@@ -112,7 +112,7 @@ class PrincipalDriverSelectionTest {
         Driver only = driver(1, 1, "Ferrari");
         assertThat(service.getAllInfoDriver(List.of(only)).getDriver().getId()).isEqualTo(1);
         when(results.findBySeason(1)).thenReturn(races(only, 1));
-        assertThat(points.getTotalResultsPerDriver(1, null))
+        assertThat(points.getTotalResultsPerDriver(1))
                 .singleElement().satisfies(point -> {
                     assertThat(point.getDriver().getId()).isEqualTo(1);
                     assertThat(point.getTotalPoints()).isEqualTo(25);
@@ -124,7 +124,7 @@ class PrincipalDriverSelectionTest {
         assertThat(service.getAllInfoDriver(List.of())).isNull();
         assertThat(service.getTeamHistory(List.of())).isEmpty();
         when(results.findBySeason(1)).thenReturn(List.of());
-        assertThat(points.getTotalResultsPerDriver(1, null)).isEmpty();
+        assertThat(points.getTotalResultsPerDriver(1)).isEmpty();
     }
 
     @Test
@@ -171,7 +171,7 @@ class PrincipalDriverSelectionTest {
             order.forEach(driver -> all.addAll(races(driver, driver == ferrari ? 2 : 1)));
             when(results.findAll()).thenReturn(all);
             when(results.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(all);
-            var ranking = points.getTotalResultsPerDriver(0, null);
+            var ranking = points.getTotalResultsPerDriver(0);
             assertThat(ranking).singleElement().satisfies(entry -> {
                 assertThat(entry.getDriver()).isEqualTo(service.getAllInfoDriver(order).getDriver());
                 assertThat(entry.getDriver().getId()).isEqualTo(45);
