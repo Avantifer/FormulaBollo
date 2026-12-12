@@ -3,6 +3,7 @@ package formula.bollo.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -63,6 +64,72 @@ class RaceServiceTest {
         assertEquals(400, error.getStatusCode().value());
         assertEquals(finished, stored.getFinished());
         verify(raceRepository, org.mockito.Mockito.never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void updateCannotChangeSeason() {
+        Season storedSeason = new Season(1L, "Season", 1, 2026);
+        Season otherSeason = new Season(2L, "Other season", 2, 2027);
+        Race stored = new Race(1L, "GP", "", "", LocalDateTime.of(2026, 5, 1, 12, 0), storedSeason, 0);
+        RaceDTO input = new RaceDTO(1L, "Changed GP", "", "", stored.getDateStart(),
+                new SeasonDTO(2L, "Other season", 2, "2027"), 0);
+        when(seasonRepository.findByNumber(2)).thenReturn(otherSeason);
+        when(raceRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(stored));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> raceService.saveRace(input));
+
+        assertEquals(409, error.getStatusCode().value());
+        assertSame(storedSeason, stored.getSeason());
+        assertEquals("GP", stored.getName());
+        verify(raceRepository, org.mockito.Mockito.never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void finishedRaceCannotChangeDate() {
+        Season season = new Season(1L, "Season", 1, 2026);
+        LocalDateTime date = LocalDateTime.of(2026, 5, 1, 12, 0);
+        Race stored = new Race(1L, "GP", "", "", date, season, 1);
+        RaceDTO input = new RaceDTO(1L, "Changed GP", "", "", date.plusHours(2),
+                new SeasonDTO(1L, "Season", 1, "2026"), 1);
+        when(seasonRepository.findByNumber(1)).thenReturn(season);
+        when(raceRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(stored));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> raceService.saveRace(input));
+
+        assertEquals(409, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("reabrir"));
+        assertEquals(date, stored.getDateStart());
+        assertEquals("GP", stored.getName());
+        verify(raceRepository, org.mockito.Mockito.never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void finishedRaceCanKeepTheSameDate() {
+        Season season = new Season(1L, "Season", 1, 2026);
+        Race stored = new Race(1L, "GP", "", "", LocalDateTime.of(2026, 5, 1, 12, 0), season, 1);
+        RaceDTO input = new RaceDTO(1L, "Changed GP", "", "", LocalDateTime.of(2026, 5, 1, 12, 0),
+                new SeasonDTO(1L, "Season", 1, "2026"), 1);
+        when(seasonRepository.findByNumber(1)).thenReturn(new Season(1L, "Season", 1, 2026));
+        when(raceRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(stored));
+
+        assertEquals(200, raceService.saveRace(input).getStatusCode().value());
+        assertEquals("Changed GP", stored.getName());
+        assertEquals(input.getDateStart(), stored.getDateStart());
+        verify(raceRepository).saveAndFlush(stored);
+    }
+
+    @Test
+    void pendingRaceCanChangeDate() {
+        Season season = new Season(1L, "Season", 1, 2026);
+        Race stored = new Race(1L, "GP", "", "", LocalDateTime.of(2026, 5, 1, 12, 0), season, 0);
+        RaceDTO input = new RaceDTO(1L, "GP", "", "", stored.getDateStart().plusHours(2),
+                new SeasonDTO(1L, "Season", 1, "2026"), 0);
+        when(seasonRepository.findByNumber(1)).thenReturn(season);
+        when(raceRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(stored));
+
+        assertEquals(200, raceService.saveRace(input).getStatusCode().value());
+        assertEquals(input.getDateStart(), stored.getDateStart());
+        verify(raceRepository).saveAndFlush(stored);
     }
 
     @Test

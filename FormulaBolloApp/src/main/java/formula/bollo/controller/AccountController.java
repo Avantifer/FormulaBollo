@@ -73,7 +73,9 @@ public class AccountController {
         return this.accountService.recoverPassword(body.email(), request.getRemoteAddr());
     }
 
-    public record RecoveryRequest(String email) {}
+    public record RecoveryRequest(String email) {
+        @Override public String toString() { return "RecoveryRequest[email=***]"; }
+    }
 
     @PostMapping(path = "/logout", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> logout(Principal principal, HttpServletRequest request) {

@@ -51,7 +51,7 @@ class RaceMadridTimeHttpTest {
         Season season = new Season(null, "Season", 1, 2025);
         em.persist(season);
         race = new Race(null, "GP", "flag", "circuit",
-                LocalDateTime.of(2025, 1, 1, 21, 0), season, 1);
+                LocalDateTime.of(2025, 1, 1, 21, 0), season, 0);
         em.persist(race);
         em.flush();
     }
@@ -81,7 +81,7 @@ class RaceMadridTimeHttpTest {
         // Literal wire JSON: serializing a LocalDateTime here would hide legacy Z/offset inputs.
         mvc.perform(put("/races/save").contentType("application/json").content("""
                 {"id":%d,"name":"GP","flagImage":"flag","circuitImage":"circuit",
-                 "dateStart":"%s","season":{"number":1},"finished":1}
+                 "dateStart":"%s","season":{"number":1},"finished":0}
                 """.formatted(race.getId(), date))).andExpect(status().isOk());
         em.flush();
         em.clear();
