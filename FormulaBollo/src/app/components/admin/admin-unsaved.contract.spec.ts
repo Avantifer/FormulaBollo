@@ -101,6 +101,33 @@ describe('N10: cambios sin guardar en las rutas reales de administración', () =
     return (harness!.fixture.debugElement.queryAll(By.css('[data-testid="classified-grid"] select-drivers'))[index]
       .componentInstance as SelectDriversComponent).driversForm.get('driver')!;
   }
+  function combobox(kind: Selection): HTMLElement {
+    const selector = kind === 'race' ? 'select-races' : kind === 'driver'
+      ? 'select-drivers' : 'select-penalty-severities';
+    return root().querySelector<HTMLElement>(`${selector} [role="combobox"]`)!;
+  }
+  function displayedSelection(kind: Selection): string {
+    return combobox(kind).textContent?.trim() ?? '';
+  }
+  async function chooseOption(kind: Selection, label: string): Promise<void> {
+    // Settle zoneless rendering before clicking and let the overlay render across frames.
+    // Only wait for stability before selecting: the selection can open a confirmation.
+    await harness!.fixture.whenStable();
+    harness!.fixture.detectChanges();
+    const field = combobox(kind);
+    field.click();
+    harness!.fixture.detectChanges();
+    await harness!.fixture.whenStable();
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    harness!.fixture.detectChanges();
+    expect(field.getAttribute('aria-expanded')).toBe('true');
+    const list = document.getElementById(field.getAttribute('aria-controls')!);
+    const option = Array.from(list?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])
+      .find(element => element.textContent?.trim() === label);
+    expect(option).withContext(`Opción visible: ${label}`).toBeDefined();
+    option!.click();
+    await render();
+  }
   function selection(kind: Selection): { control: AbstractControl; previous: unknown; next: unknown; parameter: string } {
     if (kind === 'race') return { control: raceControl(), previous: race, next: otherRace, parameter: 'raceId' };
     if (kind === 'driver') return {
@@ -208,6 +235,39 @@ describe('N10: cambios sin guardar en las rutas reales de administración', () =
   }
 
   for (const screen of ['results', 'sprints', 'prices', 'penalties'] as const) {
+    for (const kind of (screen === 'penalties' ? ['race', 'driver', 'severity'] : ['race']) as Selection[]) {
+      it(`${screen}: seleccionar ${kind} con el ratón restaura el texto al Cancelar y muestra el nuevo al Descartar`, async () => {
+        await open(screen);
+        const previousLabel = kind === 'race' ? race.name : kind === 'driver' ? ana.name : severity.severity;
+        const nextLabel = kind === 'race' ? otherRace.name : kind === 'driver' ? bea.name : otherSeverity.severity;
+        expect(displayedSelection(kind)).toBe(previousLabel);
+        await edit(screen);
+        await chooseOption(kind, nextLabel);
+        const confirmation = expectDialog();
+        if (!confirmation) return;
+        expectDraft(screen);
+        http.expectNone(request => request.method === 'GET');
+        click('Cancelar', confirmation);
+        await render();
+        expect(displayedSelection(kind)).toBe(previousLabel);
+        expectDraft(screen);
+        http.expectNone(request => request.method === 'GET');
+
+        await chooseOption(kind, nextLabel);
+        const discard = expectDialog();
+        if (!discard) return;
+        click('Descartar cambios', discard);
+        await render();
+        const change = selection(kind);
+        const request = load(screen);
+        expect(request.request.params.get(change.parameter)).toBe(String((change.next as { id: number }).id));
+        request.flush(screen === 'prices' ? prices : screen === 'penalties' ? [{ reason: 'Nuevo grupo' }] : []);
+        await render();
+        expect(displayedSelection(kind)).toBe(nextLabel);
+        expect(unload().defaultPrevented).toBeFalse();
+      });
+    }
+
     for (const kind of (screen === 'penalties' ? ['race', 'driver', 'severity'] : ['race']) as Selection[]) {
       it(`${screen}: cambiar ${kind} pregunta, Cancelar conserva el borrador y restaura el control; Descartar carga la selección nueva`, async () => {
         await open(screen);
@@ -420,6 +480,34 @@ describe('N10: cambios sin guardar en las rutas reales de administración', () =
     expect(control.value).toBeNull();
     expectDraft('penalties');
     http.expectNone(request => request.url.endsWith('/penalties/perDriverPerRace'));
+  });
+
+  it('penalties: seleccionar piloto con el ratón permite Cancelar a vacío y Descartar al nuevo piloto', async () => {
+    await open('penalties', { noDriver: true });
+    expect(displayedSelection('driver')).toBe('');
+    await edit('penalties');
+    await chooseOption('driver', ana.name);
+    const confirmation = expectDialog();
+    if (!confirmation) return;
+    click('Cancelar', confirmation);
+    await render();
+    expect(displayedSelection('driver')).toBe('');
+    expect(selection('driver').control.value).toBeNull();
+    expectDraft('penalties');
+    http.expectNone(request => request.method === 'GET');
+
+    await chooseOption('driver', ana.name);
+    const discard = expectDialog();
+    if (!discard) return;
+    click('Descartar cambios', discard);
+    await render();
+    const request = load('penalties');
+    expect(request.request.params.get('driverId')).toBe(String(ana.id));
+    request.flush([{ reason: 'Nuevo grupo' }]);
+    await render();
+    expect(displayedSelection('driver')).toBe(ana.name);
+    expect(textarea().value).toBe('Nuevo grupo');
+    expect(unload().defaultPrevented).toBeFalse();
   });
 
   it('penalties: Reintentar pide permiso antes de perder texto escrito tras fallar la carga', async () => {

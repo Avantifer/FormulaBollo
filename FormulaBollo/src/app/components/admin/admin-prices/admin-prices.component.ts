@@ -10,6 +10,7 @@ import { AdminPriceEntry, AdminPricesUpdate } from '../../../../shared/models/ad
 import { Race } from '../../../../shared/models/race';
 import { FantasyApiService } from '../../../../shared/services/api/fantasy-api.service';
 import { MessageInfoService } from '../../../../shared/services/toastInfo.service';
+import { confirmSelectionChange } from '../../../../shared/helpers/confirm-selection-change';
 
 interface PriceRow extends AdminPriceEntry {
   price: number | null;
@@ -41,18 +42,8 @@ export class AdminPricesComponent implements OnDestroy {
 
   onRaceChange(race: Race): void {
     if (race?.id === this.race?.id) return;
-    const confirmation = this.confirmDiscard();
-    if (confirmation === true) {
-      this.loadRace(race);
-      return;
-    }
-    const control = this.raceSelector()?.racesForm.get('race');
-    control?.setValue(this.race ?? null, { emitEvent: false });
-    if (confirmation !== false) void confirmation.then(discard => {
-      if (!discard) return;
-      control?.setValue(race, { emitEvent: false });
-      this.loadRace(race);
-    });
+    confirmSelectionChange(this.confirmDiscard(), this.raceSelector()?.racesForm.get('race'),
+      this.race, race, () => this.loadRace(race));
   }
 
   hasUnsavedChanges(): boolean {

@@ -23,6 +23,7 @@ import { UtilsService } from '../../../../shared/services/utils.service';
 import { ERROR_PENALTIES_FETCH } from '../../../constants';
 import { SpaceToUnderscorePipe } from '../../../../shared/pipes/spaceToUnderscore.pipe';
 import { TableModule } from 'primeng/table';
+import { confirmSelectionChange } from '../../../../shared/helpers/confirm-selection-change';
 
 type PenaltySelection = { driverId: number; raceId: number; severityId: number };
 
@@ -141,18 +142,10 @@ export class AdminPenaltiesComponent implements OnDestroy {
     control: AbstractControl | null | undefined, select: (value: T | undefined) => void): void {
     this.changeDetector.markForCheck();
     if (previous?.id === next?.id) return;
-    const apply = () => {
-      control?.setValue(next ?? null, { emitEvent: false });
+    confirmSelectionChange(this.confirmDiscard(), control, previous, next, () => {
       select(next ?? undefined);
       this.loadPenalties();
-    };
-    const confirmation = this.confirmDiscard();
-    if (confirmation === true) {
-      apply();
-      return;
-    }
-    control?.setValue(previous ?? null, { emitEvent: false });
-    if (confirmation !== false) void confirmation.then(discard => { if (discard) apply(); });
+    });
   }
 
   hasUnsavedChanges(): boolean {

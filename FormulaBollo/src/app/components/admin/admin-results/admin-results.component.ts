@@ -25,6 +25,7 @@ import { RaceApiService } from '../../../../shared/services/api/race-api.service
 import { DialogModule } from 'primeng/dialog';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { HttpResponse } from '@angular/common/http';
+import { confirmSelectionChange } from '../../../../shared/helpers/confirm-selection-change';
 
 @Component({
   selector: 'app-admin-results',
@@ -199,18 +200,8 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   onRaceChange(newRace: Race): void {
     if (!newRace || (newRace.id === this.raceSelected?.id && this.selectedSprint === this.isSprint
         && this.loadedRaceId() !== undefined)) return;
-    const confirmation = this.confirmDiscard();
-    if (confirmation === true) {
-      this.loadRace(newRace);
-      return;
-    }
-    const control = this.raceSelector()?.racesForm.get('race');
-    control?.setValue(this.raceSelected ?? null, { emitEvent: false });
-    if (confirmation !== false) void confirmation.then(discard => {
-      if (!discard) return;
-      control?.setValue(newRace, { emitEvent: false });
-      this.loadRace(newRace);
-    });
+    confirmSelectionChange(this.confirmDiscard(), this.raceSelector()?.racesForm.get('race'),
+      this.raceSelected, newRace, () => this.loadRace(newRace));
   }
 
   hasUnsavedChanges(): boolean {
