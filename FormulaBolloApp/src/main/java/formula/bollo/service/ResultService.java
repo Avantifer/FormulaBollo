@@ -155,7 +155,7 @@ public class ResultService {
         List<Result> results;
 
         if (seasonNumber == 0) {
-            results = resultRepository.findAll();
+            results = resultRepository.findPublished();
         } else {
             results = resultRepository.findBySeason(seasonNumber);
         }

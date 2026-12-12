@@ -160,6 +160,32 @@ class RaceCloseHttpTest {
     }
 
     @Test
+    void closingAndReopeningEvictsStandingsForTheSeasonAndAllSeasons() throws Exception {
+        fresh.executeWithoutResult(tx -> persist(new Sprint(null, em.find(Race.class, race.getId()),
+                em.find(Driver.class, ana.getId()), persist(new SprintPosition(null, 1, 8)))));
+        var initial = results.getTotalResultsPerDriver(Constants.ACTUAL_SEASON);
+        var initialAll = results.getTotalResultsPerDriver(0);
+        assertThat(initial).isEmpty();
+        assertThat(initialAll).isEmpty();
+        assertThat(results.getTotalResultsPerDriver(Constants.ACTUAL_SEASON)).isSameAs(initial);
+        assertThat(results.getTotalResultsPerDriver(0)).isSameAs(initialAll);
+
+        assertThat(close(body()).getResponse().getStatus()).isEqualTo(200);
+        var closed = results.getTotalResultsPerDriver(Constants.ACTUAL_SEASON);
+        var closedAll = results.getTotalResultsPerDriver(0);
+        assertThat(closed).isNotSameAs(initial).extracting(DriverPointsDTO::getTotalPoints).containsExactly(34, 18);
+        assertThat(closedAll).isNotSameAs(initialAll).extracting(DriverPointsDTO::getTotalPoints).containsExactly(34, 18);
+
+        assertThat(deleteResults(race.getId()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(results.getTotalResultsPerDriver(Constants.ACTUAL_SEASON)).isNotSameAs(closed).isEmpty();
+        assertThat(results.getTotalResultsPerDriver(0)).isNotSameAs(closedAll).isEmpty();
+        mvc.perform(get("/sprints/race").param("raceId", race.getId().toString()))
+                .andExpect(status().isOk());
+        fresh.executeWithoutResult(tx -> assertThat(jdbc.queryForObject("select count(*) from sprint where race_id=?",
+                Integer.class, race.getId())).isEqualTo(1));
+    }
+
+    @Test
     void closingCalculatesFantasyAndLoadsEachPriceHistoryOnce() throws Exception {
         var response = close(body()).getResponse();
 
