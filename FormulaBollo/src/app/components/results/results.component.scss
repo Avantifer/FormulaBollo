@@ -153,14 +153,14 @@ a:focus-visible, button:focus-visible {
   .result-row > .position { grid-column: 1; grid-row: 1 / span 2; width: 26px; height: 30px; font-size: 19px; }
   .result-row > .driver-avatar { grid-column: 2; grid-row: 1 / span 2; }
   .result-row > .identity { grid-column: 3; grid-row: 1; gap: 4px; }
-  .result-row > .team-label { grid-column: 3; grid-row: 2; font-size: 10px; gap: 5px; }
+  .result-row > .team-label { grid-column: 3; grid-row: 2; font-size: var(--text-2xs); gap: 5px; }
   .result-row > .marks { grid-column: 4; grid-row: 2; justify-self: end; }
   .result-row:has(.result-chip) { grid-template-rows: auto auto auto; }
   .result-row:has(.result-chip) > .marks { grid-column: 3 / span 2; grid-row: 3; padding-top: 2px; }
   .result-row > .race-points { grid-column: 4; grid-row: 1; }
   .dnf .race-points { font-size: 16px; }
   .identity .driver-link { font-size: 12px; }
-  .driver-number { font-size: 10px; }
+  .driver-number { font-size: var(--text-2xs); }
   .team-results { grid-auto-rows: auto; }
   .result-row.team-result {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -213,7 +213,7 @@ a:focus-visible, button:focus-visible {
   }
   .penalties-table tr { display: block; padding: 12px 0; }
   .penalties-table td { display: block; padding: 5px 0; }
-  .mobile-label { display: block; margin-bottom: 3px; font-size: 11px; }
+  .mobile-label { display: block; margin-bottom: 3px; font-size: var(--text-2xs); }
   .penalties-table .driver-link { min-height: 44px; }
   .clean-state { grid-template-columns: minmax(0, 1fr); text-align: center; padding: 20px 12px; }
   .clean-actions { grid-column: 1; justify-content: center; }

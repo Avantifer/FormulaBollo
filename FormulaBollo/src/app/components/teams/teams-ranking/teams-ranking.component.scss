@@ -21,11 +21,11 @@
 .points-gap { line-height: 1.1; }
 .profile-indicator { grid-column: 4; grid-row: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
 .team-drivers { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
-.team-driver { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px; min-width: 0; }
+.team-driver { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 4px; min-width: 0; }
 .team-driver:nth-child(even) { border-left: 1px solid var(--rule); padding-left: 8px; }
-.driver-avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; object-position: center 15%; }
-.driver-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
-.driver-points { font-size: 17px; line-height: 1.1; }
+.driver-avatar { grid-row: 1 / 3; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; object-position: center 15%; }
+.driver-name { min-width: 0; overflow-wrap: anywhere; font-size: var(--text-2xs); }
+.driver-points { grid-column: 2; font-size: 17px; line-height: 1.1; }
 .team-rule { position: absolute; inset: auto 0 0; height: 2px; }
 .profile-link { text-decoration: none; }
 .profile-link::after { content: ''; position: absolute; inset: 0; z-index: 1; cursor: pointer; }
@@ -37,7 +37,6 @@
   .ranking-row {
     grid-template-columns: 60px 40px minmax(0, 1fr) minmax(0, 1.8fr) 90px minmax(0, 1.5fr) 36px;
     grid-template-rows: auto;
-    gap: 8px;
     min-height: 120px;
     padding: 12px;
   }
@@ -46,9 +45,8 @@
   .team-name { grid-column: 3; grid-row: 1; width: auto; font-size: 25px; overflow-wrap: normal; }
   .team-drivers { grid-column: 4; grid-row: 1; gap: 8px; }
   .team-driver { grid-template-columns: 32px minmax(0, 1fr); gap: 3px 6px; }
-  .driver-avatar { grid-row: 1 / 3; width: 32px; height: 32px; }
-  .driver-name { font-size: 11px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
-  .driver-points { grid-column: 2; font-size: 20px; }
+  .driver-avatar { width: 32px; height: 32px; }
+  .driver-points { font-size: 20px; }
   .points-score { grid-column: 5; grid-row: 1; }
   .points-score strong { font-size: 38px; }
   .team-car { grid-column: 6; grid-row: 1; height: 84px; align-self: end; }
@@ -60,6 +58,5 @@
   .team-name { font-size: 27px; }
   .team-drivers { gap: 14px; }
   .team-driver:nth-child(even) { padding-left: 14px; }
-  .driver-name { font-size: 12px; }
   .profile-indicator { width: 44px; height: 44px; }
 }

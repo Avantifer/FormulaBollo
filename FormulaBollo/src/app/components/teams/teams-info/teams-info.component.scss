@@ -15,7 +15,7 @@
 .driver-rank, .driver-points { font-size: 1.375rem; line-height: 1; }
 .driver-label { font-size: 0.75rem; }
 .driver-number { flex-shrink: 0; margin-inline-start: 0.5rem; font-size: 0.75rem; font-weight: 400; white-space: nowrap; }
-.driver-unit { font-size: 0.625rem; }
+.driver-unit { font-size: var(--text-2xs); }
 .driver-track { height: 4px; background: rgba(0, 0, 0, 0.18); }
 .driver-fill { background: currentColor; }
 a.driver-row:hover .driver-label, a.driver-row:focus-visible .driver-label { text-decoration: underline; text-underline-offset: 3px; }
@@ -62,7 +62,6 @@ a.driver-row:hover .driver-label, a.driver-row:focus-visible .driver-label { tex
   .driver-row { min-height: 2.75rem; }
   .driver-label { font-size: 0.875rem; }
   .driver-number { font-size: 0.875rem; }
-  .driver-unit { font-size: 0.6875rem; }
 
 }
 

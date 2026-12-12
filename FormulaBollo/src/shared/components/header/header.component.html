@@ -50,12 +50,12 @@
               <a class="header-tab flex min-w-0 flex-1 flex-col items-center justify-center gap-1 font-display font-semibold uppercase"
                 [routerLink]="item.routerLink" [attr.aria-label]="item.label" [attr.aria-current]="isActive(item.routerLink) ? 'page' : null">
                 <span [class]="item.icon" aria-hidden="true"></span>
-                <span class="tab-label block w-full truncate text-center" style="font-size: min(11px, 2.8vw)">{{ visibleCount() >= 6 ? (item.shortLabel ?? item.label) : item.label }}</span>
+                <span class="tab-label block w-full truncate text-center">{{ visibleCount() >= 6 ? (item.shortLabel ?? item.label) : item.label }}</span>
               </a>
             } @else {
               <button type="button" class="header-tab flex min-w-0 flex-1 flex-col items-center justify-center gap-1 font-display font-semibold uppercase" (click)="item.command?.()">
                 <span [class]="item.icon" aria-hidden="true"></span>
-                <span class="tab-label block w-full truncate text-center" style="font-size: min(11px, 2.8vw)">{{ visibleCount() >= 6 ? (item.shortLabel ?? item.label) : item.label }}</span>
+                <span class="tab-label block w-full truncate text-center">{{ visibleCount() >= 6 ? (item.shortLabel ?? item.label) : item.label }}</span>
               </button>
             }
           </li>

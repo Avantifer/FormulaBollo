@@ -23,11 +23,11 @@
 						<li class="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 border-t border-rule px-[18px] py-2.5">
 							<span class="position grid h-[34px] place-items-center rounded-row border-l-[3px] font-display text-[21px] font-bold tabular-nums" [class.bg-fantasy]="i === 0" [style.border-left-color]="'var(--podium-' + (i + 1) + ')'">{{ row.rank.toString().padStart(2, '0') }}</span>
 							<strong class="wrap-anywhere text-sm font-medium">{{ row.username }}</strong>
-							<span class="font-display text-3xl font-bold tabular-nums">{{ row.points }} <small class="font-sans text-[11px] font-normal text-ink-soft">puntos</small></span>
+							<span class="font-display text-3xl font-bold tabular-nums">{{ row.points }} <small class="font-sans text-2xs font-normal text-ink-soft">puntos</small></span>
 						</li>
 					}
 				</ol>
-				<p class="border-t border-rule px-[18px] py-3 text-[11px] text-ink-soft">{{ season()?.total?.length }} usuarios · {{ played() }} de {{ season()?.races?.length }} carreras con elecciones</p>
+				<p class="border-t border-rule px-[18px] py-3 text-2xs text-ink-soft">{{ season()?.total?.length }} usuarios · {{ played() }} de {{ season()?.races?.length }} carreras con elecciones</p>
 			</section>
 		}
 	</aside>

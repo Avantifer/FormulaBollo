@@ -23,7 +23,7 @@
 			<button #recoveryLink type="button" class="auth-link -mt-3 w-fit inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-fantasy-text hover:underline hover:underline-offset-4" (click)="openRecovery()">Recuperar contraseña</button>
 			<button type="submit" class="auth-primary flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft aria-disabled:cursor-wait" [disabled]="!loginValue().username || loginForm.invalid" [attr.aria-disabled]="pending()">Iniciar sesión<i class="pi pi-arrow-right" aria-hidden="true"></i></button>
 		</form>
-		@if (loginForm.invalid) { <p class="auth-note mt-[9px] text-center text-[11px] text-ink-soft">Completa ambos campos para continuar.</p> }
+		@if (loginForm.invalid) { <p class="auth-note mt-[9px] text-center text-2xs text-ink-soft">Completa ambos campos para continuar.</p> }
 		<p class="auth-alternative mt-[25px] border-t border-rule pt-[17px] text-[13px] text-ink-soft">¿Eres nuevo? <a class="auth-link inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-fantasy-text hover:underline hover:underline-offset-4" routerLink="/fantasy/register">Crea una cuenta.</a></p>
 	} @else {
 		<button type="button" class="auth-link mb-5 inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-fantasy-text hover:underline hover:underline-offset-4" (click)="back()"><i class="pi pi-arrow-left" aria-hidden="true"></i>Volver</button>
@@ -47,7 +47,7 @@
 				</div>
 				<button type="submit" class="auth-primary flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft" [disabled]="!mailValue().mail || mailForm.invalid || pending()">Enviar enlace<i class="pi pi-arrow-right" aria-hidden="true"></i></button>
 			</form>
-			<p class="auth-note mt-[9px] text-center text-[11px] text-ink-soft">Introduce un correo correcto para enviar el enlace.</p>
+			<p class="auth-note mt-[9px] text-center text-2xs text-ink-soft">Introduce un correo correcto para enviar el enlace.</p>
 			<section class="mt-7 border-t border-rule pt-5"><h2 class="font-display text-xl font-semibold uppercase">Sin perder tu equipo</h2><p class="mt-2 text-xs leading-relaxed text-ink-soft">El enlace te permitirá crear una nueva contraseña para tu cuenta.</p></section>
 		} @else {
 			<div class="mb-6 grid h-16 w-16 place-items-center rounded-panel border border-rule border-t-[3px] border-t-fantasy bg-panel"><i class="pi pi-envelope text-3xl" aria-hidden="true"></i></div>
@@ -63,7 +63,7 @@
 			<button type="button" class="auth-primary mt-6 flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft" [disabled]="remaining() > 0 || pending()" (click)="recoverPassword()">Reenviar enlace<i class="pi pi-arrow-right" aria-hidden="true"></i></button>
 			<p class="sr-only" aria-live="polite">{{ countdownAnnouncement() }}</p>
 			@if (remaining()) { <p class="mt-4 text-center text-xs text-ink-soft" aria-hidden="true"><i class="pi pi-clock mr-2"></i>Disponible en <strong>{{ remaining() }} s</strong></p> }
-			<p class="auth-note mt-[9px] text-center text-[11px] text-ink-soft">Si no llega, podrás solicitar otro enlace cuando termine la espera.</p>
+			<p class="auth-note mt-[9px] text-center text-2xs text-ink-soft">Si no llega, podrás solicitar otro enlace cuando termine la espera.</p>
 		}
 		<button type="button" [class]="step() === 'sent' ? 'auth-secondary mt-[18px] flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-rule bg-panel px-4 py-3 text-sm font-semibold text-ink' : 'auth-link mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-fantasy-text hover:underline hover:underline-offset-4'" (click)="back()">Volver al inicio de sesión<i class="pi pi-arrow-right" aria-hidden="true"></i></button>
 		@if (step() === 'sent') {
