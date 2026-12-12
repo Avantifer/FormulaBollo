@@ -255,6 +255,19 @@ describe('SelectSeasonsComponent', () => {
       expect(emit).not.toHaveBeenCalled();
     });
 
+    it(`redirects and warns when the passed ${entity} name is empty without loading seasons`, () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const notify = spyOn(TestBed.inject(MessageInfoService), 'showError');
+      fixture.componentRef.setInput(`${entity}Name`, '');
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenCalledOnceWith(['/not-found'], { skipLocationChange: true });
+      expect(notify).toHaveBeenCalledOnceWith(entity === 'driver' ? ERROR_DRIVER_NAME_NOT_FOUND : ERROR_TEAM_NAME_NOT_FOUND, '');
+      expect(api.getSeasons).not.toHaveBeenCalled();
+      expect(api.getSeasonByDriverName).not.toHaveBeenCalled();
+      expect(api.getSeasonByTeamName).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
     it(`keeps an API failure for ${entity} retryable instead of showing not-found`, () => {
       const request = entity === 'driver' ? api.getSeasonByDriverName : api.getSeasonByTeamName;
       request.and.returnValue(throwError(() => new Error('offline')));
