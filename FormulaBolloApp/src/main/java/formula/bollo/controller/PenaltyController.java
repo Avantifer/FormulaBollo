@@ -62,7 +62,7 @@ public class PenaltyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/totalPerRace", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<PenaltyDTO> getPenaltiesByRace(@RequestParam Integer raceId) {
-        log.info("Se recoge las penalizaciones de la carrera {}", raceId);
+        log.debug("Se recoge las penalizaciones de la carrera {}", raceId);
         return this.penaltyMapper.convertPenaltiesToPenaltiesDTO(this.penaltyRepository.findByRaceId((long) raceId));
     }
 
@@ -70,7 +70,7 @@ public class PenaltyController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/totalPerDriver", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<PenaltyDTO> getPenaltiesByDriver() {
-        log.info("Se recoge todas las penalizaciones");
+        log.debug("Se recoge todas las penalizaciones");
         return this.penaltyMapper
                 .convertPenaltiesToPenaltiesDTO(penaltyRepository.findBySeason(Constants.ACTUAL_SEASON).stream()
                         .sorted(Comparator.comparing(p -> p.getDriver().getName()))
@@ -82,7 +82,7 @@ public class PenaltyController {
     @GetMapping(path = "/perDriverPerRace", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<PenaltyDTO> getPenaltyByDriverAndRace(@RequestParam Integer driverId,
             @RequestParam Integer raceId, @RequestParam Integer severityId) {
-        log.info("Se recoge la penalizacion del piloto {} y de la carrera {} y con la severidad de {}", driverId,
+        log.debug("Se recoge la penalizacion del piloto {} y de la carrera {} y con la severidad de {}", driverId,
                 raceId, severityId);
         return this.penaltyMapper.convertPenaltiesToPenaltiesDTO(penaltyRepository
                 .findByDriverAndRaceAndSeverity(driverId, raceId, severityId));

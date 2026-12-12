@@ -42,7 +42,7 @@ public class DriverController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<DriverDTO> getAllDrivers(@RequestParam Integer season) {
-        log.info("Se coge todos los pilotos de la temporada {}", season);
+        log.debug("Se coge todos los pilotos de la temporada {}", season);
         return this.driverMapper.convertListDriversToDriversDTO(driverRepository.findBySeason(season));
     }
 
@@ -51,7 +51,7 @@ public class DriverController {
     @GetMapping(path = "/byTeamName", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<DriverDTO> getDriversByTeam(@RequestParam(required = false) Integer season,
             @RequestParam String teamName) {
-        log.info("Se coge todos los pilotos del equipo {} y la temporada {}", teamName, season);
+        log.debug("Se coge todos los pilotos del equipo {} y la temporada {}", teamName, season);
         List<Driver> drivers = (season == null || season == 0)
                 ? this.driverRepository.findByTeamName(teamName)
                 : this.driverRepository.findByTeamNameAndSeason(season, teamName);
@@ -62,7 +62,7 @@ public class DriverController {
     @GetMapping(path = "/infoDriverByName", produces = MediaType.APPLICATION_JSON_VALUE)
     public DriverInfoDTO getinfoDriverByName(@RequestParam(required = false) Integer season,
             @RequestParam String driverName) {
-        log.info("Se coge la informacion del piloto {}y de la temporada {}", driverName, season);
+        log.debug("Se coge la informacion del piloto {}y de la temporada {}", driverName, season);
         int normalizedSeason = season == null ? 0 : season;
         return driverRepository.findCanonicalNames(normalizedSeason, driverName.strip()).stream().findFirst()
                 .map(name -> driverService.getInfoDriverByName(normalizedSeason, name)).orElse(null);

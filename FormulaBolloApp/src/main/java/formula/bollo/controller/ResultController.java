@@ -62,7 +62,7 @@ public class ResultController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El numero de resultados no puede ser negativo");
         }
         validator.validateSeason(season);
-        log.info("Coger todos los resultados de la temporada {} y con la cantidad de {}", season, numResults);
+        log.debug("Coger todos los resultados de la temporada {} y con la cantidad de {}", season, numResults);
         List<DriverPointsDTO> results = this.resultService.getTotalResultsPerDriver(season);
         return numResults == null ? results : results.subList(0, Math.min(numResults, results.size()));
     }
@@ -84,7 +84,7 @@ public class ResultController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/raceByPilots", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<ResultDTO> getResultsPerRacePilots(@RequestParam Integer raceId, HttpServletResponse response) {
-        log.info("Coger los resultados agrupados por pilotos de la carrera {}", raceId);
+        log.debug("Coger los resultados agrupados por pilotos de la carrera {}", raceId);
         var rows = this.resultRepository.findByRaceId(raceId);
         response.setHeader(ResultsVersion.HEADER, ResultsVersion.results(rows));
         return this.resultService.orderResultsByPoints(this.resultMapper.convertResultsToResultsDTO(rows));
@@ -94,7 +94,7 @@ public class ResultController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/raceByTeams", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<ResultTeamDTO> getResultsPerRaceTeams(@RequestParam Integer raceId) {
-        log.info("Coger los resultados agrupados por equipos de la carrera {}", raceId);
+        log.debug("Coger los resultados agrupados por equipos de la carrera {}", raceId);
         return this.resultService.orderResultsByPointsByTeams(
                 this.resultMapper.convertResultsToResultsDTO(this.resultRepository.findByRaceId(raceId)));
     }

@@ -50,7 +50,7 @@ public class SprintController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/race", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<SprintDTO> getSprintsPerRace(@RequestParam Integer raceId, HttpServletResponse response) {
-        log.info("Coger las sprints por la carrera {}", raceId);
+        log.debug("Coger las sprints por la carrera {}", raceId);
         var rows = this.sprintRepository.findByRaceId(raceId);
         response.setHeader(ResultsVersion.HEADER, ResultsVersion.sprints(rows));
         return this.sprintService.orderSprintsByPoints(this.sprintMapper.convertSprintsToSprintsDTO(rows));

@@ -36,7 +36,7 @@ public class ConfigurationController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<ConfigurationDTO> getAllConfigurations() {
-        log.info("Se coge todas las configuraciones");
+        log.debug("Se coge todas las configuraciones");
         return configurationMapper.convertConfigurationsToConfigurationsDTO(configurationRepository.findAll());
     }
 }

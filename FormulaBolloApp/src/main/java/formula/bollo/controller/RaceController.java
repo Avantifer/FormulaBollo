@@ -46,7 +46,7 @@ public class RaceController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<RaceDTO> getAllRaces(@RequestParam Integer season) {
-        log.info("Coger todas las carreras de la temporada {}", season);
+        log.debug("Coger todas las carreras de la temporada {}", season);
         return this.raceMapper.convertRacesToRacesDTO(raceRepository.findBySeason(season));
     }
 
@@ -54,7 +54,7 @@ public class RaceController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/allFinishedAndActual", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<RaceDTO> getAllFinishedAndActual(@RequestParam Integer season) {
-        log.info("Coger todas las carreras terminadas y la siguiente de la temporada {}", season);
+        log.debug("Coger todas las carreras terminadas y la siguiente de la temporada {}", season);
         List<Race> races = new ArrayList<>(this.raceRepository.findAllFinished(season));
         Optional<Race> raceActual = this.raceRepository.findActualBySeason(season);
 
@@ -70,7 +70,7 @@ public class RaceController {
     @Transactional(readOnly = true)
     @GetMapping(path = "/actual", produces = MediaType.APPLICATION_JSON_VALUE)
     public RaceDTO getActualRace() {
-        log.info("Coger la carrera actual");
+        log.debug("Coger la carrera actual");
         Optional<Race> raceActual = this.raceRepository.findActualBySeason(Constants.ACTUAL_SEASON);
         return this.raceMapper.raceToRaceDTO(raceActual.isPresent() ? raceActual.get() : new Race());
     }

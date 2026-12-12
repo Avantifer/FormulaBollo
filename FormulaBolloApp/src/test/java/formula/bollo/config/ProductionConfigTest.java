@@ -16,6 +16,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.AsyncAppender;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.ConsoleAppender;
@@ -39,7 +40,16 @@ class ProductionConfigTest {
     void proProfileRootUsesOnlyFileAppenders() throws Exception {
         LoggerContext context = configuredLogging("pro");
         try {
-            assertThat(rootAppenders(context)).isNotEmpty().allMatch(FileAppender.class::isInstance);
+            assertThat(rootAppenders(context)).isNotEmpty();
+            for (var appender : rootAppenders(context)) {
+                if (appender instanceof AsyncAppender async) {
+                    var children = new ArrayList<Appender<ILoggingEvent>>();
+                    async.iteratorForAppenders().forEachRemaining(children::add);
+                    assertThat(children).isNotEmpty().allMatch(FileAppender.class::isInstance);
+                } else {
+                    assertThat(appender).isInstanceOf(FileAppender.class);
+                }
+            }
         } finally {
             context.stop();
         }

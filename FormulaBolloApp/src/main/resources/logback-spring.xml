@@ -9,16 +9,22 @@
             <cleanHistoryOnStart>true</cleanHistoryOnStart>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} \(%file:%line\) - %replace(%msg){'[\r\n]+', ' '}%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %replace(%msg){'[\r\n]+', ' '}%n</pattern>
         </encoder>
+    </appender>
+    <!-- Sin descartes (los INFO llevan las bajas de cuenta de RETENCION.md); al parar, Spring Boot vacía la cola. -->
+    <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="FILE" />
+        <discardingThreshold>0</discardingThreshold>
+        <maxFlushTime>5000</maxFlushTime>
     </appender>
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{HH:mm:ss} [%thread] %-5level %logger{36} \(%file:%line\) - %replace(%msg){'[\r\n]+', ' '}%n</pattern>
+            <pattern>%d{HH:mm:ss} [%thread] %-5level %logger{36} - %replace(%msg){'[\r\n]+', ' '}%n</pattern>
         </encoder>
     </appender>
     <root level="INFO">
-        <appender-ref ref="FILE" />
+        <appender-ref ref="ASYNC_FILE" />
         <!-- En producción systemd guardaría la salida estándar en journald, sin el límite de 30 días. -->
         <springProfile name="!pro">
             <appender-ref ref="STDOUT" />
