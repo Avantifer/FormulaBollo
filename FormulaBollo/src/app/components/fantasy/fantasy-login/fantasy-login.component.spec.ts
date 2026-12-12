@@ -38,6 +38,46 @@ describe('FantasyLoginComponent', () => {
   });
   afterEach(() => { fixture.destroy(); http.verify({ ignoreCancelled: true }); localStorage.clear(); });
 
+  function readReturnUrl(returnUrl: string | null): void {
+    fixture.destroy();
+    Object.assign(TestBed.inject(ActivatedRoute).snapshot, {
+      queryParamMap: convertToParamMap(returnUrl === null ? {} : { returnUrl }),
+    });
+    fixture = TestBed.createComponent(FantasyLoginComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  for (const returnUrl of ['/admin/results', '/admin/prices?race=71#prices']) {
+    it(`respects the internal returnUrl ${returnUrl} after login`, () => {
+      const router = TestBed.inject(Router);
+      const navigateByUrl = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      readReturnUrl(returnUrl);
+      input('fantasy-login-username', 'user'); input('fantasy-login-password', 'abc');
+      button('Iniciar sesión').click();
+      http.expectOne(req => req.url.endsWith('/account/login')).flush('test-token');
+
+      expect(localStorage.getItem('auth')).toBe('test-token');
+      expect(navigateByUrl).toHaveBeenCalledOnceWith(returnUrl);
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const returnUrl of [null, '', 'https://evil', '//evil', '/\\evil', 'javascript:alert(1)', 'evil.com']) {
+    it(`ignores an absent or unsafe returnUrl ${JSON.stringify(returnUrl)} after login`, () => {
+      const router = TestBed.inject(Router);
+      const navigateByUrl = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      readReturnUrl(returnUrl);
+      input('fantasy-login-username', 'user'); input('fantasy-login-password', 'abc');
+      button('Iniciar sesión').click();
+      http.expectOne(req => req.url.endsWith('/account/login')).flush('test-token');
+
+      expect(localStorage.getItem('auth')).toBe('test-token');
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/fantasy']);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+  }
+
   it('disables invalid login, labels fields and accepts legacy short passwords', () => {
     expect(button('Iniciar sesión').disabled).toBeTrue();
     component.login(); http.expectNone(req => req.url.endsWith('/account/login'));

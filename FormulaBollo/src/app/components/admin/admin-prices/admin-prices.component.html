@@ -1,4 +1,5 @@
 <section class="bg-panel border border-rule rounded-panel p-4 min-w-0" [attr.aria-busy]="loading() || saving()">
+  <app-unsaved-changes-dialog />
   <h2 class="font-display uppercase tracking-wide text-ink text-display-md mb-6">Precios Fantasy</h2>
   <p id="prices-race-label" class="text-sm font-medium text-ink-soft mb-2">Circuito</p>
   <select-races [season]="actualSeason" [refreshOnPublish]="false" labelId="prices-race-label"

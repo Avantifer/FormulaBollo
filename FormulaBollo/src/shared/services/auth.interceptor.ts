@@ -31,7 +31,11 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
           || (currentToken === null && (sessionRequest || (markedSessionRequest && authorization === null))))
         && !credentialsRequest) {
       auth.clearSession();
-      void router.navigate(['/fantasy/login']);
+      const returnUrl = router.url;
+      if (returnUrl.split(/[?#]/)[0] !== '/fantasy/login') {
+        if (returnUrl === '/') void router.navigate(['/fantasy/login']);
+        else void router.navigate(['/fantasy/login'], { queryParams: { returnUrl } });
+      }
     }
     return throwError(() => error);
   }));

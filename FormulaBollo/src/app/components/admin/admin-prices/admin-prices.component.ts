@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, OnDestroy, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { Subscription } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
+import { UnsavedChangesDialogComponent } from '../../../../shared/components/unsaved-changes-dialog/unsaved-changes-dialog.component';
 import { AdminPriceEntry, AdminPricesUpdate } from '../../../../shared/models/admin-prices';
 import { Race } from '../../../../shared/models/race';
 import { FantasyApiService } from '../../../../shared/services/api/fantasy-api.service';
@@ -12,12 +13,13 @@ import { MessageInfoService } from '../../../../shared/services/toastInfo.servic
 
 interface PriceRow extends AdminPriceEntry {
   price: number | null;
+  baselinePrice: number | null;
   touched: boolean;
 }
 
 @Component({
   selector: 'app-admin-prices',
-  imports: [FormsModule, ButtonModule, InputTextModule, SelectRacesComponent],
+  imports: [FormsModule, ButtonModule, InputTextModule, SelectRacesComponent, UnsavedChangesDialogComponent],
   templateUrl: './admin-prices.component.html',
   styleUrl: './admin-prices.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +27,8 @@ interface PriceRow extends AdminPriceEntry {
 export class AdminPricesComponent implements OnDestroy {
   private readonly api = inject(FantasyApiService);
   private readonly messages = inject(MessageInfoService);
+  private readonly raceSelector = viewChild(SelectRacesComponent);
+  private readonly unsavedChanges = viewChild(UnsavedChangesDialogComponent);
   readonly actualSeason = environment.seasonActual;
   readonly groups = signal<{ key: 'drivers' | 'teams'; label: string; rows: PriceRow[] }[]>([]);
   readonly loading = signal(false);
@@ -34,17 +38,47 @@ export class AdminPricesComponent implements OnDestroy {
   private race?: Race;
   private generation = 0;
   private load?: Subscription;
-  private save?: Subscription;
 
   onRaceChange(race: Race): void {
+    if (race?.id === this.race?.id) return;
+    const confirmation = this.confirmDiscard();
+    if (confirmation === true) {
+      this.loadRace(race);
+      return;
+    }
+    const control = this.raceSelector()?.racesForm.get('race');
+    control?.setValue(this.race ?? null, { emitEvent: false });
+    if (confirmation !== false) void confirmation.then(discard => {
+      if (!discard) return;
+      control?.setValue(race, { emitEvent: false });
+      this.loadRace(race);
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.groups().some(group => group.rows.some(row => row.price !== row.baselinePrice));
+  }
+
+  confirmDiscard(): boolean | Promise<boolean> {
+    const dirty = this.hasUnsavedChanges();
+    return this.unsavedChanges()?.confirm(dirty) ?? !dirty;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  private loadRace(race: Race): void {
     const generation = ++this.generation;
     this.load?.unsubscribe();
-    this.save?.unsubscribe();
     this.race = race;
     this.groups.set([]);
     this.feedback.set('');
     this.failed.set(false);
-    this.saving.set(false);
     this.loading.set(true);
     if (!race) { this.loading.set(false); return; }
     this.load = this.api.getAdminPrices(race.id).subscribe({
@@ -52,7 +86,8 @@ export class AdminPricesComponent implements OnDestroy {
         if (generation !== this.generation) return;
         this.groups.set((['drivers', 'teams'] as const).map(key => ({
           key, label: key === 'drivers' ? 'Pilotos' : 'Escuderías',
-          rows: prices[key].map(row => ({ ...row, price: row.storedPrice ?? row.suggestedPrice, touched: false })),
+          rows: prices[key].map(row => ({ ...row, price: row.storedPrice ?? row.suggestedPrice,
+            baselinePrice: row.storedPrice ?? row.suggestedPrice, touched: false })),
         })));
         this.loading.set(false);
       },
@@ -101,35 +136,39 @@ export class AdminPricesComponent implements OnDestroy {
     const generation = this.generation;
     this.saving.set(true);
     this.feedback.set('');
-    this.save = this.api.saveAdminPrices(this.race.id, body).subscribe({
+    // Let this finite write finish and notify even after changing races or leaving the route.
+    this.api.saveAdminPrices(this.race.id, body).subscribe({
       next: message => {
-        if (generation !== this.generation) return;
         this.saving.set(false);
+        this.messages.showSuccess(message);
+        if (generation !== this.generation) return;
         this.failed.set(false);
         this.feedback.set(message);
-        this.messages.showSuccess(message);
         this.groups.update(groups => groups.map(group => ({ ...group,
-          rows: group.rows.map(row => this.valid(row) ? { ...row, storedPrice: row.price } : row),
+          rows: group.rows.map(row => {
+            const sent = body[group.key].find(entry => entry.id === row.id);
+            return sent ? { ...row, storedPrice: sent.price, baselinePrice: sent.price } : row;
+          }),
         })));
       },
       error: error => {
-        if (generation !== this.generation) return;
         this.saving.set(false);
-        this.showError(error);
+        this.showError(error, generation === this.generation);
       },
     });
   }
 
-  private showError(error: { error?: unknown }): void {
+  private showError(error: { error?: unknown }, updateFeedback = true): void {
     const message = typeof error.error === 'string' ? error.error : 'No se han podido gestionar los precios';
-    this.failed.set(true);
-    this.feedback.set(message);
+    if (updateFeedback) {
+      this.failed.set(true);
+      this.feedback.set(message);
+    }
     this.messages.showError(message, error);
   }
 
   ngOnDestroy(): void {
     ++this.generation;
     this.load?.unsubscribe();
-    this.save?.unsubscribe();
   }
 }
