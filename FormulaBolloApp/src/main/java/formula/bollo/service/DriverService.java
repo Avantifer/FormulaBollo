@@ -1,7 +1,6 @@
 package formula.bollo.service;
 
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +11,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import formula.bollo.entity.Driver;
+import formula.bollo.entity.Penalty;
 import formula.bollo.entity.Result;
 import formula.bollo.entity.Sprint;
 import formula.bollo.mapper.DriverMapper;
@@ -94,6 +94,14 @@ public class DriverService {
     /** Resultados, sprints y sanciones de varios pilotos, indexados por id de piloto. */
     record Rows(Map<Long, List<Result>> resultsById, Map<Long, List<Sprint>> sprintsById,
             Map<Long, Integer> penaltiesById) {
+        static Rows from(List<Result> results, List<Sprint> sprints, List<Penalty> penalties) {
+            return new Rows(results.stream().filter(result -> result.getRace().getFinished() == 1)
+                    .collect(Collectors.groupingBy(result -> result.getDriver().getId())),
+                    sprints.stream().collect(Collectors.groupingBy(sprint -> sprint.getDriver().getId())),
+                    penalties.stream().collect(Collectors.groupingBy(penalty -> penalty.getDriver().getId(),
+                            Collectors.summingInt(penalty -> 1))));
+        }
+
         List<Result> results(List<Driver> drivers) {
             return drivers.stream().flatMap(driver -> resultsById.getOrDefault(driver.getId(), List.of()).stream())
                     .toList();
@@ -109,19 +117,8 @@ public class DriverService {
         }
     }
 
-    /** Carga en 3 consultas lo que necesitan los contadores de todos los pilotos. */
-    Rows loadRows(List<Driver> drivers) {
-        if (drivers.isEmpty())
-            return new Rows(Map.of(), Map.of(), Map.of());
-
-        List<Long> ids = drivers.stream().map(Driver::getId).toList();
-        return new Rows(
-                this.resultRepository.findWithRaceAndPositionByDriverIds(ids).stream()
-                        .filter(result -> result.getRace().getFinished() == 1)
-                        .collect(Collectors.groupingBy(result -> result.getDriver().getId())),
-                this.sprintRepository.findWithPositionByDriverIds(ids).stream()
-                        .collect(Collectors.groupingBy(sprint -> sprint.getDriver().getId())),
-                toCounts(this.penaltyRepository.countByDriver(ids)));
+    int points(List<Driver> drivers, Rows rows) {
+        return resultService.sumPoints(rows.results(drivers), rows.sprints(drivers));
     }
 
     /** Los contadores de la ficha para un grupo de registros: un piloto por nombre o un equipo. */
@@ -174,11 +171,5 @@ public class DriverService {
                 .map(result -> result.getPosition().getPositionNumber()).min(Integer::compare).orElse(null));
         info.setLast5Results(this.resultMapper.convertResultsToResultsDTO(last5));
         return info;
-    }
-
-    private static Map<Long, Integer> toCounts(List<Object[]> rows) {
-        Map<Long, Integer> counts = new HashMap<>();
-        rows.forEach(row -> counts.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue()));
-        return counts;
     }
 }

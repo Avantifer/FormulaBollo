@@ -121,14 +121,14 @@ class DriverServiceTest {
         Result win = new Result(1L, race, older, new Position(1L, 1, 25), 1, 1);
         Result fourth = new Result(2L, race, latest, new Position(4L, 4, 12), 0, 0);
         Result dnf = new Result(3L, race, latest, null, 1, 0);
-        when(resultRepository.findWithRaceAndPositionByDriverIds(anyList())).thenReturn(List.of(win, fourth, dnf));
-        when(penaltyRepository.countByDriver(anyList()))
-                .thenReturn(List.of(new Object[] { 1L, 2L }, new Object[] { 2L, 3L }));
         when(resultService.sumPoints(anyList(), anyList())).thenReturn(38);
         when(driverMapper.driverToDriverDTO(latest)).thenReturn(new DriverDTO(2L, "Ana", 1, "", null, null));
 
         List<Driver> records = List.of(older, latest);
-        DriverInfoDTO info = driverService.counters(records, driverService.loadRows(records));
+        List<formula.bollo.entity.Penalty> penalties = java.util.stream.Stream.of(older, older, latest, latest, latest)
+                .map(driver -> new formula.bollo.entity.Penalty(null, race, driver, "", null, null)).toList();
+        DriverInfoDTO info = driverService.counters(records,
+                DriverService.Rows.from(List.of(win, fourth, dnf), List.of(), penalties));
 
         assertEquals(2L, info.getDriver().getId());
         assertEquals(1, info.getPoles());

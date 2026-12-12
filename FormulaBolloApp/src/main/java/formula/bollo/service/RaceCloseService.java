@@ -1,6 +1,7 @@
 package formula.bollo.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -67,11 +68,13 @@ public class RaceCloseService {
         ResponseEntity<String> raceResponse = raceService.saveRace(race);
         storedRace.setFinished(1);
         completeStep(raceResponse);
-        List<Driver> missing = electionEnabled ? List.of() : fantasyPriceService.missingDriverPrices(race.getId().intValue());
+        Map<String, Integer> driverHistory = fantasyPriceService.effectiveDriverHistory(race.getId().intValue());
+        List<Driver> missing = electionEnabled ? List.of()
+                : fantasyPriceService.missingDriverPrices(race.getId().intValue(), driverHistory);
         String fantasyMessage;
         if (missing.isEmpty()) {
-            completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue()));
-            ResponseEntity<String> prices = fantasyPriceService.saveDriverTeamPrices(race.getId().intValue());
+            completeStep(fantasyPointsService.saveDriverTeamPoints(race.getId().intValue(), driverHistory));
+            ResponseEntity<String> prices = fantasyPriceService.saveDriverTeamPrices(race.getId().intValue(), driverHistory);
             completeStep(prices);
             fantasyMessage = prices.getBody();
         } else {

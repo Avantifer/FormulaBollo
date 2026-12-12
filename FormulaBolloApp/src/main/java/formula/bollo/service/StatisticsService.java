@@ -8,6 +8,7 @@ import formula.bollo.utils.ChampionshipOrder.Score;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,16 +71,25 @@ public class StatisticsService {
         var drivers = driverRepository.findForStatistics(scope);
         var teams = teamRepository.findForStatistics(scope);
         List<Race> races = raceRepository.findForStatistics(scope).stream().sorted(CALENDAR_ORDER).toList();
-        List<Result> original = resultRepository.findForStatistics(scope).stream()
-                .filter(row -> row.getRace().getFinished() == 1).toList();
-        List<Sprint> sprints = sprintRepository.findForStatistics(scope);
-        List<Penalty> penalties = penaltyRepository.findForStatistics(scope);
+        List<Result> allResults = resultRepository.findForOverview(scope);
+        List<Sprint> allSprints = sprintRepository.findForOverview(scope);
+        List<Penalty> allPenalties = penaltyRepository.findForOverview(scope);
+        List<Result> original = allResults.stream().filter(row -> row.getRace().getFinished() == 1
+                && row.getDriver().getSeason() != null
+                && row.getRace().getSeason() != null
+                && (scope == 0 || row.getRace().getSeason().getNumber() == scope)).toList();
+        List<Sprint> sprints = allSprints.stream().filter(row -> row.getRace().getSeason() != null
+                && row.getDriver().getSeason() != null
+                && (scope == 0 || row.getRace().getSeason().getNumber() == scope)).toList();
+        List<Penalty> penalties = allPenalties.stream().filter(row -> row.getSeason() != null
+                && row.getDriver().getSeason() != null
+                && row.getPenaltySeverity() != null && (scope == 0 || row.getSeason().getNumber() == scope)).toList();
 
-        DriverService.Rows driverRows = driverService.loadRows(drivers);
-        TeamService.Totals teamTotals = teamService.totalsByName(teams);
+        DriverService.Rows driverRows = DriverService.Rows.from(allResults, allSprints, allPenalties);
+        TeamService.Totals teamTotals = teamService.totalsByName(teams, driverRows);
         Map<String, Map<Integer, Integer>> driverSeasonPoints = pointsBySeason(drivers, Driver::getName,
                 driver -> driver.getSeason().getNumber(),
-                driver -> driverService.counters(List.of(driver), driverRows).getTotalPoints());
+                driver -> driverService.points(List.of(driver), driverRows));
         Map<String, Map<Integer, Integer>> teamSeasonPoints = pointsBySeason(teams, Team::getName,
                 team -> team.getSeason().getNumber(),
                 team -> teamTotals.pointsByTeamId().getOrDefault(team.getId(), 0));
@@ -92,10 +102,12 @@ public class StatisticsService {
         Map<String, List<Penalty>> penaltiesByDriver = penalties.stream()
                 .collect(Collectors.groupingBy(penalty -> penalty.getDriver().getName()));
 
-        Function<DriverStatsDTO, Score> driverOrder = dto -> new Score(dto.getTotalPoints(),
+        Map<DriverStatsDTO, Score> driverScores = new IdentityHashMap<>();
+        Function<DriverStatsDTO, Score> driverOrder = entry -> driverScores.computeIfAbsent(entry,
+                dto -> new Score(dto.getTotalPoints(),
                 ChampionshipOrder.finishes(byDriver.getOrDefault(dto.getDriver().getName(), List.of()), 1),
                 ChampionshipOrder.finishes(byDriver.getOrDefault(dto.getDriver().getName(), List.of()), 2),
-                dto.getDriver().getName(), dto.getDriver().getId());
+                dto.getDriver().getName(), dto.getDriver().getId()));
         List<DriverStatsDTO> driverStats = drivers.stream()
                 .collect(Collectors.groupingBy(Driver::getName, LinkedHashMap::new, Collectors.toList()))
                 .values().stream().map(records -> driverService.counters(records, driverRows)).map(info -> {
@@ -110,10 +122,12 @@ public class StatisticsService {
 
         List<TeamInfoDTO> mergedTeams = teamTotals.byName();
         int totalTeamPoints = mergedTeams.stream().mapToInt(TeamInfoDTO::getTotalPoints).sum();
-        Function<TeamStatsDTO, Score> teamOrder = dto -> new Score(dto.getTotalPoints(),
+        Map<TeamStatsDTO, Score> teamScores = new IdentityHashMap<>();
+        Function<TeamStatsDTO, Score> teamOrder = entry -> teamScores.computeIfAbsent(entry,
+                dto -> new Score(dto.getTotalPoints(),
                 ChampionshipOrder.finishes(byTeam.getOrDefault(dto.getTeam().getName(), List.of()), 1),
                 ChampionshipOrder.finishes(byTeam.getOrDefault(dto.getTeam().getName(), List.of()), 2),
-                dto.getTeam().getName(), dto.getTeam().getId());
+                dto.getTeam().getName(), dto.getTeam().getId()));
         List<TeamStatsDTO> teamStats = mergedTeams.stream().map(info -> {
             TeamStatsDTO dto = teamStats(info, byTeam.getOrDefault(info.getTeam().getName(), List.of()),
                     driverPoints, totalTeamPoints);

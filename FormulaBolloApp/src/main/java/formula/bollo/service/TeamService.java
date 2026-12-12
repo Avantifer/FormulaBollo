@@ -240,17 +240,16 @@ public class TeamService {
      * Los contadores de la ficha para cada nombre de equipo, en el orden de entrada y con las
      * lecturas en bloque. El equipo publicado es el último registro de cada nombre.
      */
-    Totals totalsByName(List<Team> teams) {
+    Totals totalsByName(List<Team> teams, DriverService.Rows rows) {
         if (teams.isEmpty())
             return new Totals(List.of(), Map.of());
 
         List<Driver> drivers = this.driverRepository.findByTeamIdIn(teams.stream().map(Team::getId).toList());
-        DriverService.Rows rows = this.driverService.loadRows(drivers);
         Map<Long, List<Driver>> driversByTeam = drivers.stream()
                 .collect(Collectors.groupingBy(driver -> driver.getTeam().getId()));
         Map<Long, Integer> points = new HashMap<>();
         driversByTeam.forEach((teamId, teamDrivers) -> points.put(teamId,
-                this.driverService.counters(teamDrivers, rows).getTotalPoints()));
+                this.driverService.points(teamDrivers, rows)));
 
         List<TeamInfoDTO> byName = teams.stream()
                 .collect(Collectors.groupingBy(Team::getName, LinkedHashMap::new, Collectors.toList()))

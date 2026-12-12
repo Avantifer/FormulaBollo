@@ -176,10 +176,6 @@ class RepositoryQueriesTest {
     @Test
     void penaltyQueriesFilterAndCountTheMatchingDrivers() {
         assertThat(penalties.findByDriverIds(List.of(driver.getId()))).isEqualTo(1);
-        assertThat(penalties.countByDriver(List.of(driver.getId()))).singleElement().satisfies(row -> {
-            assertThat(row[0]).isEqualTo(driver.getId());
-            assertThat(((Number) row[1]).longValue()).isEqualTo(1);
-        });
         assertThat(penalties.findByRaceId(latest.getId())).containsExactly(penalty);
         assertThat(penalties.findBySeason(2)).containsExactly(penalty);
         assertThat(penalties.findByDriverAndRaceAndSeverity(id(driver.getId()), id(latest.getId()), id(severity.getId()), 2))
