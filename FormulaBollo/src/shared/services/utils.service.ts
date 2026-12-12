@@ -19,11 +19,6 @@ export class UtilsService {
     return valueReturn === undefined ? EMPTY : of(valueReturn);
   }
 
-  public getCustomPosition(index: number): number {
-    const mapping: any = { 0: 2, 1: 1, 2: 3 };
-    return mapping[index] ?? index + 1;
-  }
-
   public spaceToUnderScore(name: string): string {
     return name.replaceAll(" ", "_");
   }

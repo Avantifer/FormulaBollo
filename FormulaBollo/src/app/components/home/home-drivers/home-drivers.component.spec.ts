@@ -47,11 +47,25 @@ describe('HomeDriversComponent ranking and retry', () => {
     await fixture.whenStable();
     expect(points.getAllDriverPoints).toHaveBeenCalledOnceWith(environment.seasonActual.number, 10);
     expect(drivers.getAllDrivers).not.toHaveBeenCalled();
-    expect((fixture.componentInstance as any).top3DriverPoints).toEqual([ranking[1], ranking[0], ranking[2]]);
+    expect(Array.from(fixture.nativeElement.querySelectorAll('app-top3-drivers a'),
+      (link: any) => link.querySelector('h3')?.textContent?.trim())).toEqual(ranking.map(point => point.driver.name));
     expect((fixture.componentInstance as any).driverPoints()).toEqual(ranking);
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Segundo');
     expect(fixture.nativeElement.textContent).toContain('Tercero');
+  });
+
+  it('places the single full standings link immediately after the top three and before the unchanged top ten', () => {
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const links = root.querySelectorAll<HTMLAnchorElement>('a[href="/drivers"]');
+    expect(links.length).toBe(1);
+    expect(links[0]?.textContent).toContain('Ver clasificación completa');
+    const top3 = root.querySelector('app-top3-drivers')!;
+    const top10 = root.querySelector('app-top10-drivers')!;
+    expect(top3.nextElementSibling?.contains(links[0])).toBeTrue();
+    expect(links[0].compareDocumentPosition(top10) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(top10.querySelectorAll('.drivers-top10-container').length).toBe(3);
   });
 
   it('recovers through the rendered retry button after the API fails', async () => {

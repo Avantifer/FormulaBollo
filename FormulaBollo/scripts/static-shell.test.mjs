@@ -52,6 +52,19 @@ test('checked-in shell is generated from current component templates', () => {
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
+test('/home keeps the dynamic season beyond the static prefix and reserves the same compact banner', () => {
+  const live = read('src/app/components/home/home.component.html');
+  const boundary = live.indexOf('\t@if');
+  assert.ok(boundary > 0);
+  assert.doesNotMatch(live.slice(0, boundary), /\{\{|@if|\[[\w.]+\]=/);
+  assert.match(live.slice(boundary), /Temporada\s+\{\{/);
+  const heroClass = html => pathTo(parseTemplate(html, 'home.html').nodes, 'h1')[0].attributes.find(attr => attr.name === 'class').value;
+  assert.equal(heroClass(template('home')), heroClass(live));
+  assert.match(heroClass(live), /\bh-24\b/);
+  assert.match(heroClass(live), /\bmd:h-28\b/);
+  assert.doesNotMatch(template('home'), /Temporada|\{\{/);
+});
+
 test('index leaves og:url to the runtime page title strategy', () => {
   assert.doesNotMatch(index, /<meta\s+property=["']og:url["']/i);
 });

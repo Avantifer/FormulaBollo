@@ -4,7 +4,7 @@ import { UtilsService } from './../../../../../shared/services/utils.service';
 import { ChangeDetectionStrategy, Component, effect, inject, input, InputSignal } from '@angular/core';
 import { DriverPoints } from '../../../../../shared/models/driverPoints';
 import { Driver } from '../../../../../shared/models/driver';
-import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { SpaceToUnderscorePipe } from '../../../../../shared/pipes/spaceToUnderscore.pipe';
 import { ImageService } from '../../../../../shared/services/image.service';
 
@@ -13,7 +13,7 @@ import { ImageService } from '../../../../../shared/services/image.service';
   selector: 'app-top3-drivers',
   imports: [
     ImageVariantsDirective,
-    CommonModule,
+    RouterLink,
     SpaceToUnderscorePipe
   ],
   templateUrl: './top3-drivers.component.html'
@@ -24,6 +24,7 @@ export class Top3DriversComponent {
   
   readonly top3: InputSignal<Driver[] | DriverPoints[]> = input<Driver[] | DriverPoints[]>([]);  
   protected displayTop3: DriverPoints[] = [];
+  protected pointGaps: number[] = [];
 
   constructor() {
     effect(() => {
@@ -32,8 +33,12 @@ export class Top3DriversComponent {
   }
 
   private prepareDisplayDrivers(): void {
-    // _extractTop3Drivers intercambia las posiciones 0 y 1: con menos de 2 pilotos deja huecos undefined.
     const drivers = (this.top3() as Array<Driver | DriverPoints | undefined>).filter((d): d is Driver | DriverPoints => !!d);
+    const leaderPoints = (drivers[0] as DriverPoints | undefined)?.totalPoints;
+    this.pointGaps = drivers.map(driver => {
+      const points = (driver as DriverPoints).totalPoints;
+      return leaderPoints !== undefined && points !== undefined ? leaderPoints - points : 0;
+    });
     this.displayTop3 = drivers.map((driver: Driver | DriverPoints, index: number) => {
       if ((driver as DriverPoints).totalPoints !== undefined) {
         return driver as DriverPoints;
@@ -41,7 +46,7 @@ export class Top3DriversComponent {
 
       return {
         driver: driver as Driver,
-        rank: isVacantDriver(driver as Driver) ? 0 : drivers.length === 1 ? 1 : this.utilsService.getCustomPosition(index),
+        rank: isVacantDriver(driver as Driver) ? 0 : index + 1,
         totalPoints: 0,
         positionChange: "SAME",
         positionChangeAmount: 0

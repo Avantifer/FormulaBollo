@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideComponentTesting } from '../../../testing/component-test-providers';
+import { driverPointsFixture, provideComponentTesting } from '../../../testing/component-test-providers';
 import { HomeComponent } from './home.component';
 import { ImageService } from '../../../shared/services/image.service';
+import { ResultApiService } from '../../../shared/services/api/result-api.service';
+import { environment } from '../../../environments/environment';
+import { of } from 'rxjs';
 
 describe('HomeComponent', () => {
   let component: HomeComponent;
@@ -14,6 +17,10 @@ describe('HomeComponent', () => {
     }).compileComponents();
 
     spyOn(TestBed.inject(ImageService), 'getImageUrl').and.callThrough();
+    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([1, 2, 3].map(rank => ({
+      ...driverPointsFixture, rank, totalPoints: 100 - rank * 10,
+      driver: { ...driverPointsFixture.driver, id: rank, name: rank === 1 ? 'Piloto con un nombre extraordinariamente largo sin desbordar' : 'Piloto ' + rank }
+    }))));
     fixture = TestBed.createComponent(HomeComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -32,6 +39,76 @@ describe('HomeComponent', () => {
 
     expect(title.parentElement?.classList.contains('my-container')).toBeTrue();
     expect(title.classList.contains('border-accent')).toBeTrue();
+  });
+
+  it('captures the current season at construction and reads it again when remounted', () => {
+    const previous = environment.seasonActual;
+    try {
+      for (const number of [8, 12]) {
+        fixture.destroy();
+        environment.seasonActual = { ...previous, number };
+        fixture = TestBed.createComponent(HomeComponent);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.season-label')?.textContent.trim()).toBe('Temporada ' + number);
+        environment.seasonActual = { ...previous, number: number + 1 };
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.season-label')?.textContent.trim()).toBe('Temporada ' + number);
+      }
+    } finally { environment.seasonActual = previous; }
+  });
+
+  it('fits all three names and points above the bottom dock, with no horizontal overflow and stable shell geometry in both themes', async () => {
+    const styles = Array.from(document.styleSheets).flatMap(sheet => {
+      try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
+      catch { return []; }
+    }).join('\n');
+    for (const dark of [false, true]) {
+      for (const [width, height] of [[320, 812], [375, 812], [800, 600], [1280, 720]]) {
+        const frame = document.createElement('iframe');
+        Object.assign(frame.style, { width: width + 'px', height: height + 'px', border: '0' });
+        document.body.append(frame);
+        try {
+          const doc = frame.contentDocument!;
+          doc.documentElement.innerHTML = '<head><style>' + styles + '</style></head><body><header style="height:76px"></header>' +
+            fixture.nativeElement.outerHTML + '<nav style="position:fixed;bottom:0;height:70px;width:100%"></nav></body>';
+          doc.documentElement.classList.toggle('dark', dark);
+          await doc.fonts.ready;
+          const view = frame.contentWindow!;
+          const context = `${width}x${height}/${dark ? 'dark' : 'light'}`;
+          const hero = doc.querySelector<HTMLElement>('.principal-image')!;
+          expect(hero.getBoundingClientRect().height).withContext(context + '/hero height').toBe(width < 768 ? 96 : 112);
+          const title = hero.querySelector('h1')!;
+          const titleBox = title.getBoundingClientRect().toJSON();
+          const heroBox = hero.getBoundingClientRect().toJSON();
+          const season = hero.querySelector('.season-label');
+          expect(season).withContext(context + '/season').not.toBeNull();
+          season?.remove();
+          expect(title.getBoundingClientRect().toJSON()).withContext(context + '/shell title stays put').toEqual(titleBox);
+          expect(hero.getBoundingClientRect().toJSON()).withContext(context + '/shell height stays put').toEqual(heroBox);
+          const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('app-top3-drivers a'));
+          expect(links.length).withContext(context).toBe(3);
+          for (const link of links) {
+            expect(link.getBoundingClientRect().height).withContext(context + '/visible card').toBeGreaterThan(0);
+            expect(link.getBoundingClientRect().bottom).withContext(context + '/above dock').toBeLessThanOrEqual(height - 70);
+            for (const selector of ['h3', '.driver-points']) {
+              const text = link.querySelector<HTMLElement>(selector);
+              expect(text).withContext(context + '/' + selector).not.toBeNull();
+              if (!text) continue;
+              const box = text.getBoundingClientRect();
+              expect(box.width).withContext(context + '/visible text').toBeGreaterThan(0);
+              expect(box.bottom).withContext(context + '/visible points and name').toBeLessThanOrEqual(height - 70);
+              expect(view.getComputedStyle(text).visibility).toBe('visible');
+            }
+          }
+          for (const element of Array.from(doc.querySelectorAll<HTMLElement>('.principal-image *, app-top3-drivers *'))) {
+            if (element.textContent?.trim() && element.children.length === 0) {
+              expect(parseFloat(view.getComputedStyle(element).fontSize)).withContext(context + '/minimum text').toBeGreaterThanOrEqual(12);
+            }
+          }
+          expect(doc.documentElement.scrollWidth).withContext(context + '/horizontal overflow').toBeLessThanOrEqual(width);
+        } finally { frame.remove(); }
+      }
+    }
   });
 
   it('keeps the normal hero image eager and high priority for LCP', () => {

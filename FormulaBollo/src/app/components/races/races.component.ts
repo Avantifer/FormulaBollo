@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableS
 import { SelectSeasonsComponent } from '../../../shared/components/select-seasons/select-seasons.component';
 import { Season } from '../../../shared/models/season';
 import { Race } from '../../../shared/models/race';
-import { raceStartInstant } from '../../../shared/helpers/race-time';
+import { raceStartInstant, raceStatusLabel } from '../../../shared/helpers/race-time';
 import { RaceDatePipe } from '../../../shared/pipes/raceDate.pipe';
 import { environment } from '../../../environments/environment';
 import { CommonModule } from '@angular/common';
@@ -51,6 +51,7 @@ export class RacesComponent implements OnInit, OnDestroy {
 
   protected races: WritableSignal<Race[]> = signal<Race[]>([]);
   protected readonly loading = signal(true);
+  protected readonly raceStatusLabel = raceStatusLabel;
   protected readonly loadError = signal(false);
   protected readonly sortedRaces = computed(() => [...this.races()].sort(
     (a, b) => raceStartInstant(a.dateStart) - raceStartInstant(b.dateStart)

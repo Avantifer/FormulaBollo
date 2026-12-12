@@ -10,6 +10,7 @@ import { ERROR_DRIVER_FETCH } from '../../../constants';
 import { SkeletonModule } from 'primeng/skeleton';
 import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';
 import { UtilsService } from '../../../../shared/services/utils.service';
+import { RouterLink } from '@angular/router';
 
 import { Top3DriversComponent } from "./top3-drivers/top3-drivers.component";
 import { Top10DriversComponent } from "./top10-drivers/top10-drivers.component";
@@ -19,6 +20,7 @@ import { Top10DriversComponent } from "./top10-drivers/top10-drivers.component";
   imports: [
     SkeletonModule,
     SkeletonItemsPipe,
+    RouterLink,
     Top3DriversComponent,
     Top10DriversComponent
 ],
@@ -78,8 +80,6 @@ export class HomeDriversComponent implements OnInit, OnDestroy {
   }
 
   private _extractTop3Drivers(drivers: DriverPoints[] | Driver[]): DriverPoints[] | Driver[] {
-    const top3 = drivers.slice(0, 3);
-    if (top3.length > 1) [top3[0], top3[1]] = [top3[1], top3[0]];
-    return top3;
+    return drivers.slice(0, 3);
   }
 }

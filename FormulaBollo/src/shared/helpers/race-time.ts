@@ -8,6 +8,17 @@ const madridParts = new Intl.DateTimeFormat('en-GB', {
 });
 const pad = (value: number, digits = 2): string => String(value).padStart(digits, '0');
 
+/** Compare race wall-clock days with today's calendar day in Madrid. */
+export function raceStatusLabel(
+  race: { dateStart: RaceDate; finished?: number },
+  now: Date = new Date(),
+): 'Pendiente' | 'Próxima' | 'Completada' {
+  if (race.finished) return 'Completada';
+  const parts = Object.fromEntries(madridParts.formatToParts(now).map(part => [part.type, part.value]));
+  const today = `${parts['year']}-${parts['month']}-${parts['day']}`;
+  return serializeRaceDate(race.dateStart).slice(0, 10) < today ? 'Pendiente' : 'Próxima';
+}
+
 /** Serialize the picker fields, without passing through UTC or the browser's offset. */
 export function serializeRaceDate(value: RaceDate): string {
   if (typeof value === 'string') {

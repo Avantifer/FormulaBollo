@@ -24,6 +24,8 @@ describe('RacesComponent', () => {
   }
 
   beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date('2026-01-09T12:00:00Z'));
     TestBed.configureTestingModule({ imports: [RacesComponent], providers: provideComponentTesting() });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     spyOn(TestBed.inject(SeasonApiService), 'getSeasons').and.returnValue(of([historical, current]));
@@ -32,7 +34,10 @@ describe('RacesComponent', () => {
     fixture = TestBed.createComponent(RacesComponent);
   });
 
-  afterEach(() => fixture.destroy());
+  afterEach(() => {
+    fixture.destroy();
+    jasmine.clock().uninstall();
+  });
 
   async function render(): Promise<void> {
     fixture.detectChanges();
@@ -89,6 +94,20 @@ describe('RacesComponent', () => {
     expect(image.loading).toBe('eager');
     expect(image.hasAttribute('width') && image.hasAttribute('height')).toBeTrue();
   });
+
+  for (const [now, label] of [
+    ['2026-01-10T23:30:00Z', 'Pendiente'],
+    ['2026-01-10T22:30:00Z', 'Próxima'],
+    ['2026-01-09T12:00:00Z', 'Próxima'],
+  ]) {
+    it(`labels the unfinished featured race ${label} at ${now}`, async () => {
+      jasmine.clock().mockDate(new Date(now));
+      api.and.returnValue(of([race(1, 'Gran Premio', 10)]));
+      await render();
+      const badge: HTMLElement = fixture.nativeElement.querySelector('.hero-copy > span');
+      expect(badge.textContent?.trim()).toBe(label);
+    });
+  }
 
   it('features the last completed race by date in a closed season', async () => {
     api.and.returnValue(of([race(3, 'Última', 28, 1), race(1, 'Primera', 1, 1), race(2, 'Segunda', 14, 1)]));
