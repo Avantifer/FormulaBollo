@@ -286,11 +286,4 @@ class ResultBatchValidationTest {
         verifyNoInteractions(results, sprints, resultMapper, sprintMapper);
     }
 
-    @Test
-    void negativeResultLimitIsBadRequestBeforeReadingResults() {
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> resultService.getTotalResultsPerDriver(0, -1));
-        assertEquals(400, error.getStatusCode().value());
-        verifyNoInteractions(results, sprints);
-    }
 }

@@ -25,7 +25,9 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
+import org.springframework.cache.interceptor.KeyGenerator;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +35,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import formula.bollo.controller.ResultController;
+import formula.bollo.config.CacheConfig;
 import formula.bollo.controller.SprintController;
 import formula.bollo.controller.StatisticsController;
 import formula.bollo.controller.StatisticsRequestValidator;
@@ -60,8 +63,13 @@ import tools.jackson.databind.json.JsonMapper;
 class StatisticsServiceJpaTest {
     @TestConfiguration(proxyBeanMethods = false)
     @EnableCaching
-    static class PublicationCacheConfig {
-        @Bean CacheManager cacheManager() { return new CaffeineCacheManager(Constants.CACHE_STATS); }
+    static class PublicationCacheConfig implements CachingConfigurer {
+        @Bean public CacheManager cacheManager() { return new CaffeineCacheManager(Constants.CACHE_STATS); }
+
+        @Override
+        public KeyGenerator keyGenerator() {
+            return new CacheConfig(new java.util.concurrent.atomic.AtomicLong()).keyGenerator();
+        }
     }
 
     @Autowired EntityManager em;
@@ -170,7 +178,7 @@ class StatisticsServiceJpaTest {
 
         // One shared, valid season: Ana 25+1, Bea 18+25, Cid 15+18; Alpha 69.
         switch (output) {
-            case "classification" -> assertThat(resultService.getTotalResultsPerDriver(1, null))
+            case "classification" -> assertThat(resultService.getTotalResultsPerDriver(1))
                     .filteredOn(row -> row.getDriver().getName().equals("Ana")).singleElement()
                     .extracting(DriverPointsDTO::getTotalPoints).isEqualTo(26);
             case "specific classification" -> assertThat(resultService.getTotalResultsSpecificPerDriver(1, List.of(ana.getId())))
@@ -282,7 +290,7 @@ class StatisticsServiceJpaTest {
         flushAndClear();
         TeamMapper teamMapper = Mappers.getMapper(TeamMapper.class);
         // Both have 26 now; before the DNF bonus Ana/Alpha had 25 and Bea/Beta 26.
-        List<DriverPointsDTO> standings = resultService.getTotalResultsPerDriver(1, null);
+        List<DriverPointsDTO> standings = resultService.getTotalResultsPerDriver(1);
         DriverPointsDTO a = standings.stream().filter(entry -> entry.getDriver().getId().equals(ana.getId())).findFirst().orElseThrow();
         DriverPointsDTO b = standings.stream().filter(entry -> entry.getDriver().getId().equals(bea.getId())).findFirst().orElseThrow();
         assertThat(a.getTotalPoints()).isEqualTo(26);
@@ -555,12 +563,12 @@ class StatisticsServiceJpaTest {
             var overview = service.getOverview(scope);
             var records = service.getRecords();
             org.junit.jupiter.api.Assertions.assertAll("finished=" + finished,
-                    () -> assertThat(resultService.getTotalResultsPerDriver(scope, null))
+                    () -> assertThat(resultService.getTotalResultsPerDriver(scope))
                             .filteredOn(dto -> dto.getDriver().getName().equals("Ana")).singleElement()
                             .extracting(DriverPointsDTO::getTotalPoints).isEqualTo(points),
                     () -> assertThat(resultService.getTotalResultsSpecificPerDriver(scope, List.of(ana.getId())))
                             .singleElement().extracting(DriverPointsDTO::getTotalPoints).isEqualTo(points),
-                    () -> assertThat(resultService.getTotalResultsPerDriver(scope, null))
+                    () -> assertThat(resultService.getTotalResultsPerDriver(scope))
                             .filteredOn(dto -> dto.getDriver().getName().equals("Ana")).singleElement()
                             .extracting(DriverPointsDTO::getPositionChange).isEqualTo(formula.bollo.enums.PositionChange.SAME),
                     () -> assertThat(driverService.getAllInfoDriver(List.of(ana)).getTotalPoints()).isEqualTo(points),
@@ -599,7 +607,7 @@ class StatisticsServiceJpaTest {
         flushAndClear();
 
         org.junit.jupiter.api.Assertions.assertAll(
-                () -> assertThat(resultService.getTotalResultsPerDriver(scope, null)).singleElement()
+                () -> assertThat(resultService.getTotalResultsPerDriver(scope)).singleElement()
                         .extracting(DriverPointsDTO::getTotalPoints).isEqualTo(8),
                 () -> assertThat(resultService.getTotalResultsSpecificPerDriver(scope, List.of(ana.getId())))
                         .singleElement().extracting(DriverPointsDTO::getTotalPoints).isEqualTo(8),
@@ -644,7 +652,7 @@ class StatisticsServiceJpaTest {
             var fantasyPoints = mock(FantasyPointsService.class);
             when(fantasyPoints.saveDriverTeamPoints(pending.getId().intValue())).thenReturn(ResponseEntity.ok("OK"));
             var close = new RaceCloseService(cachedResults, raceWriter, fantasyPoints, prices, em, versions, false);
-            var initial = cachedResults.getTotalResultsPerDriver(3, null);
+            var initial = cachedResults.getTotalResultsPerDriver(3);
             var initialOverview = cachedStats.getOverview(3);
             var initialRecords = cachedStats.getRecords();
             assertThat(initial).singleElement().extracting(DriverPointsDTO::getTotalPoints).isEqualTo(25);
@@ -655,7 +663,7 @@ class StatisticsServiceJpaTest {
 
             assertThat(close.closeRace(request, versions.current(pending.getId().intValue(), false))
                     .getStatusCode().is2xxSuccessful()).isTrue();
-            assertThat(cachedResults.getTotalResultsPerDriver(3, null)).isNotSameAs(initial)
+            assertThat(cachedResults.getTotalResultsPerDriver(3)).isNotSameAs(initial)
                     .singleElement().extracting(DriverPointsDTO::getTotalPoints).isEqualTo(33);
             assertThat(cachedStats.getOverview(3)).isNotSameAs(initialOverview);
             assertThat(cachedStats.getOverview(3).getDriverEvolution().getSeries()).singleElement()
@@ -664,7 +672,7 @@ class StatisticsServiceJpaTest {
 
             assertThat(close.reopenRace(pending.getId().intValue()).getStatusCode().is2xxSuccessful()).isTrue();
             flushAndClear();
-            assertThat(cachedResults.getTotalResultsPerDriver(3, null)).isEmpty();
+            assertThat(cachedResults.getTotalResultsPerDriver(3)).isEmpty();
             assertThat(cachedStats.getOverview(3).getDriverEvolution().getRaces()).isEmpty();
             assertThat(driver(cachedStats.getOverview(3), "Ana").getTotalPoints()).isZero();
             assertThat(cachedStats.getRecords().getDriverRecords()).noneMatch(dto -> dto.getKey().equals("points"));
@@ -1310,7 +1318,7 @@ class StatisticsServiceJpaTest {
     private List<String> championshipNames(String output, int season, List<Driver> roster) {
         return switch (output) {
             case "drivers", "all-season drivers" -> resultService.getTotalResultsPerDriver(
-                    output.startsWith("all-season") ? 0 : season, null).stream().map(row -> row.getDriver().getName()).toList();
+                    output.startsWith("all-season") ? 0 : season).stream().map(row -> row.getDriver().getName()).toList();
             case "specific drivers", "all-season specific drivers" -> resultService.getTotalResultsSpecificPerDriver(
                     output.startsWith("all-season") ? 0 : season, roster.stream().map(Driver::getId).toList())
                     .stream().map(row -> row.getDriver().getName()).toList();
@@ -1348,7 +1356,7 @@ class StatisticsServiceJpaTest {
         }
         em.flush();
         Object standings = switch (output) {
-            case "drivers", "all-season drivers" -> resultService.getTotalResultsPerDriver(output.startsWith("all-season") ? 0 : 7, null);
+            case "drivers", "all-season drivers" -> resultService.getTotalResultsPerDriver(output.startsWith("all-season") ? 0 : 7);
             case "specific drivers", "all-season specific drivers" -> resultService.getTotalResultsSpecificPerDriver(output.startsWith("all-season") ? 0 : 7, roster.stream().map(Driver::getId).toList());
             case "teams" -> teamService.getTeamWithDriversDTO(roster);
             case "overview drivers" -> service.getOverview(7).getDrivers();
@@ -1424,7 +1432,7 @@ class StatisticsServiceJpaTest {
         result(alpha, last, win, 0, 0);
         result(zulu, last, second, 0, 0);
         em.flush();
-        Object standings = output.equals("drivers") ? resultService.getTotalResultsPerDriver(7, null)
+        Object standings = output.equals("drivers") ? resultService.getTotalResultsPerDriver(7)
                 : teamService.getTeamWithDriversDTO(List.of(alpha, zulu));
         JsonNode wire = json.readTree(json.writeValueAsString(standings));
         org.junit.jupiter.api.Assertions.assertAll(
@@ -1479,7 +1487,7 @@ class StatisticsServiceJpaTest {
         result(alpha, last, null, 1, 0);
         result(beta, last, null, 0, 0);
         em.flush();
-        Object standings = output.equals("drivers") ? resultService.getTotalResultsPerDriver(7, null)
+        Object standings = output.equals("drivers") ? resultService.getTotalResultsPerDriver(7)
                 : teamService.getTeamWithDriversDTO(List.of(alpha, beta));
         JsonNode wire = json.readTree(json.writeValueAsString(standings));
         org.junit.jupiter.api.Assertions.assertAll(

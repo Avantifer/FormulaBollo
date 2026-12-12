@@ -46,6 +46,7 @@ class PublicStatisticsValidationTest {
         var mvc = MockMvcBuilders.standaloneSetup(statistics, result).build();
         for (String season : new String[]{"-1", "999"}) {
             int expected = season.equals("-1") ? 400 : 404;
+            mvc.perform(get("/results/totalPerDriver").param("season", season)).andExpect(status().is(expected));
             mvc.perform(get("/statistics/overview").param("season", season)).andExpect(status().is(expected));
             mvc.perform(get("/statistics/headToHead").param("season", season).param("a", "Ana").param("b", "Bea"))
                     .andExpect(status().is(expected));

@@ -176,6 +176,27 @@ class ControllerTransactionsTest {
     }
 
     @Test
+    void totalDriverResultsMapLazyRelationsInsideReadOnlyServiceTransaction() {
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+
+        assertThat(resultService.getTotalResultsPerDriver(2))
+                .singleElement().satisfies(points -> {
+                    assertThat(points.getTotalPoints()).isEqualTo(26);
+                    assertThat(points.getDriver().getTeam().getName()).isEqualTo("Bollo");
+                    assertThat(points.getDriver().getSeason().getNumber()).isEqualTo(2);
+                });
+
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+        assertServiceCacheComesBeforeTransaction(resultService, null);
+    }
+
+    @Test
+    void totalDriverResultsControllerDoesNotOpenATransaction() throws Exception {
+        assertThat(ResultController.class.getMethod("getTotalResultsPerDriver", Integer.class, Integer.class)
+                .getAnnotation(Transactional.class)).isNull();
+    }
+
+    @Test
     void fantasyClassificationCacheStillCachesWithTheTransactionAdvisorEnabled() {
         assertServiceCacheComesBeforeTransaction(fantasyClasificationService, fantasyController);
         when(cacheRaces.findBySeason(2)).thenAnswer(invocation -> {
