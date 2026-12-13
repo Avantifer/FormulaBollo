@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.util.concurrent.Executor;
 import java.util.stream.Stream;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -51,10 +52,13 @@ class AccountAttemptLimitDefaultsTest {
         @Bean AccountMapper mapper() { return mock(AccountMapper.class); }
         @Bean JwtConfig jwt() { return mock(JwtConfig.class); }
         @Bean EmailService email() { return mock(EmailService.class); }
+        @Bean EntityManager entityManager() { return mock(EntityManager.class); }
         @Bean AccountService accountService(AccountRepository repository, AccountMapper mapper, JwtConfig jwt, EmailService email) {
-            return new AccountService(repository, mapper, jwt, email, Runnable::run,
+            var service = new AccountService(repository, mapper, jwt, email, Runnable::run,
                     mock(org.springframework.security.crypto.password.PasswordEncoder.class), Clock.systemUTC(),
                     mock(FantasyElectionRepository.class), mock(CacheNotifier.class));
+            ReflectionTestUtils.setField(service, "entityManager", mock(EntityManager.class));
+            return service;
         }
     }
 

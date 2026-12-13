@@ -72,6 +72,23 @@ public class RaceService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "El nombre de la carrera no puede superar los 50 caracteres");
         }
+        if (raceDTO.getDateStart() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de inicio es obligatoria");
+        }
+        if (raceDTO.getFlagImage() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La imagen de la bandera es obligatoria");
+        }
+        if (raceDTO.getCircuitImage() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La imagen del circuito es obligatoria");
+        }
+        if (raceDTO.getFlagImage().length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La imagen de la bandera no puede superar los 255 caracteres");
+        }
+        if (raceDTO.getCircuitImage().length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La imagen del circuito no puede superar los 255 caracteres");
+        }
         Season season = this.seasonRepository.findByNumber(raceDTO.getSeason().getNumber());
 
         if (season == null) {

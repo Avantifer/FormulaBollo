@@ -240,3 +240,19 @@ Aplicarla antes de arrancar el backend nuevo. Repetirla conserva las versiones.
 
 Pruebas: `bash FormulaBolloApp/db/migration/test/run_v006.sh` (Docker). `run_production.sh` también aplica y
 revierte V006, y la CI la carga antes de `ProductionSchemaTest`.
+
+## V010: índices de nombres
+
+`test/production_schema.sql` solo contiene índices de PK y FK en `driver` y `team`.
+Con la aplicación parada y copia previa (`mariadb-dump --single-transaction <base> > antes_V010.sql`),
+aplicar `V010__name_indexes.sql` sin `--force` sobre MariaDB 10.6. Añade los índices no únicos
+`driver_name_season_idx` y `team_name_season_idx`, ambos `(name, season_id)`, para las búsquedas
+por nombre con o sin temporada. Los mismos nombres están declarados en las entidades JPA.
+No cambia datos; registra V010 en `schema_migration` después de crear ambos índices.
+El DDL confirma implícitamente: si falla a medias, corregir la causa y repetir.
+`V010__rollback.sql` quita solo esos índices y la marca; ambos scripts se pueden repetir.
+
+Prueba aislada: `bash db/migration/test/run_v010.sh`, con Docker y `mariadb:10.6.22`, sin puertos
+publicados ni conexiones a servidores existentes. Aplica, comprueba nombres y orden de columnas,
+repite y revierte dos veces, conservando las claves originales y las otras marcas.
+La base desechable de CI para `ProductionSchemaTest` debe aplicar también V010 después de V008.

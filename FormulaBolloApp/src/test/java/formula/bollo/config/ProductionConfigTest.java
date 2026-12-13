@@ -29,11 +29,16 @@ class ProductionConfigTest {
 
     @Test
     void shippedPropertiesDisableVirtualThreadsToAvoidJava21CacheSyncDeadlocks() throws Exception {
-        Properties properties = new Properties();
-        try (var input = Files.newInputStream(RESOURCES.resolve("application.properties"))) {
-            properties.load(input);
+        try (var files = Files.newDirectoryStream(RESOURCES, "application*.properties")) {
+            for (Path file : files) {
+                Properties properties = new Properties();
+                try (var input = Files.newInputStream(file)) {
+                    properties.load(input);
+                }
+                assertThat(Boolean.parseBoolean(properties.getProperty("spring.threads.virtual.enabled", "false").trim()))
+                        .as("%s: spring.threads.virtual.enabled", file.getFileName()).isFalse();
+            }
         }
-        assertThat(properties.getProperty("spring.threads.virtual.enabled")).isEqualTo("false");
     }
 
     @Test

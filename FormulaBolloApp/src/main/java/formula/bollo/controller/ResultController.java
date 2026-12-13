@@ -24,6 +24,7 @@ import formula.bollo.model.ResultTeamDTO;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.service.RaceCloseService;
 import formula.bollo.service.ResultService;
+import formula.bollo.service.ResultsVersionService;
 import formula.bollo.utils.Constants;
 import formula.bollo.utils.ResultsVersion;
 
@@ -43,14 +44,16 @@ public class ResultController {
     private ResultService resultService;
     private final StatisticsRequestValidator validator;
     private RaceCloseService raceCloseService;
+    private final ResultsVersionService versions;
 
     public ResultController(ResultRepository resultRepository, ResultMapper resultMapper, ResultService resultService,
-            StatisticsRequestValidator validator, RaceCloseService raceCloseService) {
+            StatisticsRequestValidator validator, RaceCloseService raceCloseService, ResultsVersionService versions) {
         this.resultRepository = resultRepository;
         this.resultMapper = resultMapper;
         this.resultService = resultService;
         this.validator = validator;
         this.raceCloseService = raceCloseService;
+        this.versions = versions;
     }
 
     @Operation(summary = "Get results total per driver", tags = Constants.TAG_RESULT)
@@ -86,7 +89,7 @@ public class ResultController {
     public List<ResultDTO> getResultsPerRacePilots(@RequestParam Integer raceId, HttpServletResponse response) {
         log.debug("Coger los resultados agrupados por pilotos de la carrera {}", raceId);
         var rows = this.resultRepository.findByRaceId(raceId);
-        response.setHeader(ResultsVersion.HEADER, ResultsVersion.results(rows));
+        response.setHeader(ResultsVersion.HEADER, versions.results(raceId, rows));
         return this.resultService.orderResultsByPoints(this.resultMapper.convertResultsToResultsDTO(rows));
     }
 
@@ -101,7 +104,7 @@ public class ResultController {
 
     @Operation(summary = "Delete results", tags = Constants.TAG_RESULT)
     @SecurityRequirement(name = "Bearer Authentication")
-    @DeleteMapping(path = "/delete", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+    @DeleteMapping(path = "/delete", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> deleteResults(@RequestParam Integer raceId) {
         log.info("Eliminar los siguientes resultados {}", raceId);
         return this.raceCloseService.reopenRace(raceId);

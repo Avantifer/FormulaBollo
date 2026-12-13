@@ -91,16 +91,18 @@ class AccountAttemptLimiter {
                 .ticker(ticker::getAsLong).build();
     }
 
-    // La comprobacion y el registro del fallo se serializan para cada IP.
-    // ReentrantLock y no synchronized: aqui dentro se consulta la BD y se hace BCrypt, y en Java 21
-    // un synchronized fija el hilo virtual al hilo del sistema mientras espera.
+    // Cada franja de IP serializa la comprobacion, la reserva y la finalizacion del intento.
+    // BCrypt queda fuera del lock: los intentos en curso ya cuentan para los limites de cuenta+IP e IP.
+    // Solo un 401 conserva la reserva; el resto la libera sin renovar la ventana.
     ResponseEntity<String> login(String username, String ip, String deviceToken, BooleanSupplier verifyDevice,
             Supplier<ResponseEntity<String>> authenticate) {
+        String normalizedUsername = foldUsername(username);
+        String accountKey = normalizedUsername + '\0' + ip;
+        Attempts accountAttempts;
+        Attempts ipAttempts;
         ReentrantLock lock = loginLocks[(ip.hashCode() & Integer.MAX_VALUE) % loginLocks.length];
         lock.lock();
         try {
-            String normalizedUsername = foldUsername(username);
-            String accountKey = normalizedUsername + '\0' + ip;
             long retry = Math.max(retryAfter(loginAccounts, accountKey, loginAccountLimit),
                     retryAfter(loginIps, ip, loginIpLimit));
             if (retry > 0) {
@@ -110,19 +112,32 @@ class AccountAttemptLimiter {
                 retry = claimLoginAttempt(normalizedUsername);
                 if (retry > 0) return limited(retry);
             }
-            ResponseEntity<String> response = authenticate.get();
-            if (response.getStatusCode().is2xxSuccessful()) {
-                loginAccounts.invalidate(accountKey);
-                trustedLoginIps.put(accountKey, true);
-                if (deviceToken != null) deviceAttempts.invalidate(normalizedUsername + '\0' + deviceToken);
-            } else if (response.getStatusCode().value() == 401) {
-                increment(loginAccounts, accountKey);
-                recordAccountFailure(normalizedUsername);
-                increment(loginIps, ip);
-            }
-            return response;
+            accountAttempts = increment(loginAccounts, accountKey);
+            ipAttempts = increment(loginIps, ip);
         } finally {
             lock.unlock();
+        }
+        ResponseEntity<String> response = null;
+        try {
+            response = authenticate.get();
+            return response;
+        } finally {
+            lock.lock();
+            try {
+                if (response != null && response.getStatusCode().value() == 401) {
+                    recordAccountFailure(normalizedUsername);
+                } else {
+                    release(loginAccounts, accountKey, accountAttempts);
+                    release(loginIps, ip, ipAttempts);
+                    if (response != null && response.getStatusCode().is2xxSuccessful()) {
+                        loginAccounts.invalidate(accountKey);
+                        trustedLoginIps.put(accountKey, true);
+                        if (deviceToken != null) deviceAttempts.invalidate(normalizedUsername + '\0' + deviceToken);
+                    }
+                }
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
@@ -212,8 +227,15 @@ class AccountAttemptLimiter {
                 : Math.max(1, (windowNanos - (ticker.getAsLong() - attempts.started) + 999_999_999L) / 1_000_000_000L);
     }
 
-    private void increment(Cache<String, Attempts> cache, String key) {
-        cache.get(key, ignored -> new Attempts(ticker.getAsLong())).count.incrementAndGet();
+    private Attempts increment(Cache<String, Attempts> cache, String key) {
+        Attempts attempts = cache.get(key, ignored -> new Attempts(ticker.getAsLong()));
+        attempts.count.incrementAndGet();
+        return attempts;
+    }
+
+    private void release(Cache<String, Attempts> cache, String key, Attempts attempts) {
+        // La ventana puede haber caducado durante BCrypt: nunca decrementar una reserva posterior.
+        if (attempts.count.decrementAndGet() == 0) cache.asMap().remove(key, attempts);
     }
 
     private ResponseEntity<String> limited(long seconds) {

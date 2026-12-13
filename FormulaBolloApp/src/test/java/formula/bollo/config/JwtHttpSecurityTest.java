@@ -1052,6 +1052,7 @@ class JwtHttpSecurityTest {
     @EnableWebSecurity
     @Import({SecurityConfigurer.class, JwtRequestFilter.class, JwtConfig.class, CorsConfig.class, AccountService.class, AccountController.class, AccountSecurityProbe.class})
     static class Config {
+        @Bean jakarta.persistence.EntityManager entityManager() { return mock(jakarta.persistence.EntityManager.class); }
         @Bean java.time.Clock clock() { return java.time.Clock.fixed(java.time.Instant.parse("2026-12-01T12:00:00Z"), java.time.ZoneOffset.UTC); }
         @Bean FantasyElectionRepository elections() { return mock(FantasyElectionRepository.class); }
         @Bean CacheNotifier notifier() { return mock(CacheNotifier.class); }
@@ -1071,7 +1072,8 @@ class JwtHttpSecurityTest {
             when(seasons.findByNumber(1)).thenReturn(new formula.bollo.entity.Season());
             return new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), service,
                     new formula.bollo.controller.StatisticsRequestValidator(seasons,
-                            mock(formula.bollo.repository.DriverRepository.class)), raceClose);
+                            mock(formula.bollo.repository.DriverRepository.class)), raceClose,
+                    mock(formula.bollo.service.ResultsVersionService.class));
         }
         @Bean RaceCloseService raceClose() { return mock(RaceCloseService.class); }
         @Bean RaceController raceController() {

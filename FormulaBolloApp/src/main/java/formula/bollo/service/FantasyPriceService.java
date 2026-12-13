@@ -634,7 +634,7 @@ public class FantasyPriceService {
     public List<FantasyPriceTeam> createTeamsPrices(List<FantasyPriceDriver> driversPrices, Race nextRace) {
         return driversPrices.stream()
                 .collect(Collectors.groupingBy(
-                        fantasyPriceDriverDTO -> fantasyPriceDriverDTO.getDriver().getTeam()))
+                        fantasyPriceDriverDTO -> fantasyPriceDriverDTO.getDriver().getTeam().getId()))
                 .entrySet()
                 .stream()
                 .map(entry -> {
@@ -649,7 +649,7 @@ public class FantasyPriceService {
                     double combinedPrice = (0.7 * maxPrice) + (0.3 * secondMaxPrice);
 
                     FantasyPriceTeam fantasyPriceTeam = new FantasyPriceTeam();
-                    fantasyPriceTeam.setTeam(entry.getKey());
+                    fantasyPriceTeam.setTeam(entry.getValue().getFirst().getDriver().getTeam());
                     fantasyPriceTeam.setPrice((int) Math.round(combinedPrice));
                     fantasyPriceTeam.setRace(nextRace);
 

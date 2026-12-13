@@ -2,6 +2,7 @@ package formula.bollo.utils;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.function.Function;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
@@ -10,6 +11,8 @@ import formula.bollo.entity.Result;
 
 /** Championship countback is based only on race results. Names break display ties, not ranks. */
 public final class ChampionshipOrder {
+    private static final Pattern VACANT = Pattern.compile("(?i)^vacante[0-9]*$");
+
     private ChampionshipOrder() {}
 
     public record Score(int points, int wins, int seconds, String name, Long id) {}
@@ -30,7 +33,7 @@ public final class ChampionshipOrder {
     }
 
     public static boolean vacant(String name) {
-        return name != null && name.matches("(?i)^vacante\\d*$");
+        return name != null && VACANT.matcher(name).matches();
     }
 
     public static <T> void rank(List<T> ordered, Function<T, Score> score, ObjIntConsumer<T> setRank,

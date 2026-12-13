@@ -37,7 +37,7 @@ import jakarta.persistence.EntityManager;
 }, showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ResultController.class, TeamController.class, DriverController.class, StatisticsController.class,
-        ResultService.class, TeamService.class, DriverService.class, StatisticsService.class,
+        ResultService.class, TeamService.class, DriverService.class, StatisticsService.class, ResultsVersionService.class,
         StatisticsRequestValidator.class, ScoringParityJpaTest.Config.class})
 class ScoringParityJpaTest {
     @Autowired EntityManager em;

@@ -160,6 +160,75 @@ class RaceCloseHttpTest {
     }
 
     @Test
+    void closingWithStaleMetadataPreservesStoredNameAndImagesAndEditsDate() throws Exception {
+        CloseBody request = body();
+        request.race().setName("Nombre obsoleto");
+
+        assertThat(close(request).getResponse().getStatus()).isEqualTo(200);
+
+        fresh.executeWithoutResult(tx -> {
+            Race stored = em.find(Race.class, race.getId());
+            assertAll(
+                    () -> assertThat(stored.getName()).isEqualTo(race.getName()),
+                    () -> assertThat(stored.getFlagImage()).isEqualTo(race.getFlagImage()),
+                    () -> assertThat(stored.getCircuitImage()).isEqualTo(race.getCircuitImage()),
+                    () -> assertThat(stored.getDateStart()).isEqualTo(request.race().getDateStart()),
+                    () -> assertThat(stored.getFinished()).isEqualTo(1));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void changingStoredDateRejectsAnOldAdminResultsVersion(boolean emptyResults) throws Exception {
+        if (emptyResults) fresh.executeWithoutResult(tx -> jdbc.update("delete from result where race_id=?", race.getId()));
+        CloseBody request = body();
+        String oldVersion = mvc.perform(get("/results/raceByPilots").param("raceId", race.getId().toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader("X-Results-Version");
+        RaceDTO updated = copy(request.race());
+        updated.setDateStart(race.getDateStart().plusDays(1));
+        assertThat(races.saveRace(updated).getStatusCode().value()).isEqualTo(200);
+        var before = snapshot();
+
+        mvc.perform(put("/races/close").contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Results-Version", oldVersion).content(json.writeValueAsString(request)))
+                .andExpect(status().isConflict());
+
+        assertThat(snapshot()).isEqualTo(before);
+        fresh.executeWithoutResult(tx -> assertThat(em.find(Race.class, race.getId()).getDateStart())
+                .isEqualTo(updated.getDateStart()));
+    }
+
+    @Test
+    void successfulCloseReturnsTheVersionOfTheNextGetDespiteDatabaseDatePrecision() throws Exception {
+        CloseBody request = body();
+        request.race().setDateStart(request.race().getDateStart().withNano(123456789));
+
+        var response = close(request).getResponse();
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        String version = response.getHeader("X-Results-Version");
+        assertThat(version).isNotBlank();
+        assertThat(mvc.perform(get("/results/raceByPilots").param("raceId", race.getId().toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader("X-Results-Version"))
+                .isEqualTo(version);
+    }
+
+    @Test
+    void subsecondDateChangesDoNotInvalidateResultsOrSprintVersions() throws Exception {
+        String version = mvc.perform(get("/results/raceByPilots").param("raceId", race.getId().toString()))
+                .andReturn().getResponse().getHeader("X-Results-Version");
+        String sprintVersion = mvc.perform(get("/sprints/race").param("raceId", race.getId().toString()))
+                .andReturn().getResponse().getHeader("X-Results-Version");
+        fresh.executeWithoutResult(tx -> em.find(Race.class, race.getId())
+                .setDateStart(race.getDateStart().withNano(999999000)));
+        assertThat(mvc.perform(get("/results/raceByPilots").param("raceId", race.getId().toString()))
+                .andReturn().getResponse().getHeader("X-Results-Version")).isEqualTo(version);
+        fresh.executeWithoutResult(tx -> em.find(Race.class, race.getId()).setDateStart(race.getDateStart().plusDays(1)));
+        assertThat(mvc.perform(get("/sprints/race").param("raceId", race.getId().toString()))
+                .andReturn().getResponse().getHeader("X-Results-Version")).isEqualTo(sprintVersion);
+    }
+
+    @Test
     void closingAndReopeningEvictsStandingsForTheSeasonAndAllSeasons() throws Exception {
         fresh.executeWithoutResult(tx -> persist(new Sprint(null, em.find(Race.class, race.getId()),
                 em.find(Driver.class, ana.getId()), persist(new SprintPosition(null, 1, 8)))));
@@ -666,6 +735,9 @@ class RaceCloseHttpTest {
         var before = snapshot();
         assertThat(results.saveResults(request.results()).getStatusCode().value()).isEqualTo(200);
         RaceDTO finished = copy(request.race());
+        finished.setName(race.getName());
+        finished.setFlagImage(race.getFlagImage());
+        finished.setCircuitImage(race.getCircuitImage());
         finished.setFinished(race.getFinished());
         assertThat(races.saveRace(finished).getStatusCode().value()).isEqualTo(200);
         fresh.executeWithoutResult(tx -> em.find(Race.class, race.getId()).setFinished(1));
@@ -854,7 +926,11 @@ class RaceCloseHttpTest {
     @Test
     void failureUpdatingRaceRollsBackAlreadyReplacedResults() throws Exception {
         CloseBody request = body();
-        request.race().setName(next.getName()); // Real unique constraint, after result replacement.
+        // Forzar el conflicto en el guardado real: el cierre ignora el nombre del cliente.
+        doAnswer(call -> {
+            call.<RaceDTO>getArgument(0).setName(next.getName());
+            return call.callRealMethod();
+        }).when(races).saveRace(any());
         assertFailure(request, 409,
                 "Ya existe una carrera con ese nombre en la temporada o hay otro guardado simultáneo");
     }

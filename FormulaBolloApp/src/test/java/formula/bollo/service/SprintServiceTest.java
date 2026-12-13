@@ -64,10 +64,12 @@ class SprintServiceTest {
         Season season = new Season(2L, "Season", 2, 2026);
         lenient().when(raceRepository.findById(any()))
                 .thenAnswer(call -> Optional.of(new Race(call.getArgument(0), "GP", "", "", LocalDateTime.now(), season, 0)));
-        lenient().when(driverRepository.findById(any()))
-                .thenAnswer(call -> Optional.of(new Driver(call.getArgument(0), "Ana", 1, "", season, null)));
-        lenient().when(sprintPositionRepository.findById(any()))
-                .thenAnswer(call -> Optional.of(new SprintPosition(call.getArgument(0), 1, 8)));
+        lenient().when(driverRepository.findAllById(any())).thenAnswer(call ->
+                call.<List<Long>>getArgument(0).stream()
+                        .map(id -> new Driver(id, "Ana", 1, "", season, null)).toList());
+        lenient().when(sprintPositionRepository.findAllById(any())).thenAnswer(call ->
+                call.<List<Long>>getArgument(0).stream()
+                        .map(id -> new SprintPosition(id, id.intValue(), 9 - id.intValue())).toList());
     }
 
     @InjectMocks
@@ -81,6 +83,36 @@ class SprintServiceTest {
 
     @Mock
     private ResultsVersionService versions;
+
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 8 })
+    void consultasDeReferenciasConstantesAlGuardar(int rows) {
+        Season season = new Season(2L, "Temporada anterior", 2, 2025);
+        SeasonDTO seasonDTO = new SeasonDTO(2L, "Temporada anterior", 2, "2025");
+        Race race = new Race(5L, "GP", "", "", LocalDateTime.of(2025, 1, 1, 12, 0), season, 1);
+        RaceDTO raceDTO = new RaceDTO(5L, "GP", "", "", race.getDateStart(), seasonDTO, 1);
+        List<Driver> drivers = java.util.stream.LongStream.rangeClosed(1, rows)
+                .mapToObj(id -> new Driver(id, "Piloto " + id, (int) id, "", season, null)).toList();
+        List<SprintPosition> positions = java.util.stream.LongStream.rangeClosed(1, rows)
+                .mapToObj(id -> new SprintPosition(id, (int) id, 9 - (int) id)).toList();
+        List<SprintDTO> batch = drivers.stream().map(driver -> new SprintDTO(null, raceDTO,
+                new DriverDTO(driver.getId(), driver.getName(), driver.getNumber(), "", seasonDTO, null),
+                new SprintPositionDTO(driver.getId(), driver.getId().intValue(), 9 - driver.getId().intValue())))
+                .toList();
+        List<Sprint> mapped = drivers.stream().map(driver -> new Sprint()).toList();
+        when(raceRepository.findById(5L)).thenReturn(Optional.of(race));
+        org.mockito.Mockito.doReturn(drivers).when(driverRepository).findAllById(any());
+        org.mockito.Mockito.doReturn(positions).when(sprintPositionRepository).findAllById(any());
+        when(sprintMapper.convertSprintsDTOToSprints(batch)).thenReturn(mapped);
+
+        assertEquals(200, sprintService.saveSprints(batch, "version").getStatusCode().value());
+
+        verify(driverRepository).findAllById(drivers.stream().map(Driver::getId).toList());
+        verify(sprintPositionRepository).findAllById(positions.stream().map(SprintPosition::getId).toList());
+        org.mockito.Mockito.verifyNoMoreInteractions(driverRepository, sprintPositionRepository);
+        assertSame(race, mapped.getFirst().getRace());
+        verify(sprintRepository).saveAllAndFlush(mapped);
+    }
 
     @Test
     void orderSprintsByPoints() {

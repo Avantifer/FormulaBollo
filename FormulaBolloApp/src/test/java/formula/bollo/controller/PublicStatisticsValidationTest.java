@@ -24,7 +24,8 @@ class PublicStatisticsValidationTest {
     final StatisticsRequestValidator validator = new StatisticsRequestValidator(
             mock(SeasonRepository.class), drivers);
     final StatisticsController statistics = new StatisticsController(stats, validator);
-    final ResultController result = new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), results, validator, mock(RaceCloseService.class));
+    final ResultController result = new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), results,
+            validator, mock(RaceCloseService.class), mock(formula.bollo.service.ResultsVersionService.class));
 
     @Test
     void invalidNamesNeverReachStatistics() throws Exception {

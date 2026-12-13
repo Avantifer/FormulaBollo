@@ -47,6 +47,7 @@ import formula.bollo.model.TeamDTO;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.PenaltySeverityRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PenaltyServiceTest {
@@ -54,10 +55,14 @@ class PenaltyServiceTest {
     @Mock
     private DriverRepository driverRepository;
 
+    @Mock
+    private PenaltySeverityRepository penaltySeverityRepository;
+
     @BeforeEach
     void serverReferences() {
         lenient().when(raceRepository.findByIdForUpdate(1)).thenReturn(Optional.of(penalty().getRace()));
         lenient().when(driverRepository.findById(1L)).thenReturn(Optional.of(penalty().getDriver()));
+        lenient().when(penaltySeverityRepository.existsById(1L)).thenReturn(true);
     }
 
     @InjectMocks

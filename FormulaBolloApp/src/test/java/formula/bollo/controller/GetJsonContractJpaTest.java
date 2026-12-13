@@ -56,7 +56,7 @@ import jakarta.persistence.EntityManager;
 @Import({PenaltyController.class, FantasyController.class, SeasonController.class, TeamController.class,
         RaceController.class, ResultController.class, DriverController.class, PenaltySeverityController.class, CacheController.class,
         PenaltyService.class, FantasyElectionService.class, FantasyPriceService.class, FantasyClasificationService.class,
-        TeamService.class, DriverService.class, RaceService.class, ResultService.class, CacheService.class,
+        TeamService.class, DriverService.class, RaceService.class, ResultService.class, ResultsVersionService.class, CacheService.class,
         StatisticsRequestValidator.class, GetJsonContractJpaTest.Config.class})
 class GetJsonContractJpaTest {
     @Autowired EntityManager em;

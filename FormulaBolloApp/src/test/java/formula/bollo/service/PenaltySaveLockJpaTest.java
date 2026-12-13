@@ -1,6 +1,7 @@
 package formula.bollo.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -30,6 +33,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Driver;
 import formula.bollo.entity.Penalty;
@@ -115,6 +119,22 @@ class PenaltySaveLockJpaTest {
     @Test
     void emptyListDeleteWaitsForPessimisticWriteLockOnRaceBeforeChangingPenalties() throws Exception {
         assertSaveWaitsForRaceLock(List.of());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void nonexistentSeverityReturns400WithoutChangingStoredPenalties(boolean empty) {
+        int missingSeverityId = severityId + 1000;
+        replacement.getPenaltySeverity().setId((long) missingSeverityId);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.savePenalties(empty ? List.of() : List.of(replacement),
+                        driverId, raceId, missingSeverityId));
+
+        assertThat(error.getStatusCode().value()).isEqualTo(400);
+        assertThat(error.getReason()).isEqualTo("No se ha encontrado la severidad de la penalización");
+        assertThat(penalties.findByRaceId((long) raceId)).extracting(Penalty::getReason)
+                .containsExactly("Original reason.");
     }
 
     private void assertSaveWaitsForRaceLock(List<PenaltyDTO> input) throws Exception {

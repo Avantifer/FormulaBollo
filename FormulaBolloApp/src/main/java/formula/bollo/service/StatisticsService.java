@@ -152,7 +152,7 @@ public class StatisticsService {
 
         int poles = (int) rows.stream().filter(row -> row.getPole() == 1).count();
         int poleWins = driverStats.stream().mapToInt(DriverStatsDTO::getPoleWins).sum();
-        List<Result> participations = rows.stream().filter(row -> !vacancy(row.getDriver().getName())).toList();
+        List<Result> participations = rows.stream().filter(row -> !ChampionshipOrder.vacant(row.getDriver().getName())).toList();
         int dnfs = (int) participations.stream().filter(row -> row.getPosition() == null).count();
         int winners = (int) rows.stream().filter(row -> position(row) == 1)
                 .map(row -> row.getDriver().getName()).distinct().count();
@@ -170,14 +170,14 @@ public class StatisticsService {
     public StatisticsRecordsDTO getRecords() {
         log.info("Se coge la informacion de records de estadisticas");
         var drivers = driverRepository.findForStatistics(0).stream()
-                .filter(driver -> !vacancy(driver.getName())).toList();
+                .filter(driver -> !ChampionshipOrder.vacant(driver.getName())).toList();
         List<Race> races = raceRepository.findForStatistics(0).stream().sorted(CALENDAR_ORDER).toList();
         List<Result> rows = deduplicate(resultRepository.findForStatistics(0).stream()
-                .filter(row -> row.getRace().getFinished() == 1 && !vacancy(row.getDriver().getName())).toList());
+                .filter(row -> row.getRace().getFinished() == 1 && !ChampionshipOrder.vacant(row.getDriver().getName())).toList());
         List<Sprint> sprints = sprintRepository.findForStatistics(0).stream()
-                .filter(sprint -> sprint.getRace().getFinished() == 1 && !vacancy(sprint.getDriver().getName())).toList();
+                .filter(sprint -> sprint.getRace().getFinished() == 1 && !ChampionshipOrder.vacant(sprint.getDriver().getName())).toList();
         List<Penalty> penalties = penaltyRepository.findForStatistics(0).stream()
-                .filter(penalty -> !vacancy(penalty.getDriver().getName())).toList();
+                .filter(penalty -> !ChampionshipOrder.vacant(penalty.getDriver().getName())).toList();
 
         Map<Integer, List<Race>> calendars = races.stream().collect(Collectors.groupingBy(
                 race -> race.getSeason().getNumber(), TreeMap::new, Collectors.toList()));
@@ -247,10 +247,6 @@ public class StatisticsService {
                 (first, second) -> first.getSeason().getNumber() >= second.getSeason().getNumber() ? first : second));
         return new StatisticsRecordsDTO(seasons, driverBoards, teamBoards,
                 holderCounts(driverBoards, latest), victoryProgress(races, rows, driverStats, raceOrders, latest));
-    }
-
-    private boolean vacancy(String name) {
-        return name.matches("(?i)^vacante[0-9]*$");
     }
 
     private List<TeamStatsDTO> recordTeamStats(List<Result> rows, List<Sprint> sprints) {
@@ -457,8 +453,8 @@ public class StatisticsService {
             int totalPoints) {
         TeamStatsDTO dto = new TeamStatsDTO(info);
         dto.setRacesFinished(info.getRacesFinished() - (int) rows.stream()
-                .filter(row -> vacancy(row.getDriver().getName()) && row.getPosition() != null).count());
-        rows = rows.stream().filter(row -> !vacancy(row.getDriver().getName())).toList();
+                .filter(row -> ChampionshipOrder.vacant(row.getDriver().getName()) && row.getPosition() != null).count());
+        rows = rows.stream().filter(row -> !ChampionshipOrder.vacant(row.getDriver().getName())).toList();
         dto.setPointsShare(totalPoints == 0 ? 0 : round(100d * info.getTotalPoints() / totalPoints, 1));
         dto.setRaces(rows.size());
         dto.setDnfs((int) rows.stream().filter(row -> row.getPosition() == null).count());

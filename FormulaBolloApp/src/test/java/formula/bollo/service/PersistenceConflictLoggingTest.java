@@ -241,7 +241,7 @@ class PersistenceConflictLoggingTest {
         SprintMapper mapper = mock(SprintMapper.class);
         when(mapper.convertSprintsDTOToSprints(anyList())).thenReturn(List.of(new Sprint()));
         DriverRepository drivers = mock(DriverRepository.class);
-        when(drivers.findById(1L)).thenReturn(Optional.of(driver));
+        when(drivers.findAllById(any())).thenReturn(List.of(driver));
         SprintService service = new SprintService(sprints, mapper, mock(ResultsVersionService.class), races,
                 drivers, mock(SprintPositionRepository.class));
         return () -> service.saveSprints(List.of(new SprintDTO(null, raceDTO, driverDTO, null)), "version");

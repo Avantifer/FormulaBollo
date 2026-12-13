@@ -126,7 +126,8 @@ class StatsCacheTest {
         ResultController resultController(ResultRepository results, ResultService service,
                 SeasonRepository seasons, DriverRepository drivers) {
             return new ResultController(results, mock(ResultMapper.class), service,
-                    new StatisticsRequestValidator(seasons, drivers), mock(RaceCloseService.class));
+                    new StatisticsRequestValidator(seasons, drivers), mock(RaceCloseService.class),
+                    mock(ResultsVersionService.class));
         }
 
         @Bean
@@ -311,7 +312,8 @@ class StatsCacheTest {
         cacheNotifier.publish();
         when(driverRepository.countByIdIn(java.util.List.of(1L, 2L))).thenReturn(2L);
         var controller = new formula.bollo.controller.ResultController(resultRepository, mock(ResultMapper.class),
-                resultService, new StatisticsRequestValidator(seasonRepository, driverRepository), null);
+                resultService, new StatisticsRequestValidator(seasonRepository, driverRepository), null,
+                mock(ResultsVersionService.class));
         clearInvocations(transactionManager, resultRepository, sprintRepository);
 
         var first = controller.getTotalResultsSpecificPerDriver(51, java.util.List.of(2L, 1L));

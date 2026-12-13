@@ -105,11 +105,11 @@ public class TeamService {
                 .collect(Collectors.groupingBy(sprint -> sprint.getDriver().getId()));
 
         List<TeamWithDriversDTO> teamWithDriversDTOs = drivers.stream()
-                .collect(Collectors.groupingBy(Driver::getTeam))
+                .collect(Collectors.groupingBy(driver -> driver.getTeam().getId()))
                 .entrySet().stream()
                 .map(entry -> {
-                    Team team = entry.getKey();
                     List<Driver> teamDrivers = entry.getValue();
+                    Team team = teamDrivers.getFirst().getTeam();
                     int totalPoints = this.calculatePoints(teamDrivers, resultsByDriver, sprintsByDriver);
 
                     return this.assignTeamWithDrivers(teamDrivers, team, totalPoints, resultsByDriver, sprintsByDriver);

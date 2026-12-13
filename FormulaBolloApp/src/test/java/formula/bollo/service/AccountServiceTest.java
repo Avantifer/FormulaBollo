@@ -73,6 +73,7 @@ class AccountServiceTest {
         accountService = new AccountService(accountRepository, accountMapper, jwtConfig, emailService, Runnable::run, formula.bollo.config.SecurityConfigurer.passwordEncoder(),
                 java.time.Clock.systemUTC(), org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
                 org.mockito.Mockito.mock(formula.bollo.service.CacheNotifier.class));
+        ReflectionTestUtils.setField(accountService, "entityManager", org.mockito.Mockito.mock(jakarta.persistence.EntityManager.class));
         accountDTO = new AccountDTO();
         account = new Account();
     }
@@ -184,6 +185,36 @@ class AccountServiceTest {
         assertEquals(401, response.getStatusCode().value());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void unknownAndDeletedUsersVerifyTheDummyHashOncePerLogin(boolean deleted) {
+        var encoder = org.mockito.Mockito.mock(org.springframework.security.crypto.password.PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn("hash-de-relleno");
+        var service = new AccountService(accountRepository, accountMapper, jwtConfig, emailService, Runnable::run,
+                encoder, java.time.Clock.systemUTC(),
+                org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(CacheNotifier.class));
+        if (deleted) {
+            account.setUsername("ana");
+            account.setPassword("hash-eliminado");
+            account.setDeletedAt(java.time.LocalDateTime.now());
+            when(accountRepository.findByUsername("ana")).thenReturn(java.util.List.of(account));
+        }
+        // Incluso si coincide el hash de relleno, nunca debe emitirse un token.
+        when(encoder.matches("password", "hash-de-relleno")).thenReturn(true);
+        var credentials = new AccountDTO(null, "ana", "password", 0, null, 0);
+
+        var response = service.login(credentials, "192.0.2.1", null);
+
+        assertEquals(401, response.getStatusCode().value());
+        assertEquals("Las credenciales no son válidas", response.getBody());
+        verify(encoder).matches("password", "hash-de-relleno");
+        assertEquals(401, service.login(credentials, "192.0.2.2", null).getStatusCode().value());
+        verify(encoder, org.mockito.Mockito.times(2)).matches("password", "hash-de-relleno");
+        verify(encoder).encode(anyString());
+        verifyNoInteractions(jwtConfig);
+    }
+
     @Test
     void existingAccountCanStillLoginWithAThreeCharacterPassword() {
         accountDTO = new AccountDTO(1L, "Avantifer", "123", 1, "email@mail.com", 0);
@@ -255,6 +286,7 @@ class AccountServiceTest {
         assertEquals(200, accountService.register(accountDTO, "192.0.2.1").getStatusCode().value());
 
         account = new Account(1L, "ana", realEncoder.encode("old"), 0, "ana@example.com", true, null, 0, 0);
+        when(accountRepository.findByUsername("ana")).thenReturn(Arrays.asList(account));
         when(accountRepository.findByUsernameForUpdate("ana")).thenReturn(Arrays.asList(account));
 
         assertEquals(200, accountService.changePassword(() -> "ana", password, "old", "session", "192.0.2.1", null).getStatusCode().value());
@@ -305,7 +337,7 @@ class AccountServiceTest {
 
     @Test
     void changePasswordUserNotFound() {
-        when(accountRepository.findByUsernameForUpdate(anyString())).thenReturn(Arrays.asList());
+        when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList());
 
         ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", null, "recovery", "192.0.2.1", null);
 
@@ -316,6 +348,7 @@ class AccountServiceTest {
     void changePasswordGood() {
         account = new Account(2L, "Bubapu", realEncoder.encode("123"), 1, "email2@mail.com", true, null, 0, 0);
 
+        when(accountRepository.findByUsername(anyString())).thenReturn(Arrays.asList(account));
         when(accountRepository.findByUsernameForUpdate(anyString())).thenReturn(Arrays.asList(account));
 
         ResponseEntity<String> response = accountService.changePassword(() -> "Avantifer", "12345678", "123", "session", "192.0.2.1", null);

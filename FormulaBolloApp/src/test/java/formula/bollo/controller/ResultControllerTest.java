@@ -28,6 +28,7 @@ import formula.bollo.model.*;
 import formula.bollo.repository.ResultRepository;
 import formula.bollo.service.RaceCloseService;
 import formula.bollo.service.ResultService;
+import formula.bollo.service.ResultsVersionService;
 import tools.jackson.databind.json.JsonMapper;
 
 class ResultControllerTest {
@@ -37,6 +38,7 @@ class ResultControllerTest {
     private final DriverRepository drivers = mock(DriverRepository.class);
     private final SeasonRepository seasons = mock(SeasonRepository.class);
     private final RaceCloseService raceCloseService = mock(RaceCloseService.class);
+    private final ResultsVersionService versions = mock(ResultsVersionService.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
 
@@ -45,7 +47,7 @@ class ResultControllerTest {
         when(seasons.findByNumber(1)).thenReturn(new Season());
         when(drivers.countByIdIn(anyList())).thenAnswer(call -> (long) ((List<?>) call.getArgument(0)).size());
         mvc = MockMvcBuilders.standaloneSetup(new ResultController(repository, mapper, service,
-                new StatisticsRequestValidator(seasons, drivers), raceCloseService))
+                new StatisticsRequestValidator(seasons, drivers), raceCloseService, versions))
                 .setControllerAdvice(new ResponseStatusExceptionHandler()).build();
     }
 
@@ -149,7 +151,7 @@ class ResultControllerTest {
     void deleteDelegatesTheRequestedRace() throws Exception {
         when(raceCloseService.reopenRace(5)).thenReturn(ResponseEntity.ok("Resultados borrados correctamente"));
 
-        mvc.perform(delete("/results/delete").param("raceId", "5").contentType("application/json"))
+        mvc.perform(delete("/results/delete").param("raceId", "5"))
                 .andExpect(status().isOk()).andExpect(content().string("Resultados borrados correctamente"));
 
         verify(raceCloseService).reopenRace(5);
@@ -163,9 +165,11 @@ class ResultControllerTest {
         when(repository.findByRaceId(5)).thenReturn(rows);
         when(mapper.convertResultsToResultsDTO(rows)).thenReturn(mapped);
         when(service.orderResultsByPoints(mapped)).thenReturn(mapped);
+        when(versions.results(5, rows)).thenReturn("version");
 
         mvc.perform(get("/results/raceByPilots").param("raceId", "5"))
-                .andExpect(status().isOk()).andExpect(content().json(json.writeValueAsString(mapped)));
+                .andExpect(status().isOk()).andExpect(content().json(json.writeValueAsString(mapped)))
+                .andExpect(header().string("X-Results-Version", "version"));
 
         var calls = inOrder(repository, mapper, service);
         calls.verify(repository).findByRaceId(5);

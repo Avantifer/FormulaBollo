@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mapstruct.factory.Mappers;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -45,6 +46,7 @@ class AccountDeviceTokenServiceTest {
         when(encoder.encode("new-password")).thenReturn("nuevo hash");
         service = new AccountService(repository, mapper, jwt, mock(EmailService.class), Runnable::run,
                 encoder, Clock.systemUTC(), mock(FantasyElectionRepository.class), mock(CacheNotifier.class));
+        ReflectionTestUtils.setField(service, "entityManager", mock(jakarta.persistence.EntityManager.class));
         ReflectionTestUtils.setField(service, "attemptLimiter",
                 new AccountAttemptLimiter(Duration.ofMinutes(15), 3, 5, 3, 20, 10, 2, 10, time::get));
     }
@@ -171,7 +173,12 @@ class AccountDeviceTokenServiceTest {
         assertEquals("Se ha cambiado la contraseña correctamente", response.getBody());
         assertFalse(jwt.isValidDeviceToken(oldDevice, mapper.accountToAccountDTO(account)));
         assertTrue(jwt.isValidDeviceToken(response.getHeaders().getFirst(JwtConfig.DEVICE_TOKEN_HEADER), mapper.accountToAccountDTO(account)));
-        verify(repository).findByUsernameForUpdate("ana");
+        var order = inOrder(repository, encoder);
+        order.verify(repository).findByUsername("ana");
+        if ("session".equals(purpose)) order.verify(encoder).matches("correct-password", "hash");
+        else verify(encoder, never()).matches(any(), any());
+        order.verify(encoder).encode("new-password");
+        order.verify(repository).findByUsernameForUpdate("ana");
         verify(repository).save(account);
     }
 
@@ -183,8 +190,36 @@ class AccountDeviceTokenServiceTest {
         assertEquals(200, response.getStatusCode().value());
         assertNull(response.getHeaders().getFirst(JwtConfig.DEVICE_TOKEN_HEADER));
         assertNotNull(account.getDeletedAt());
-        verify(repository).findByUsernameForUpdate("ana");
-        verify(repository, never()).findByUsername(anyString());
+        var order = inOrder(repository, encoder);
+        order.verify(repository).findByUsername("ana");
+        order.verify(encoder).matches("correct-password", "hash");
+        order.verify(encoder).encode(anyString());
+        order.verify(repository).findByUsernameForUpdate("ana");
         verify(repository).save(account);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"session,password", "session,version", "session,deleted",
+            "recovery,password", "recovery,version", "recovery,deleted",
+            "delete,password", "delete,version", "delete,deleted"})
+    void changedCredentialsUnderLockReturnConflictWithoutWriting(String action, String change) {
+        Account locked = new Account(1L, "ana", "hash", 0, "ana@example.com", true, null, 0, 0);
+        switch (change) {
+            case "password" -> locked.setPassword("concurrent hash");
+            case "version" -> locked.setTokenVersion(1);
+            case "deleted" -> locked.setDeletedAt(java.time.LocalDateTime.now());
+        }
+        when(repository.findByUsernameForUpdate("ana")).thenReturn(List.of(locked));
+
+        var response = "delete".equals(action)
+                ? service.deleteMe(() -> "ana", "correct-password", "session", "ip", null)
+                : service.changePassword(() -> "ana", "new-password", "correct-password", action, "ip", null);
+
+        assertEquals(409, response.getStatusCode().value());
+        assertEquals("La cuenta ha cambiado. Vuelve a intentarlo", response.getBody());
+        assertNull(response.getHeaders().getFirst(JwtConfig.DEVICE_TOKEN_HEADER));
+        verify(repository, never()).save(any());
+        assertEquals("password".equals(change) ? "concurrent hash" : "hash", locked.getPassword());
+        assertEquals("ana", locked.getUsername());
     }
 }

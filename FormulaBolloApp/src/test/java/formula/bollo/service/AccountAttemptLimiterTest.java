@@ -463,14 +463,15 @@ class AccountAttemptLimiterTest {
         assertEquals("30", configured.recovery("ana@example.com", "ip").getHeaders().getFirst("Retry-After"));
     }
 
-    @Test
-    void loginOnAnotherIpCanProceedWhileAnAuthenticationIsWaiting() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"ip1,ip1", "Aa,BB"})
+    void usersSharingAnIpStripeCanAuthenticateConcurrently(String firstIp, String secondIp) throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         CountDownLatch otherFinished = new CountDownLatch(1);
         var executor = Executors.newFixedThreadPool(2);
         try {
-            var first = executor.submit(() -> limiter.login("ana", "ip1", null, () -> false, () -> {
+            var first = executor.submit(() -> limiter.login("ana", firstIp, null, () -> false, () -> {
                 entered.countDown();
                 try {
                     assertTrue(release.await(15, TimeUnit.SECONDS));
@@ -482,17 +483,127 @@ class AccountAttemptLimiterTest {
             }));
             assertTrue(entered.await(5, TimeUnit.SECONDS));
             var second = executor.submit(() -> {
-                ResponseEntity<String> response = limiter.login("ana", "ip2", null, () -> false, badCredentials);
+                ResponseEntity<String> response = limiter.login("bea", secondIp, null, () -> false, badCredentials);
                 otherFinished.countDown();
                 return response;
             });
-            assertTrue(otherFinished.await(5, TimeUnit.SECONDS), "Otra IP no debe esperar al BCrypt de la primera");
+            assertTrue(otherFinished.await(5, TimeUnit.SECONDS), "Otro usuario de la misma franja no debe esperar al BCrypt");
             assertEquals(401, second.get(5, TimeUnit.SECONDS).getStatusCode().value());
             release.countDown();
             assertEquals(200, first.get(5, TimeUnit.SECONDS).getStatusCode().value());
         } finally {
             release.countDown();
             executor.shutdownNow();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3,30", "30,3"})
+    void concurrentLoginsReserveBothLimitsBeforeAuthentication(int accountLimit, int ipLimit) throws Exception {
+        int limit = Math.min(accountLimit, ipLimit);
+        var configured = new AccountAttemptLimiter(Duration.ofMinutes(15), accountLimit, ipLimit,
+                3, 20, 10, 50, 10, time::get);
+        var start = new CountDownLatch(1);
+        var entered = new CountDownLatch(limit);
+        var rejected = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(limit + 1)) {
+            var tasks = new ArrayList<Future<ResponseEntity<String>>>();
+            try {
+                for (int i = 0; i <= limit; i++) {
+                    tasks.add(executor.submit(() -> {
+                        assertTrue(start.await(5, TimeUnit.SECONDS));
+                        var response = configured.login("ana", "ip1", null, () -> false, () -> {
+                            entered.countDown();
+                            try { assertTrue(release.await(15, TimeUnit.SECONDS)); }
+                            catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
+                            return badCredentials.get();
+                        });
+                        if (response.getStatusCode().value() == 429) rejected.countDown();
+                        return response;
+                    }));
+                }
+                start.countDown();
+                assertTrue(entered.await(5, TimeUnit.SECONDS), "Los intentos admitidos deben verificar a la vez");
+                assertTrue(rejected.await(5, TimeUnit.SECONDS), "El intento N+1 debe recibir 429 antes de liberar BCrypt");
+            } finally { release.countDown(); }
+            int failures = 0;
+            int limited = 0;
+            for (var task : tasks) {
+                int status = task.get(5, TimeUnit.SECONDS).getStatusCode().value();
+                if (status == 401) failures++;
+                else { assertEquals(429, status); limited++; }
+            }
+            assertEquals(limit, failures);
+            assertEquals(1, limited);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 400, 403, 500})
+    void nonCredentialResponsesReleaseBothReservations(int status) {
+        for (int i = 0; i < 40; i++) {
+            assertEquals(status, limiter.login("ana", "ip1", null, () -> false,
+                    () -> ResponseEntity.status(status).body("respuesta")).getStatusCode().value());
+        }
+        assertEquals(401, limiter.login("ana", "ip1", null, () -> false, badCredentials).getStatusCode().value());
+    }
+
+    @Test
+    void exceptionsReleaseBothReservations() {
+        for (int i = 0; i < 40; i++) {
+            assertThrows(IllegalStateException.class, () -> limiter.login("ana", "ip1", null, () -> false,
+                    () -> { throw new IllegalStateException("Fallo de autenticación"); }));
+        }
+        assertEquals(401, limiter.login("ana", "ip1", null, () -> false, badCredentials).getStatusCode().value());
+    }
+
+    @Test
+    void releasingTheLastReservationDoesNotLeaveAnEmptyWindow() {
+        limiter.login("ana", "ip1", null, () -> false, () -> ResponseEntity.status(503).build());
+        time.addAndGet(Duration.ofMinutes(14).toNanos());
+        for (int i = 0; i < 10; i++) limiter.login("ana", "ip1", null, () -> false, badCredentials);
+        time.addAndGet(Duration.ofMinutes(1).toNanos());
+        assertEquals("840", limiter.login("ana", "ip1", null, () -> false, badCredentials)
+                .getHeaders().getFirst("Retry-After"));
+    }
+
+    @Test
+    void releasingAReservationDoesNotExtendTheWindow() {
+        limiter.login("ana", "ip1", null, () -> false, badCredentials);
+        time.addAndGet(Duration.ofMinutes(14).toNanos());
+        limiter.login("ana", "ip1", null, () -> false, () -> ResponseEntity.status(503).build());
+        time.addAndGet(Duration.ofMinutes(1).toNanos());
+        for (int i = 0; i < 10; i++) {
+            assertEquals(401, limiter.login("ana", "ip1", null, () -> false, badCredentials).getStatusCode().value());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void releaseAfterExpiryDoesNotDecrementTheNewWindow(boolean exception) throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var pending = executor.submit(() -> limiter.login("ana", "ip1", null, () -> false, () -> {
+                entered.countDown();
+                try { assertTrue(release.await(15, TimeUnit.SECONDS)); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
+                if (exception) throw new IllegalStateException("Fallo de autenticación");
+                return ResponseEntity.status(503).build();
+            }));
+            try {
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                time.addAndGet(Duration.ofMinutes(15).toNanos());
+                for (int i = 0; i < 10; i++) {
+                    assertEquals(401, limiter.login("ana", "ip1", null, () -> false, badCredentials).getStatusCode().value());
+                }
+            } finally { release.countDown(); }
+            if (exception) assertThrows(java.util.concurrent.ExecutionException.class, () -> pending.get(5, TimeUnit.SECONDS));
+            else assertEquals(503, pending.get(5, TimeUnit.SECONDS).getStatusCode().value());
+            assertEquals(429, limiter.login("ana", "ip1", null, () -> false, badCredentials).getStatusCode().value());
+            for (int i = 0; i < 20; i++) limiter.login("other-" + i, "ip1", null, () -> false, badCredentials);
+            assertEquals(429, limiter.login("new-user", "ip1", null, () -> false, badCredentials).getStatusCode().value());
         }
     }
 }

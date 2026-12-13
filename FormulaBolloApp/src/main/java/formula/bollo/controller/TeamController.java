@@ -65,7 +65,7 @@ public class TeamController {
     public List<TeamWithDriversDTO> getAllTeamsWithDrivers(@RequestParam Integer season) {
         log.debug("Coger todos los equipos con sus pilotos de la temporada {}", season);
         validator.validateSeasonBadRequest(season);
-        return teamService.getTeamWithDriversDTO(driverRepository.findAllBySeason(season));
+        return teamService.getTeamWithDriversDTO(driverRepository.findBySeason(season));
     }
 
     @Operation(summary = "Get info of a team", tags = Constants.TAG_TEAM)
