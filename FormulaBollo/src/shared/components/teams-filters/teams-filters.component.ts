@@ -1,7 +1,5 @@
 import { CacheService } from '../../services/cache.service';
-import { CommonModule } from '@angular/common';
 import { Component, effect, EventEmitter, inject, input, InputSignal, Output, signal, untracked, WritableSignal } from '@angular/core';
-import { ChipModule } from 'primeng/chip';
 import { UtilsService } from '../../services/utils.service';
 import { TeamApiService } from '../../services/api/team-api.service';
 import { Team } from '../../models/team';
@@ -15,8 +13,6 @@ import { ImageService } from '../../services/image.service';
 @Component({
   selector: 'teams-filters',
   imports: [
-    CommonModule,
-    ChipModule,
     SpaceToUnderscorePipe
   ],
   templateUrl: './teams-filters.component.html',
@@ -28,8 +24,6 @@ export class TeamsFiltersComponent {
   private readonly utilsService: UtilsService = inject(UtilsService);
   protected readonly imageService = inject(ImageService);
 
-  readonly variant = input<'chips' | 'logos'>('chips');
-  readonly showFilters: InputSignal<boolean> = input(false);
   readonly season: InputSignal<Season> = input(environment.seasonActual);
   readonly initialSelectedTeams = input<string[]>([]);
   private selectionInitialized = false;
@@ -65,15 +59,13 @@ export class TeamsFiltersComponent {
 
   protected toggleSelection(team: string): void {
     if (team === 'Todos los equipos') {
-      if (this.variant() === 'logos') {
-        this.selectedTeams.clear();
-        this.selectedTeams.add(team);
-        this.emitSelection();
-      }
+      this.selectedTeams.clear();
+      this.selectedTeams.add(team);
+      this.emitSelection();
       return;
     }
 
-    if (this.variant() === 'logos' && this.isSelected(team)) {
+    if (this.isSelected(team)) {
       this.selectedTeams.delete(team);
       if (!this.selectedTeams.size) this.selectedTeams.add('Todos los equipos');
       this.emitSelection();
@@ -89,24 +81,6 @@ export class TeamsFiltersComponent {
     return this.selectedTeams.has(team);
   }
   
-  protected removeSelection(event: Event, team: string): void {
-    event.stopPropagation();
-  
-    this.selectedTeams.delete(team);
-  
-    if (this.selectedTeams.size === 0) {
-      this.selectedTeams.add('Todos los equipos');
-    }
-    
-    this.emitSelection();
-  }
-
-  protected getTeamClass(teamName: string): { [klass: string]: boolean } {
-    return {
-      ['bg-' + this.utilsService.spaceToUnderScore(teamName)]: this.isSelected(teamName)
-    };
-  }
-
   private emitSelection(): void {
     this.selectedTeamsChanged.emit(Array.from(this.selectedTeams));
   }

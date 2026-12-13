@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, Scroll } from '@angular/router';
 import { take } from 'rxjs';
 import { STATUTE } from './statute.data';
+import { prefersReducedMotion } from '../../../shared/helpers/reduced-motion';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,7 +66,7 @@ export class StatuteComponent implements OnDestroy {
     const details = this.element.nativeElement.querySelector('details');
     if (details) details.open = false;
     target.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       block: 'start'
     });
     target.querySelector('h2')!.focus({ preventScroll: true });

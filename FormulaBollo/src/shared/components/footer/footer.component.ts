@@ -2,6 +2,7 @@ import { Component, computed, inject, signal, Signal, WritableSignal, OnInit } f
 import { Router, RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AuthJWTService } from '../../services/authJWT.service';
+import { prefersReducedMotion } from '../../helpers/reduced-motion';
 import { FANTASY_BUDGET, formatMoney } from '../../../app/components/fantasy/fantasy-team/fantasy-team.helpers';
 
 @Component({
@@ -11,6 +12,7 @@ import { FANTASY_BUDGET, formatMoney } from '../../../app/components/fantasy/fan
   styleUrls: ['./footer.component.scss']
 })
 export class FooterComponent implements OnInit {
+  protected readonly currentYear = new Date().getFullYear();
   readonly router: Router = inject(Router);
   private readonly authJWTService: AuthJWTService = inject(AuthJWTService);
 
@@ -79,6 +81,6 @@ export class FooterComponent implements OnInit {
   }
 
   protected scrollToTop() {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 }

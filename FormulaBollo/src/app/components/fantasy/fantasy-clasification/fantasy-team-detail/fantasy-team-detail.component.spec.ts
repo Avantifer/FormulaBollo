@@ -21,6 +21,27 @@ describe('FantasyTeamDetailComponent', () => {
   });
   afterEach(() => fixture.destroy());
 
+  it('keeps pick image dimensions fixed by CSS on both sides of the desktop breakpoint', async () => {
+    const frame = document.createElement('iframe');
+    frame.style.height = '1200px';
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument!;
+      for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
+      doc.body.append(root().cloneNode(true));
+      await doc.fonts.ready;
+      for (const width of [320, 1023, 1024, 1280]) {
+        frame.style.width = width + 'px';
+        for (const image of Array.from(doc.querySelectorAll<HTMLImageElement>('img.photo, img.car'))) {
+          const box = image.getBoundingClientRect();
+          const driver = image.classList.contains('photo');
+          expect(box.width).withContext(`${width}px/${image.className}`).toBe(width < 1024 ? (driver ? 48 : 60) : (driver ? 52 : 112));
+          expect(box.height).withContext(`${width}px/${image.className}`).toBe(width < 1024 ? 48 : (driver ? 52 : 58));
+        }
+      }
+    } finally { frame.remove(); }
+  });
+
   it('renders 3 drivers and 2 teams in slot order, with images, points and shares', () => {
     expect(root().querySelectorAll('[data-kind="driver"]').length).toBe(3);
     expect(root().querySelectorAll('[data-kind="team"]').length).toBe(2);
@@ -29,6 +50,10 @@ describe('FantasyTeamDetailComponent', () => {
     expect(root().textContent).toContain('Pilotos seleccionados');
     expect(root().textContent).toContain('35,3 % del total');
     expect(root().querySelectorAll('img.car').length).toBe(2);
+    for (const image of Array.from(root().querySelectorAll('img.photo, img.car'))) {
+      expect(image.getAttribute('width')).toBe(image.classList.contains('photo') ? '48' : '60');
+      expect(image.getAttribute('height')).toBe('48');
+    }
     expect(root().querySelector('[aria-label="Dani Calde: sin foto"]')!.textContent).toBe('DC');
     root().querySelector('img.photo')!.dispatchEvent(new Event('error')); fixture.detectChanges();
     expect(root().querySelector('[aria-label="Juanudi: sin foto"]')!.textContent).toBe('JU');

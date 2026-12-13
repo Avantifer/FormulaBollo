@@ -6,6 +6,12 @@ import { headToHeadFixture, statisticsFixture } from '../statistics.fixture';
 import { buildComparisonChart, mixHex, MUTED_TEAM_WEIGHT, comparisonMetricLabel, comparisonMetrics, duelHeadline, teamHeadToHead } from './comparative-stats.helpers';
 
 describe('Comparative statistics helpers', () => {
+  it('disables animation for reduced motion', () => {
+    spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+    const chart = buildComparisonChart([{ name: 'Melbourne' }], [{ id: 1, name: 'A', color: '#14171B', cumulative: [25] }], false, palette);
+    expect(chart.options.animation).toBeFalse();
+  });
+
   const data = statisticsFixture(3);
   const palette = { ink: '#14171B', soft: '#4A525C', rule: '#DEE1E5', panel: '#FFFFFF', flat: '#646D79' };
 

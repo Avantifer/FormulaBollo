@@ -78,6 +78,22 @@ describe('ResultsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('preserves penalty table roles and column labels in the mobile block layout', () => {
+    render();
+    select(2);
+    const table = query('.penalties-table');
+    expect(table.getAttribute('role')).toBe('table');
+    expect(table.querySelector('caption')?.textContent).toBe('Penalizaciones de la carrera');
+    for (const group of Array.from(table.querySelectorAll('thead, tbody'))) {
+      expect(group.getAttribute('role')).toBe('rowgroup');
+    }
+    for (const row of Array.from(table.querySelectorAll('tr'))) expect(row.getAttribute('role')).toBe('row');
+    expect(Array.from(table.querySelectorAll('[role="columnheader"]'), el => el.textContent))
+      .toEqual(['Piloto', 'Equipo', 'Tipo', 'Motivo']);
+    expect(table.querySelectorAll('[role="cell"]').length).toBe(4);
+    expect(table.querySelectorAll('.mobile-label[aria-hidden="true"]').length).toBe(4);
+  });
+
   for (const width of [375, 1280]) {
     it(`reserves the race title, date and summary before the race arrives at ${width}px`, async () => {
       const request = new Subject<Race[]>();

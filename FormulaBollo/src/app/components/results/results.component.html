@@ -169,16 +169,16 @@
 						}
 					</div>
 					@if (penalties().length) {
-						<table class="penalties-table w-full text-left text-xs">
+						<table role="table" class="penalties-table w-full text-left text-xs">
 							<caption class="sr-only">Penalizaciones de la carrera</caption>
-							<thead class="bg-pit font-display uppercase text-on-pit"><tr><th scope="col">Piloto</th><th scope="col">Equipo</th><th scope="col">Tipo</th><th scope="col">Motivo</th></tr></thead>
-							<tbody>
+							<thead role="rowgroup" class="bg-pit font-display uppercase text-on-pit"><tr role="row"><th role="columnheader" scope="col">Piloto</th><th role="columnheader" scope="col">Equipo</th><th role="columnheader" scope="col">Tipo</th><th role="columnheader" scope="col">Motivo</th></tr></thead>
+							<tbody role="rowgroup">
 								@for (penalty of penalties(); track $index) {
-									<tr class="border-b border-rule last:border-b-0">
-										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Piloto</span><ng-container [ngTemplateOutlet]="person" [ngTemplateOutletContext]="{ $implicit: penalty.driver }" /></td>
-										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Equipo</span><span class="flex items-center gap-2 text-ink-soft"><span class="team-dot" [class]="'bg-' + (penalty.driver.team.name | SpaceToUnderscore)" aria-hidden="true"></span>{{ penalty.driver.team.name }}</span></td>
-										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Tipo</span><span class="severity flex items-center gap-2 font-semibold" [class]="penalty.penaltySeverity.severity === 'Grave' ? 'text-sector-down' : penalty.penaltySeverity.severity === 'Leve' ? 'text-warn' : 'text-ink-soft'"><ng-container [ngTemplateOutlet]="severityIcon" [ngTemplateOutletContext]="{ $implicit: penalty.penaltySeverity.severity }" />{{ penalty.penaltySeverity.severity }}</span></td>
-										<td><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Motivo</span>{{ penalty.reason }}</td>
+									<tr role="row" class="border-b border-rule last:border-b-0">
+										<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Piloto</span><ng-container [ngTemplateOutlet]="person" [ngTemplateOutletContext]="{ $implicit: penalty.driver }" /></td>
+										<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Equipo</span><span class="flex items-center gap-2 text-ink-soft"><span class="team-dot" [class]="'bg-' + (penalty.driver.team.name | SpaceToUnderscore)" aria-hidden="true"></span>{{ penalty.driver.team.name }}</span></td>
+										<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Tipo</span><span class="severity flex items-center gap-2 font-semibold" [class]="penalty.penaltySeverity.severity === 'Grave' ? 'text-sector-down' : penalty.penaltySeverity.severity === 'Leve' ? 'text-warn' : 'text-ink-soft'"><ng-container [ngTemplateOutlet]="severityIcon" [ngTemplateOutletContext]="{ $implicit: penalty.penaltySeverity.severity }" />{{ penalty.penaltySeverity.severity }}</span></td>
+										<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft" aria-hidden="true">Motivo</span>{{ penalty.reason }}</td>
 									</tr>
 								}
 							</tbody>
@@ -201,7 +201,7 @@
 
 <ng-template #avatar let-driver>
 	@if (isVacantDriver(driver)) {
-		<span class="driver-avatar inline-flex items-center justify-center rounded-full border border-dashed border-rule" aria-hidden="true"><i class="pi pi-user"></i></span>
+		<span class="driver-avatar inline-flex items-center justify-center rounded-full border border-dashed border-rule" aria-hidden="true"><i class="pi pi-user" aria-hidden="true"></i></span>
 	} @else if (driver.driverImage && !driver.driverImage.includes('/default/')) {
 		<img class="driver-avatar rounded-full border border-rule bg-panel-alt object-cover object-top" [src]="imageService.getImageUrl(driver.driverImage | SpaceToUnderscore)" [appImageVariants]="driver.driverImage | SpaceToUnderscore" sizes="32px" alt="" width="32" height="32" loading="lazy" />
 	} @else {
@@ -282,15 +282,15 @@
 					<p class="m-0 flex min-w-0 items-start gap-2"><ng-container [ngTemplateOutlet]="severityIcon" [ngTemplateOutletContext]="{ $implicit: severity.name }" /><span><strong class="font-semibold">{{ severity.label }}:</strong> {{ severity.description }}</span></p>
 				}
 			</div>
-			<table class="penalties-table w-full text-left text-xs">
-				<thead class="bg-pit font-display uppercase text-on-pit"><tr><th>Piloto</th><th>Equipo</th><th>Tipo</th><th>Motivo</th></tr></thead>
-				<tbody>
+			<table role="table" class="penalties-table w-full text-left text-xs">
+				<thead role="rowgroup" class="bg-pit font-display uppercase text-on-pit"><tr role="row"><th role="columnheader">Piloto</th><th role="columnheader">Equipo</th><th role="columnheader">Tipo</th><th role="columnheader">Motivo</th></tr></thead>
+				<tbody role="rowgroup">
 					@for (item of [0, 1, 2]; track item) {
-						<tr class="border-b border-rule last:border-b-0">
-							<td><span class="mobile-label font-display uppercase text-ink-soft">Piloto</span><span class="driver-link inline-flex min-w-0 items-center gap-1.5 rounded-row font-semibold"><p-skeleton width="100px" height="16px" /></span></td>
-							<td><span class="mobile-label font-display uppercase text-ink-soft">Equipo</span><span class="flex items-center gap-2 text-ink-soft"><p-skeleton width="80%" height="1lh" /></span></td>
-							<td><span class="mobile-label font-display uppercase text-ink-soft">Tipo</span><span class="severity flex items-center gap-2 font-semibold"><p-skeleton width="60%" height="1lh" /></span></td>
-							<td><span class="mobile-label font-display uppercase text-ink-soft">Motivo</span><p-skeleton width="90%" height="1lh" /></td>
+						<tr role="row" class="border-b border-rule last:border-b-0">
+							<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft">Piloto</span><span class="driver-link inline-flex min-w-0 items-center gap-1.5 rounded-row font-semibold"><p-skeleton width="100px" height="16px" /></span></td>
+							<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft">Equipo</span><span class="flex items-center gap-2 text-ink-soft"><p-skeleton width="80%" height="1lh" /></span></td>
+							<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft">Tipo</span><span class="severity flex items-center gap-2 font-semibold"><p-skeleton width="60%" height="1lh" /></span></td>
+							<td role="cell"><span class="mobile-label font-display uppercase text-ink-soft">Motivo</span><p-skeleton width="90%" height="1lh" /></td>
 						</tr>
 					}
 				</tbody>

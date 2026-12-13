@@ -26,7 +26,6 @@ describe('TeamsFiltersComponent', () => {
 
   it('shows logos with full team images, labels and default Todos selection', () => {
     const image = spyOn(TestBed.inject(ImageService), 'getImageUrl').and.callThrough();
-    fixture.componentRef.setInput('variant', 'logos');
     fixture.detectChanges();
     expect(logo('Todos los equipos').getAttribute('aria-pressed')).toBe('true');
     expect(logo('Ferrari').getAttribute('aria-pressed')).toBe('false');
@@ -37,7 +36,6 @@ describe('TeamsFiltersComponent', () => {
 
   it('supports multiple teams, deselection, return to Todos and clearing all', () => {
     const emit = spyOn(fixture.componentInstance.selectedTeamsChanged, 'emit');
-    fixture.componentRef.setInput('variant', 'logos');
     fixture.detectChanges();
     click('Ferrari');
     click('Alpine');
@@ -60,7 +58,6 @@ describe('TeamsFiltersComponent', () => {
   });
 
   it('keeps 44px logo badges with a 1px border in both themes and preserves selected team color', () => {
-    fixture.componentRef.setInput('variant', 'logos');
     fixture.detectChanges();
     const root = document.documentElement;
     const wasDark = root.classList.contains('dark');
@@ -86,7 +83,6 @@ describe('TeamsFiltersComponent', () => {
 
   it('resets selection and requests full teams when the season changes', () => {
     const emit = spyOn(fixture.componentInstance.selectedTeamsChanged, 'emit');
-    fixture.componentRef.setInput('variant', 'logos');
     fixture.detectChanges();
     click('Alpine');
     fixture.componentRef.setInput('season', { ...ferrari.season, number: 2 });
@@ -98,7 +94,6 @@ describe('TeamsFiltersComponent', () => {
 
   it('applies only valid initial teams, deduplicates and clears them on season change', () => {
     const emit = spyOn(fixture.componentInstance.selectedTeamsChanged, 'emit');
-    fixture.componentRef.setInput('variant', 'logos');
     fixture.componentRef.setInput('initialSelectedTeams', ['Alpine', 'Ausente', 'Alpine']);
     fixture.detectChanges();
     expect(emit).toHaveBeenCalledOnceWith(['Alpine']);
@@ -112,7 +107,6 @@ describe('TeamsFiltersComponent', () => {
 
   it('ignores initial teams absent from the requested season', () => {
     const emit = spyOn(fixture.componentInstance.selectedTeamsChanged, 'emit');
-    fixture.componentRef.setInput('variant', 'logos');
     fixture.componentRef.setInput('initialSelectedTeams', ['Ausente']);
     fixture.detectChanges();
     expect(emit).toHaveBeenCalledOnceWith(['Todos los equipos']);
@@ -123,7 +117,6 @@ describe('TeamsFiltersComponent', () => {
     const response = new Subject<typeof ferrari[]>();
     (TestBed.inject(TeamApiService).getAllTeams as jasmine.Spy).and.returnValue(response);
     const emit = spyOn(fixture.componentInstance.selectedTeamsChanged, 'emit');
-    fixture.componentRef.setInput('variant', 'logos');
     fixture.componentRef.setInput('initialSelectedTeams', ['Alpine']);
     fixture.detectChanges();
     expect(emit).not.toHaveBeenCalled();
@@ -136,33 +129,6 @@ describe('TeamsFiltersComponent', () => {
     response.next([alpine]);
     fixture.detectChanges();
     expect(logo('Alpine')).toBeNull();
-    expect(emit.calls.mostRecent().args[0]).toEqual(['Todos los equipos']);
-  });
-
-  it('keeps chips hidden by default and preserves additive selection and remove buttons', () => {
-    const emit = spyOn(fixture.componentInstance.selectedTeamsChanged, 'emit');
-    fixture.detectChanges();
-    expect(fixture.componentInstance.variant()).toBe('chips');
-    expect(fixture.nativeElement.querySelector('p-chip')).toBeNull();
-    fixture.componentRef.setInput('showFilters', true);
-    fixture.detectChanges();
-    const chips = fixture.nativeElement.querySelectorAll('p-chip') as NodeListOf<HTMLElement>;
-    expect(chips.length).toBe(3);
-    expect(chips[0].textContent).toContain('Todos los equipos');
-    chips[1].click();
-    fixture.detectChanges();
-    chips[1].click();
-    fixture.detectChanges();
-    expect(emit.calls.mostRecent().args[0]).toEqual(['Ferrari']);
-    chips[2].click();
-    fixture.detectChanges();
-    chips[0].click();
-    expect(emit.calls.mostRecent().args[0]).toEqual(['Ferrari', 'Alpine']);
-    chips[1].querySelector<HTMLButtonElement>('button')!.click();
-    fixture.detectChanges();
-    expect(emit.calls.mostRecent().args[0]).toEqual(['Alpine']);
-    chips[2].querySelector<HTMLButtonElement>('button')!.click();
-    fixture.detectChanges();
     expect(emit.calls.mostRecent().args[0]).toEqual(['Todos los equipos']);
   });
 });
