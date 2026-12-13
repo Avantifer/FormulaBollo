@@ -43,7 +43,8 @@ describe('HomeDriversComponent ranking and retry', () => {
     points.getAllDriverPoints.and.returnValue(response);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('p-skeleton')).not.toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('p-skeleton').length).toBe(10);
+    expect(fixture.nativeElement.querySelectorAll('.drivers-top10-container').length).toBe(7);
+    expect(fixture.nativeElement.querySelectorAll('.grid > *').length).toBe(3);
     response.next(ranking);
     await fixture.whenStable();
     expect(points.getAllDriverPoints).toHaveBeenCalledOnceWith(environment.seasonActual.number, 10);

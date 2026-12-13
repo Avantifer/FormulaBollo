@@ -1,3 +1,4 @@
+import { layoutSnapshot } from '../skeleton-layout.fixture';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -440,7 +441,7 @@ describe('ComparativeStatsComponent', () => {
 
   it('shows skeletons during overview and duel loading, without hiding the chart while the duel loads', () => {
     render();
-    expect(root().querySelectorAll('p-skeleton').length).toBe(4);
+    expect(root().querySelectorAll('.metric-row').length).toBe(11);
     expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
     load(statisticsFixture(3), false);
     expect(root().querySelector('.duel-skeleton p-skeleton')).not.toBeNull();
@@ -642,4 +643,49 @@ describe('ComparativeStatsComponent', () => {
       }
     }
   }, 30000);
+  it('reserves all eleven metric rows and the chart at 375 and 1280px', async () => {
+    render(); const pending = root().outerHTML;
+    load(); const loaded = root().outerHTML;
+    const holder = document.createElement('div'); holder.innerHTML = pending;
+    expect(holder.querySelectorAll('.metric-row').length).toBe(11);
+    expect(holder.querySelectorAll('.section-heading').length).toBe(2);
+    for (const width of [375, 1280]) {
+      const before = await layoutSnapshot(pending, width, ['.metrics-panel', '.chart-container']);
+      const after = await layoutSnapshot(loaded, width, ['.duel-metrics', '.chart-container']);
+      expect(before).withContext('metrics/chart/' + width).toEqual(after);
+    }
+  });
+
+  it('matches comparison rows, chart, legend and a typical 20-race duel', async () => {
+    render(); const pending = root().outerHTML;
+    const duel = headToHeadFixture();
+    duel.races = Array.from({ length: 20 }, (_, index) => ({
+      ...duel.races[index % duel.races.length], race: { id: index + 1, name: 'España', season: 3 }
+    }));
+    load(statisticsFixture(3), false);
+    flushDuel(duel);
+    for (const width of [375, 1280]) {
+      // Headline and explanatory paragraphs depend on names and results; compare the fixed layout pieces.
+      const selectors = ['.legend', '.metric-row', '.chart-card', '.chart-container', '.chart-values', '.race-grid', '.race-cell'];
+      const before = await layoutSnapshot('<div class="my-container">' + pending + '</div>', width, selectors);
+      const after = await layoutSnapshot('<div class="my-container">' + root().outerHTML + '</div>', width, selectors);
+      selectors.forEach((selector, index) => {
+        expect(before[index].length).withContext(selector + '/' + width).toBe(after[index].length);
+        before[index].forEach((height, row) => expect(Math.abs(height - after[index][row]))
+          .withContext(`${selector}/${width}/${row}: ${height} vs ${after[index][row]}`).toBeLessThanOrEqual(2));
+      });
+    }
+  });
+
+  it('keeps the metric count and order for both drivers and teams while loading', () => {
+    load();
+    for (const isTeams of [false, true]) {
+      if (isTeams) teams();
+      const loaded = Array.from(root().querySelectorAll('.metric-row'), row => row.getAttribute('data-metric'));
+      component['loading'].set(true); render();
+      expect(Array.from(root().querySelectorAll('.metric-row'), row => row.getAttribute('data-metric'))).toEqual(loaded);
+      component['loading'].set(false); render();
+    }
+  });
+
 });

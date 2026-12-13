@@ -7,6 +7,7 @@ import { ChartData } from 'chart.js';
 import { ButtonModule } from 'primeng/button';
 import { ChartModule } from 'primeng/chart';
 import { DialogModule } from 'primeng/dialog';
+import { SkeletonModule } from 'primeng/skeleton';
 import { catchError, defaultIfEmpty, finalize, forkJoin, lastValueFrom, map, Observable, of, Subject, Subscription, takeUntil } from 'rxjs';
 import { teamMarkColors, ERROR_PRICE_FETCH, ERROR_RACE_FETCH, getLineChartOptions } from '../../../constants';
 import { environment } from '../../../../environments/environment';
@@ -100,7 +101,7 @@ export const BAND_OPTIONS: { key: PriceBand | 'all'; label: string }[] = [
 
 @Component({
   selector: 'app-fantasy-team',
-  imports: [ImageVariantsDirective, ButtonModule, ChartModule, DialogModule, SelectRacesComponent, SpaceToUnderscorePipe, ReactiveFormsModule, FantasyPasswordFieldComponent],
+  imports: [ImageVariantsDirective, ButtonModule, ChartModule, DialogModule, SkeletonModule, SelectRacesComponent, SpaceToUnderscorePipe, ReactiveFormsModule, FantasyPasswordFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './fantasy-team.component.html',
   styleUrl: './fantasy-team.component.scss'

@@ -1,5 +1,11 @@
 :host { display: block; min-width: 0; }
 
+.loading-profile .skeleton-piece {
+  color: transparent;
+  background: var(--panel-alt);
+  border-radius: var(--radius-row);
+}
+
 .driver-hero, .loading-hero { min-height: 16rem; }
 .hero-identity { padding: 1.25rem; }
 .driver-name { font-size: clamp(2rem, 7vw, 4.5rem); line-height: 1; overflow-wrap: anywhere; }

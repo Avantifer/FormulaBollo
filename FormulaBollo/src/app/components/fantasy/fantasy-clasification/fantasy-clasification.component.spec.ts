@@ -1,3 +1,4 @@
+import { layoutSnapshot } from '../../statistics/skeleton-layout.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
@@ -11,7 +12,7 @@ import { Season } from '../../../../shared/models/season';
 import { of } from 'rxjs';
 import { ERROR_FANTASY_POINTS } from '../../../constants';
 import { FantasyClasificationComponent } from './fantasy-clasification.component';
-import { fantasyFixture, fantasySeason } from './fantasy-clasification.fixture';
+import { fantasyEntry, fantasyFixture, fantasySeason } from './fantasy-clasification.fixture';
 
 describe('FantasyClasificationComponent', () => {
   let fixture: ComponentFixture<FantasyClasificationComponent>;
@@ -104,7 +105,7 @@ describe('FantasyClasificationComponent', () => {
   it('hides counters and empty text while the season is loading', () => {
     expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(root().textContent).not.toContain('0 usuarios');
-    expect(root().textContent).not.toContain('carreras con datos');
+    expect(root().querySelector('.filter-note[aria-hidden="true"] p-skeleton')).not.toBeNull();
     expect(root().textContent).not.toContain('Sin elecciones');
     load();
     expect(root().textContent).toContain('3 usuarios');
@@ -219,4 +220,43 @@ describe('FantasyClasificationComponent', () => {
       }
     }
   }, 30000);
+  it('reserves responsive ranking rows, filter note and desktop team detail while loading', async () => {
+    const pending = root().outerHTML;
+    load(); const loaded = root().outerHTML;
+    const holder = document.createElement('div'); holder.innerHTML = pending;
+    expect(holder.querySelector('[role="status"][aria-busy="true"] .sr-only')!.textContent).toBe('Cargando clasificación Fantasy…');
+    expect(holder.querySelectorAll('.ranking tbody tr').length).toBe(20);
+    expect(holder.querySelector('.detail-column .team-detail')).not.toBeNull();
+    for (const width of [375, 1280]) {
+      const before = await layoutSnapshot(pending, width, ['.ranking tbody tr:first-child', '.filter-note']);
+      const after = await layoutSnapshot(loaded, width, ['.ranking tbody tr:first-child', '.filter-note']);
+      expect(before[0].length).toBe(1);
+      expect(Math.abs(before[0][0] - after[0][0])).withContext('row/' + width).toBeLessThanOrEqual(2);
+      expect(before[1]).withContext('filter/' + width).toEqual(after[1]);
+    }
+  });
+
+  it('reserves the mobile league notes height while loading', async () => {
+    const pending = root().outerHTML;
+    const data = fantasyFixture();
+    data.races.find(race => race.id === 26)!.name = 'Suzuka';
+    data.entries = [
+      ...Array.from({ length: 12 }, (_, index) => fantasyEntry(index + 1, 25, 1200 - index * 100)),
+      fantasyEntry(12, 26, 850),
+      fantasyEntry(2, 27, 10)
+    ];
+    load(data); const loaded = root().outerHTML;
+    const descriptions = root().querySelectorAll('.md\\:hidden .league-notes article > p:last-child');
+    expect(descriptions[0].textContent).toBe('12.º → 4.º en Suzuka. Posición acumulada.');
+    expect(descriptions[1].textContent).toBe('Sin elección en esta carrera. El cero no implica una alineación sin aciertos.');
+    const selectors = ['.md\\:hidden .league-notes', '.md\\:hidden .league-notes article > p:last-child'];
+    const before = await layoutSnapshot(pending, 375, selectors);
+    const after = await layoutSnapshot(loaded, 375, selectors);
+    expect(before[0].length).toBe(1);
+    expect(after[0].length).toBe(1);
+    expect(Math.abs(before[0][0] - after[0][0])).withContext('league notes/375').toBeLessThanOrEqual(2);
+    expect(after[1]).withContext('loaded description lines/375').toEqual([20, 40]);
+    expect(before[1]).withContext('reserved description lines/375').toEqual(after[1]);
+  });
+
 });

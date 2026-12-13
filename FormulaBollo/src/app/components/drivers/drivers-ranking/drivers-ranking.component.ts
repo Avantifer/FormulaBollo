@@ -41,6 +41,7 @@ export class DriversRankingComponent {
   private readonly cache = inject(CacheService);
   readonly season = input<Season>(environment.seasonActual);
   readonly selectedTeams = input<string[]>([]);
+  readonly pendingSeason = input(false);
   private readonly resultsApi = inject(ResultApiService);
   private readonly driversApi = inject(DriverApiService);
   protected readonly imageService = inject(ImageService);
@@ -51,7 +52,7 @@ export class DriversRankingComponent {
   private readonly retryCount = signal(0);
 
   retry(): void { this.retryCount.update(count => count + 1); }
-  protected readonly skeletonRows = Array.from({ length: 10 });
+  protected readonly skeletonRows = Array.from({ length: 20 });
   private readonly realStandings = computed(() => this.standings().filter(point => !isVacantDriver(point.driver)));
   protected readonly vacancies = computed(() => this.standings().filter(point => isVacantDriver(point.driver) && this.matchesTeam(point)));
   protected readonly rows = computed(() => {
@@ -77,6 +78,7 @@ export class DriversRankingComponent {
       this.loadError.set(false);
       this.isLoading.set(true);
       this.standings.set([]);
+      if (this.pendingSeason()) return;
       const subscription = this.cache.refreshOnPublish(refresh => this.resultsApi.getAllDriverPoints(season.number).pipe(
         delay(100),
         switchMap(points => points.length ? of(points) : this.driversApi.getAllDrivers(season.number).pipe(

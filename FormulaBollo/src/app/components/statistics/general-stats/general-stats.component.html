@@ -6,11 +6,44 @@
 	</div>
 } @else if (loading()) {
 	<div aria-busy="true" aria-label="Cargando estadísticas">
-		<div class="key-figures skeleton-band" aria-hidden="true">
-			@for (item of [0, 1, 2, 3]; track item) { <div class="key-figure"><p-skeleton width="100%" height="5rem" /></div> }
-		</div>
-		<div class="dashboard-grid" aria-hidden="true">
-			@for (item of skeletons; track item) { <div class="chart-card"><p-skeleton width="100%" height="20rem" /></div> }
+		<dl class="key-figures" aria-hidden="true">
+			@for (label of ['Líder de puntos', 'Victorias', 'Pole → victoria', 'Sin terminar']; track label) {
+				<div class="key-figure">
+					<dt>{{ label }}</dt>
+					<dd class="key-main"><strong><p-skeleton width="4ch" height="1em" /></strong></dd>
+					<dd class="key-detail">@switch ($index) {
+						@case (0) { <span class="skeleton-text">Piloto 01 · Ventaja 30 pts<p-skeleton width="100%" height="100%" /></span> }
+						@case (1) { <span class="skeleton-text">8 ganadores distintos<p-skeleton width="100%" height="100%" /></span> }
+						@case (2) { Poles convertidas en victoria }
+						@case (3) { Participaciones sin posición final }
+					}</dd>
+				</div>
+			}
+		</dl>
+		<header class="section-heading" aria-hidden="true">
+			<h2>Lectura general · {{ seasonSelected().number === 0 ? 'Total' : 'Temporada ' + seasonSelected().number }}</h2>
+			<p><p-skeleton width="24ch" height="1lh" /></p>
+		</header>
+		<div class="dashboard-grid" [class.has-tall]="isTeams()" aria-hidden="true">
+			@for (card of skeletons(); track card.id) {
+				@let open = isCardOpen(card.id, $index);
+				<article class="chart-card" [class.folded]="!open" [class.span-8]="card.span === 8" [class.span-4]="card.span === 4" [attr.data-chart]="card.id">
+					<header class="card-heading">
+						<h3>@if (narrow()) { <span class="card-toggle">{{ card.title }}<span> {{ open ? '−' : '+' }}</span></span> } @else { {{ card.title }} }</h3>
+						@if (open) { <p>{{ card.description }}</p> }
+					</header>
+					<div class="card-content" [hidden]="!open">
+						@if (open) {
+							<div class="chart-container" [style.height.px]="card.height"><p-skeleton width="100%" height="100%" /></div>
+							@if (card.values.length) {
+								<ul class="chart-values">@for (value of card.values; track value) { <li><span><p-skeleton width="12ch" height="1lh" /></span><span><p-skeleton width="6ch" height="1lh" /></span></li> }</ul>
+							}
+							@if (card.note) { <p class="chart-note">{{ card.note }}</p> }
+							@if (card.id === 'points' && !isTeams()) { <div class="remaining-points"><div class="skeleton-remaining"><p-skeleton width="24ch" height="1lh" /></div></div> }
+						}
+					</div>
+				</article>
+			}
 		</div>
 	</div>
 } @else if (empty()) {

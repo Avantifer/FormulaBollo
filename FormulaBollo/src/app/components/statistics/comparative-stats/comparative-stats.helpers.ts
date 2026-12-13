@@ -29,7 +29,7 @@ export function comparisonMetricLabel(row: ComparisonMetric, a: string, b: strin
   return row.label + ': ' + a + ' ' + row.a + ', ' + b + ' ' + row.b + '. ' + result;
 }
 
-export function comparisonMetrics(a: DriverStats | TeamStats, b: DriverStats | TeamStats, teams: boolean): ComparisonMetric[] {
+export function comparisonMetricDefinitions(teams: boolean) {
   type Stats = DriverStats | TeamStats;
   type Metric = [string, string, string, number, boolean, (stats: Stats) => number | null, string?];
   const rows: Metric[] = [
@@ -53,7 +53,11 @@ export function comparisonMetrics(a: DriverStats | TeamStats, b: DriverStats | T
     ['podiumStreak', 'Racha de podios', 'máxima · carreras seguidas', 0, false, s => (s as DriverStats).podiumStreak],
     ['posStd', 'Regularidad', 'σ de posición · menos es mejor', 1, true, s => (s as DriverStats).posStd]
   );
-  return rows.map(([key, label, unit, digits, lower, value, suffix = '']) => {
+  return rows;
+}
+
+export function comparisonMetrics(a: DriverStats | TeamStats, b: DriverStats | TeamStats, teams: boolean): ComparisonMetric[] {
+  return comparisonMetricDefinitions(teams).map(([key, label, unit, digits, lower, value, suffix = '']) => {
     const va = value(a), vb = value(b);
     const max = Math.max(0, va ?? 0, vb ?? 0);
     const format = (v: number | null) => v === null ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + suffix;

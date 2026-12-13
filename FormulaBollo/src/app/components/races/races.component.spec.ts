@@ -59,6 +59,40 @@ describe('RacesComponent', () => {
     return Array.from(fixture.nativeElement.querySelectorAll('.calendar-row'));
   }
 
+  for (const width of [375, 1280]) {
+    it(`matches the loading calendar to 24 loaded cards at ${width}px`, async () => {
+      const request = new Subject<Race[]>();
+      api.and.returnValue(request);
+      await render();
+      const frame = document.createElement('iframe');
+      Object.assign(frame.style, { width: width + 'px', height: '900px', border: '0' });
+      document.body.append(frame);
+      try {
+        const doc = frame.contentDocument!;
+        for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
+        doc.body.append(fixture.nativeElement);
+        await doc.fonts.ready;
+        const selectors = ['.race-hero', '#calendar-title, #loading-calendar-title', '.calendar-row', '.calendar-row > div', '.race-name', '.calendar-row > div > div'];
+        const measure = (selector: string) => Array.from(doc.querySelectorAll<HTMLElement>(selector)).map(element => {
+          const box = element.getBoundingClientRect();
+          return [box.top, box.left, box.width, box.height];
+        });
+        const pending = selectors.map(measure);
+        request.next(Array.from({ length: 25 }, (_, index) => race(index + 1, 'Gran Premio', index + 1, 1)));
+        await render();
+        await doc.fonts.ready;
+        expect(doc.querySelectorAll('.calendar-row').length).toBe(24);
+        selectors.forEach((selector, index) => {
+          const loaded = measure(selector);
+          expect(pending[index].length).withContext(selector).toBe(loaded.length);
+          loaded.forEach((box, row) => box.forEach((value, dimension) => {
+            expect(Math.abs((pending[index][row]?.[dimension] ?? -1000) - value)).withContext(`${selector}/${row}/${dimension}`).toBeLessThanOrEqual(2);
+          }));
+        });
+      } finally { frame.remove(); }
+    });
+  }
+
   it('should create', async () => {
     await render();
     expect(fixture.componentInstance).toBeTruthy();
@@ -161,15 +195,15 @@ describe('RacesComponent', () => {
     expect(fixture.nativeElement.querySelector('p-carousel, p-button, p-select')).toBeNull();
   });
 
-  it('shows a hero skeleton and six 64px rows while loading, then the empty status', async () => {
+  it('reserves the hero and 24 calendar cards while loading, then the empty status', async () => {
     const request = new Subject<Race[]>();
     api.and.returnValue(request);
     await render();
     expect(fixture.componentInstance['loading']()).toBeTrue();
     expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('p-skeleton').length).toBe(7);
-    expect(fixture.nativeElement.querySelectorAll('p-skeleton[height="64px"]').length).toBe(6);
-    expect(fixture.nativeElement.querySelector('.race-hero, [role="status"], [role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.calendar-row').length).toBe(24);
+    expect(fixture.nativeElement.querySelector('.race-hero')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="status"], [role="alert"]')).toBeNull();
     request.next([]);
     await render();
     expect(fixture.componentInstance['loading']()).toBeFalse();

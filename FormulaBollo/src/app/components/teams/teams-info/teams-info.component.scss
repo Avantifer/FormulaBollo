@@ -1,5 +1,11 @@
 :host { display: block; min-width: 0; }
 
+.loading-profile .skeleton-piece {
+  color: transparent;
+  background: var(--panel-alt);
+  border-radius: var(--radius-row);
+}
+
 .team-hero, .loading-hero { min-height: 26.875rem; }
 .team-hero { display: grid; padding: 1.375rem 1.25rem; align-content: start; }
 .team-name { font-size: clamp(2rem, 10vw, 2.875rem); line-height: 1; overflow-wrap: anywhere; }

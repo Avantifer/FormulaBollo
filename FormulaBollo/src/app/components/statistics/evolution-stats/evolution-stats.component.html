@@ -6,8 +6,28 @@
 	</div>
 } @else if (loading()) {
 	<div aria-busy="true" aria-label="Cargando estadísticas">
-		<div class="selection-panel" aria-hidden="true"><p-skeleton width="100%" height="6rem" /></div>
-		<div class="chart-card" aria-hidden="true"><p-skeleton width="100%" height="20rem" /></div>
+		<section class="selection-panel" aria-hidden="true">
+			<header class="selection-heading">
+				<div><h2>{{ isTeams() ? 'Comparar escuderías' : 'Comparar pilotos' }}</h2><p>Elige hasta 6 {{ noun() }} para comparar su evolución.</p></div>
+				<span class="reset-button"><p-skeleton width="11ch" height="1lh" /></span>
+			</header>
+			<div class="comparison-chips">
+				@for (chip of skeletonChips(); track chip) {
+					<span class="comparison-chip"><span class="swatch"><p-skeleton width="100%" height="100%" /></span><span><p-skeleton [width]="chip % 3 === 0 ? '12ch' : '8ch'" height="1lh" /></span></span>
+				}
+			</div>
+			<p class="selection-limit">Máximo 6 · <span class="relative inline-block align-bottom"><span class="invisible">0 seleccionados</span><p-skeleton width="100%" height="100%" class="absolute! inset-0" /></span> · Mantén al menos uno.</p>
+		</section>
+		<article class="chart-card" aria-hidden="true">
+			<header class="card-heading"><h3>Puntos acumulados</h3><p>Puntos sumados tras cada carrera disputada.</p></header>
+			<div class="chart-container"><p-skeleton width="100%" height="100%" /></div>
+			<ul class="chart-values">
+				@for (item of [0, 1, 2, 3]; track item) {
+					<li><span class="value-label"><p-skeleton width="14ch" height="1lh" /></span><span class="value-points"><span><p-skeleton width="6ch" height="1lh" /></span><span class="value-gain"><p-skeleton width="14ch" height="1lh" /></span></span></li>
+				}
+			</ul>
+			<p class="chart-note">Incluye puntos de carrera, vuelta rápida y sprint. Pasa el cursor o toca el gráfico para ver cada carrera.</p>
+		</article>
 	</div>
 } @else if (empty()) {
 	<div class="state-panel" role="status">Todavía no hay carreras disputadas en esta temporada.</div>

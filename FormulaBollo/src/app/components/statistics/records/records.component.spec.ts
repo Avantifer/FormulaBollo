@@ -1,3 +1,4 @@
+import { layoutSnapshot } from '../skeleton-layout.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
@@ -175,7 +176,7 @@ describe('RecordsComponent', () => {
   });
 
   it('shows skeletons, a working error retry, and the empty state', () => {
-    expect(root().querySelectorAll('p-skeleton').length).toBe(6);
+    expect(root().querySelectorAll('.season').length).toBe(3);
     expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
     request().flush({}, { status: 500, statusText: 'Error' });
     render();
@@ -286,4 +287,19 @@ describe('RecordsComponent', () => {
       }
     }
   }, 30000);
+  it('reserves the title, totals and season timeline while records load', async () => {
+    const pending = root().outerHTML;
+    load(); const loaded = root().outerHTML;
+    const holder = document.createElement('div'); holder.innerHTML = pending;
+    expect(holder.querySelectorAll('.totals > div').length).toBe(3);
+    expect(holder.querySelectorAll('.season').length).toBe(3);
+    expect(holder.querySelectorAll('.pins .pin').length).toBeGreaterThanOrEqual(6);
+    for (const width of [375, 1280]) {
+      const before = await layoutSnapshot(pending, width, ['.records-title']);
+      const after = await layoutSnapshot(loaded, width, ['.records-title']);
+      expect(before[0].length).toBe(1);
+      expect(Math.abs(before[0][0] - after[0][0])).withContext('title/' + width).toBeLessThanOrEqual(2);
+    }
+  });
+
 });

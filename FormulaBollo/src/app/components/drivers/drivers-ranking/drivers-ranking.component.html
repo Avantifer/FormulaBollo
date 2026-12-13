@@ -5,9 +5,24 @@
   </div>
 }
 @if (isLoading()) {
-	<div class="grid gap-2 py-2" aria-hidden="true">
+	<div class="ranking m-0 list-none p-0 border-t border-rule" aria-hidden="true">
 		@for (row of skeletonRows; track $index) {
-			<p-skeleton width="100%" height="3.25rem" />
+			<div class="ranking-row border-b border-rule text-ink odd:bg-panel-alt">
+				<span class="rank-position font-display tabular-nums text-2xl font-bold"><p-skeleton width="100%" height="1.5rem" /></span>
+				<div class="team-badge"><p-skeleton width="100%" height="100%" /></div>
+				<div class="driver-photo rounded-full object-cover bg-panel"><p-skeleton shape="circle" width="100%" height="100%" /></div>
+				<div class="driver-identity min-w-0">
+					<div class="flex h-5 items-center"><p-skeleton width="100%" height="0.875rem" class="w-full max-w-32" /></div>
+					<div class="flex h-5 items-center"><p-skeleton width="75%" height="0.75rem" class="w-full max-w-32" /></div>
+				</div>
+				<span class="driver-number font-display tabular-nums text-ink-soft font-bold flex h-6 items-center"><p-skeleton width="100%" height="1rem" class="w-full" /></span>
+				<div class="points-track bg-rule rounded-xs overflow-hidden"><p-skeleton width="100%" height="100%" /></div>
+				<div class="points-score text-right font-display tabular-nums"><strong class="text-3xl leading-none inline-block"><p-skeleton width="3rem" height="1em" /></strong></div>
+				<span class="points-gap text-right font-display tabular-nums text-xs text-ink-soft"><p-skeleton width="100%" height="0.75rem" /></span>
+				<div class="position-change text-xs tabular-nums"><p-skeleton width="1rem" height="0.75rem" /></div>
+				<div class="profile-desktop hidden md:block"><span class="profile-indicator"><p-skeleton shape="circle" width="100%" height="100%" /></span></div>
+				<span class="profile-mobile md:hidden inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-ink-soft"><p-skeleton shape="circle" width="1rem" height="1rem" /></span>
+			</div>
 		}
 	</div>
 } @else {

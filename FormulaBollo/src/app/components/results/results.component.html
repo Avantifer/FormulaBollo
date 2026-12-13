@@ -23,6 +23,10 @@
 					</div>
 				} @else {
 					<h1 class="sr-only">Resultados de la carrera</h1>
+					@if (raceLoading()) {
+						<div class="race-title relative font-display font-extrabold uppercase" aria-hidden="true"><span class="invisible">Resultados de {{ initialRaceName }}</span><span class="absolute inset-0"><p-skeleton width="100%" height="100%" /></span></div>
+						<div class="hero-meta flex items-center gap-3.5" aria-hidden="true"><p-skeleton shape="circle" size="40px" /><p-skeleton width="80px" height="20px" /></div>
+					}
 				}
 			</div>
 			@if (resultsDrivers().length) {
@@ -42,6 +46,15 @@
 						<dt class="mb-1.5 font-display text-xs font-semibold uppercase">Penalizaciones</dt>
 						<dd class="m-0 text-xs font-semibold tabular-nums">{{ penalties().length }}</dd>
 					</div>
+				</dl>
+			} @else if (raceLoading() || (loading() && !driversError())) {
+				<dl class="key-data m-0 grid grid-cols-2 border-t border-rule md:grid-cols-4" aria-hidden="true">
+					@for (label of ['Ganador', 'Pole', 'Vuelta Rápida', 'Penalizaciones']; track label) {
+						<div class="key-item min-w-0">
+							<dt class="mb-1.5 font-display text-xs font-semibold uppercase">{{ label }}</dt>
+							<dd class="m-0 flex min-w-0 items-center gap-2 text-xs font-semibold"><p-skeleton width="80%" height="12px" /></dd>
+						</div>
+					}
 				</dl>
 			}
 		</header>
@@ -101,7 +114,7 @@
 			@if (raceError() || teamsError()) {
 				<ng-container [ngTemplateOutlet]="loadError" [ngTemplateOutletContext]="{ $implicit: 'Equipos' }" />
 			} @else if (raceLoading() || ((loading() && !resultsDrivers().length) || (teamsLoading() && !resultsTeams().length))) {
-				<ng-container [ngTemplateOutlet]="skeleton" />
+				<ng-container [ngTemplateOutlet]="skeleton" [ngTemplateOutletContext]="{ teams: true }" />
 			} @else if (resultsTeams().length) {
 				<div class="result-head team-result font-display text-xs font-semibold uppercase text-ink-soft" aria-hidden="true">
 					<span>POS</span><span>Equipo</span><span class="team-drivers-heading">Pilotos</span><span>Pole / Vuelta Rápida</span><span class="text-right">Puntos</span>
@@ -145,7 +158,7 @@
 				@if (raceError() || penaltiesError()) {
 					<ng-container [ngTemplateOutlet]="loadError" [ngTemplateOutletContext]="{ $implicit: 'Penalizaciones' }" />
 				} @else if (raceLoading() || (penaltiesLoading() && !penalties().length)) {
-					<ng-container [ngTemplateOutlet]="skeleton" />
+					<ng-container [ngTemplateOutlet]="penaltiesSkeleton" />
 				} @else {
 					<div class="legend mb-4 flex flex-wrap gap-x-5 gap-y-3 text-xs text-ink-soft">
 						@for (severity of severities; track severity.name) {
@@ -225,10 +238,64 @@
 		<i class="severity-icon pi shrink-0" [class]="severity === 'Leve' ? 'pi-exclamation-triangle text-warn' : 'pi-info-circle text-ink-soft'" aria-hidden="true"></i>
 	}
 </ng-template>
-<ng-template #skeleton>
-	<div class="loading-results grid gap-2" role="status" aria-label="Cargando resultados">
+<ng-template #skeleton let-teams="teams">
+	<div class="loading-results" role="status" aria-label="Cargando resultados">
 		<span class="sr-only">Cargando resultados</span>
-		@for (item of [0, 1, 2, 3, 4, 5]; track item) {<p-skeleton width="100%" height="52px" aria-hidden="true" />}
+		<div class="result-head font-display text-xs font-semibold uppercase text-ink-soft" [class.team-result]="teams" aria-hidden="true">
+			<span>POS</span><span [class.head-pilot]="!teams">{{ teams ? 'Equipo' : 'Piloto' }}</span><span [class.team-drivers-heading]="teams">{{ teams ? 'Pilotos' : 'Equipo' }}</span><span>Pole / Vuelta Rápida</span><span class="text-right">Puntos</span>
+		</div>
+		<ol class="results-list m-0 min-w-0 list-none overflow-hidden rounded-panel border border-rule p-0" [class.team-results]="teams" aria-hidden="true">
+			@for (item of (teams ? [0,1,2,3,4,5,6,7,8,9] : [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]); track item) {
+				<li class="result-row min-w-0 border-b border-l-4 border-rule bg-panel last:border-b-0" [class.team-result]="teams">
+					<span class="position inline-flex size-8 shrink-0 items-center justify-center rounded-row border border-rule bg-panel font-display text-xl font-bold tabular-nums"><p-skeleton width="16px" height="20px" /></span>
+					@if (teams) {
+						<span class="team-label flex min-w-0 items-center gap-2 text-sm font-semibold text-ink"><p-skeleton width="80%" height="1lh" /></span>
+						<div class="team-drivers">
+							@for (pilot of [0, 1]; track pilot) {
+								<div class="team-driver min-w-0 rounded-row border border-rule">
+									<p-skeleton class="driver-avatar" shape="circle" size="32px" />
+									<div class="team-driver-details min-w-0">
+										<span class="driver-link inline-flex min-w-0 items-center gap-1.5 rounded-row font-semibold"><span class="driver-name relative min-w-0"><span class="invisible">Piloto</span><span class="absolute inset-0"><p-skeleton width="100%" height="100%" /></span></span><span class="driver-number relative shrink-0 text-xs font-normal tabular-nums text-ink-soft"><span class="invisible">#0</span><span class="absolute inset-0"><p-skeleton width="100%" height="100%" /></span></span></span>
+										<span class="driver-points relative block text-xs tabular-nums text-ink-soft"><span class="invisible">00</span><span class="absolute inset-0"><p-skeleton width="100%" height="100%" /></span></span>
+									</div>
+								</div>
+							}
+						</div>
+					} @else {
+						<p-skeleton class="driver-avatar" shape="circle" size="32px" />
+						<div class="identity flex min-w-0 items-center gap-2"><span class="driver-link inline-flex min-w-0 items-center gap-1.5 rounded-row font-semibold"><p-skeleton width="100%" height="16px" /></span></div>
+						<span class="team-label flex min-w-0 items-center gap-2 text-xs text-ink-soft"><p-skeleton width="80%" height="1lh" /></span>
+					}
+					<div class="marks flex min-w-0 flex-wrap gap-1"></div>
+					<span class="race-points relative text-right font-display text-2xl font-bold tabular-nums"><span class="invisible">00</span><span class="absolute inset-0"><p-skeleton width="100%" height="100%" /></span></span>
+				</li>
+			}
+		</ol>
+	</div>
+</ng-template>
+<ng-template #penaltiesSkeleton>
+	<div class="loading-results" role="status" aria-label="Cargando resultados">
+		<span class="sr-only">Cargando resultados</span>
+		<div aria-hidden="true">
+			<div class="legend mb-4 flex flex-wrap gap-x-5 gap-y-3 text-xs text-ink-soft">
+				@for (severity of severities; track severity.name) {
+					<p class="m-0 flex min-w-0 items-start gap-2"><ng-container [ngTemplateOutlet]="severityIcon" [ngTemplateOutletContext]="{ $implicit: severity.name }" /><span><strong class="font-semibold">{{ severity.label }}:</strong> {{ severity.description }}</span></p>
+				}
+			</div>
+			<table class="penalties-table w-full text-left text-xs">
+				<thead class="bg-pit font-display uppercase text-on-pit"><tr><th>Piloto</th><th>Equipo</th><th>Tipo</th><th>Motivo</th></tr></thead>
+				<tbody>
+					@for (item of [0, 1, 2]; track item) {
+						<tr class="border-b border-rule last:border-b-0">
+							<td><span class="mobile-label font-display uppercase text-ink-soft">Piloto</span><span class="driver-link inline-flex min-w-0 items-center gap-1.5 rounded-row font-semibold"><p-skeleton width="100px" height="16px" /></span></td>
+							<td><span class="mobile-label font-display uppercase text-ink-soft">Equipo</span><span class="flex items-center gap-2 text-ink-soft"><p-skeleton width="80%" height="1lh" /></span></td>
+							<td><span class="mobile-label font-display uppercase text-ink-soft">Tipo</span><span class="severity flex items-center gap-2 font-semibold"><p-skeleton width="60%" height="1lh" /></span></td>
+							<td><span class="mobile-label font-display uppercase text-ink-soft">Motivo</span><p-skeleton width="90%" height="1lh" /></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
 	</div>
 </ng-template>
 <ng-template #loadError let-tab>

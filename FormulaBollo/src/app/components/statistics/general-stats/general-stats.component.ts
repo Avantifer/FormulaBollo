@@ -37,7 +37,41 @@ export class GeneralStatsComponent implements OnChanges {
   protected readonly remainingPointsOpen = signal(false);
   private request?: Subscription;
   private loadedSeason?: number;
-  protected readonly skeletons = Array.from({ length: 6 }, (_, index) => index);
+  protected readonly skeletons = computed(() => {
+    const mobile = this.mobile();
+    const n = mobile ? 5 : 8;
+    const bar = Math.max(240, n * 38 + 45);
+    const grouped = Math.max(260, n * 48 + 60);
+    const rows: [string, string, string, number, number, number, string][] = this.isTeams() ? [
+      ['evolution', 'El pulso de los equipos', 'Puntos de carrera acumulados; ' + (mobile ? 'los cinco líderes.' : 'todos los equipos.'), 8, 350, mobile ? 5 : 10, 'Incluye puntos de sprint. Cada trazo se identifica por el nombre de su etiqueta final y por su muestra de color y trazo.'],
+      ['share', 'Cuota de puntos', 'Porcentaje de puntos totales de la liga que aporta cada equipo.', 4, 220, 6, 'Los cinco primeros y el resto. Los colores de las marcas identifican al equipo actual.'],
+      ['points', 'Puntos del constructor', 'Puntuación oficial del equipo, incluidos los puntos de sprint.', 6, 425, 0, 'Todos los equipos; los equipos sin puntos se conservan al final.'],
+      ['contributions', 'Quién firma los puntos', 'Puntos personales de los dos pilotos de la pareja actual.', 6, mobile ? 300 : 540, 0, 'Los totales personales pueden diferir del constructor por cambios de equipo o de alineación.'],
+      ['wins-podiums', 'Victorias y presencia en el podio', 'Cada punto es un equipo; el eje vertical cuenta todos sus podios.', 6, 300, 5, ''],
+      ['winners', 'Reparto de victorias', 'Cuota de victorias de cada equipo sobre el total de la liga.', 6, 220, 6, 'Los cinco primeros y el resto. Los colores de las marcas identifican al equipo actual.'],
+      ['one-lap', 'Poles y vueltas rápidas', 'Comparación de los equipos con mayor puntuación total.', 6, mobile ? 300 : 540, 0, ''],
+      ['duels', 'Duelo de compañeros', 'Carreras en las que cada piloto quedó por delante de su pareja.', 6, mobile ? 240 : 425, 0, 'Solo parejas identificadas; se excluyen vacantes. A la izquierda el piloto A, a la derecha el B.'],
+      ['finished', 'Carreras terminadas', 'Suma de llegadas a meta de los pilotos de cada equipo.', 6, 425, 0, 'Una carrera con dos coches en meta cuenta como dos llegadas.'],
+      ['double', 'Sumar con los dos coches', 'Carreras con doble puntuación frente a carreras con doble podio.', 6, mobile ? 300 : 540, 0, ''],
+      ['reliability', 'Fiabilidad del equipo', 'Carreras con posición final frente a carreras sin ella; porcentaje de participaciones.', 6, mobile ? 300 : 540, 0, 'Cada piloto cuenta como una participación. Sin terminar incluye abandonos y carreras sin participar: no se distinguen en los datos.'],
+      ['penalties', 'Penalizaciones', 'Número de sanciones asignadas a cada constructor.', 6, mobile ? 240 : 425, 0, ''],
+      ['average', 'Media de puntos por carrera', 'Puntos del constructor / carreras disputadas del calendario.', 6, mobile ? 240 : 425, 0, 'Denominador común: carreras disputadas. Incluye sprint.']
+    ] : [
+      ['evolution', 'La carrera por los puntos', 'Puntos de carrera acumulados; ' + (mobile ? 'los cinco líderes.' : 'los ocho líderes.'), 8, 350, mobile ? 5 : 8, 'Incluye puntos de sprint. Cada trazo se identifica por el nombre de su etiqueta final y por su muestra de color y trazo.'],
+      ['winners', 'Quién gana', 'Reparto de victorias entre pilotos.', 4, 220, 6, 'Los cinco primeros y el resto. Los colores de las marcas identifican al equipo actual.'],
+      ['points', 'Puntos totales · Top ' + (mobile ? 5 : 10), 'Incluye puntos de sprint. Orden por puntuación total.', 6, mobile ? 240 : 425, 0, ''],
+      ['podiums', 'El peso de cada podio', 'Llegadas en P1, P2 y P3; la suma indica el total de podios.', 6, grouped, 0, ''],
+      ['one-lap', 'A una vuelta', 'Poles y vueltas rápidas de los pilotos con más poles.', 6, grouped, 0, ''],
+      ['poles-wins', 'Poles frente a victorias', 'Cada burbuja es un piloto; su tamaño representa puntos totales.', 6, 300, 5, 'Mínimo 3 poles. La diagonal es referencia de igualdad, no una tasa de conversión.'],
+      ['average', 'Media de puntos por carrera', 'Puntos totales divididos por carreras terminadas.', 6, bar, 0, 'Incluye puntos de sprint. Solo pilotos con carreras terminadas.'],
+      ['reliability', 'Llegar hasta el final', 'Carreras con posición final frente a carreras sin ella; porcentaje de participaciones.', 6, grouped, 0, 'Mínimo 20 carreras. Menor porcentaje sin terminar; empates por nombre. Sin terminar incluye abandonos y carreras sin participar: no se distinguen en los datos.'],
+      ['penalties', 'Penalizaciones por gravedad', 'Avisos, sanciones leves y graves; la suma indica el total.', 6, grouped, 0, ''],
+      ['conversion', 'Convertir la pole', 'Porcentaje de poles que terminaron en victoria para el mismo piloto.', 6, bar, 0, 'Mínimo 3 poles. La tasa usa poleWins / poles, no victorias / poles.'],
+      ['hat-tricks', 'El fin de semana perfecto', 'Hat-tricks: victoria, pole y vuelta rápida en la misma carrera.', 6, bar, 0, ''],
+      ['season-points', 'El impulso por temporada', 'Puntos totales de cada temporada de los pilotos líderes.', 6, grouped, 0, 'Incluye carrera y sprint. El desglose exclusivo de sprint no está disponible.']
+    ];
+    return rows.map(([id, title, description, span, height, count, note]) => ({ id, title, description, span, height, values: Array.from({ length: count }, (_, i) => i), note }));
+  });
   protected readonly drivers = computed(() => this.overview()?.drivers.filter(entry => !isVacant(entry.driver.name)) ?? []);
   protected readonly isTeams = computed(() => this.typeSelected() === 'Equipos');
   protected readonly empty = computed(() => {

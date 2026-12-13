@@ -82,7 +82,7 @@ describe('TeamsRankingComponent', () => {
 
   it('shows skeletons while loading and a semantic ten-team ranking with leader gaps', async () => {
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('p-skeleton')).toHaveSize(10);
+    expect(fixture.nativeElement.querySelectorAll('.ranking-row')).toHaveSize(10);
     expect(fixture.nativeElement.querySelector('ol')).toBeNull();
     await render();
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();

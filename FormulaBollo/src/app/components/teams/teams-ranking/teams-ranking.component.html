@@ -5,9 +5,29 @@
   </div>
 }
 @if (isLoading()) {
-	<div class="grid gap-2 py-2" aria-hidden="true">
+	<div class="ranking m-0 grid list-none gap-2 border-t border-rule p-0 pt-2" aria-hidden="true">
 		@for (row of skeletonRows; track $index) {
-			<p-skeleton width="100%" height="7.5rem" />
+			<div class="ranking-row bg-panel-alt text-ink">
+				<span class="rank-position font-display tabular-nums font-bold text-ink-soft"><p-skeleton width="100%" height="1em" /></span>
+				<div class="team-badge bg-gray-200 border border-rule"><p-skeleton width="100%" height="100%" /></div>
+				<div class="team-name min-w-0 font-display uppercase font-bold"><p-skeleton width="100%" height="1.05em" /></div>
+				<div class="team-drivers">
+					@for (driver of [1, 2]; track $index) {
+						<div class="team-driver">
+							<span class="driver-avatar"><p-skeleton shape="circle" width="100%" height="100%" class="w-full h-full" /></span>
+							<span class="driver-name text-ink"><p-skeleton width="100%" height="1.5em" /></span>
+							<span class="driver-points font-display tabular-nums text-ink-soft font-bold"><p-skeleton width="50%" height="1.1em" /></span>
+						</div>
+					}
+				</div>
+				<div class="points-score text-right font-display tabular-nums">
+					<strong class="font-bold leading-none inline-block"><p-skeleton width="3rem" height="1em" /></strong>
+					<span class="points-gap block text-ink-soft text-sm">@if (!$first) {<p-skeleton width="2rem" height="1.1em" />}</span>
+				</div>
+				<div class="team-car object-contain"><p-skeleton width="100%" height="100%" /></div>
+				<span class="profile-indicator border border-rule rounded-full text-ink-soft"><p-skeleton shape="circle" width="1rem" height="1rem" /></span>
+				<span class="team-rule"><p-skeleton width="100%" height="100%" /></span>
+			</div>
 		}
 	</div>
 } @else {

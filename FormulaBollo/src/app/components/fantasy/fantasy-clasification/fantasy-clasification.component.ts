@@ -1,3 +1,4 @@
+import { SkeletonModule } from 'primeng/skeleton';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -17,7 +18,7 @@ import { FantasyTeamDetailComponent } from './fantasy-team-detail/fantasy-team-d
 @Component({
   selector: 'app-fantasy-clasification',
   standalone: true,
-  imports: [SelectSeasonsComponent, SelectRacesComponent, DrawerModule, FantasyTeamDetailComponent, NgTemplateOutlet],
+  imports: [SkeletonModule, SelectSeasonsComponent, SelectRacesComponent, DrawerModule, FantasyTeamDetailComponent, NgTemplateOutlet],
   templateUrl: './fantasy-clasification.component.html',
   styleUrl: './fantasy-clasification.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

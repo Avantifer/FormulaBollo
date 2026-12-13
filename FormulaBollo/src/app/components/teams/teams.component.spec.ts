@@ -43,6 +43,7 @@ describe('TeamsComponent', () => {
     const retry = alert?.querySelector('button');
     expect(retry?.textContent).toBe('Reintentar');
     expect(fixture.debugElement.query(By.directive(TeamsRankingComponent))).toBeNull();
+    expect(fixture.nativeElement.querySelector('.team-logos, .ranking-row')).toBeNull();
     expect(TestBed.inject(TeamApiService).getAllTeams).not.toHaveBeenCalled();
     request.and.returnValue(of([season]));
     retry!.click();

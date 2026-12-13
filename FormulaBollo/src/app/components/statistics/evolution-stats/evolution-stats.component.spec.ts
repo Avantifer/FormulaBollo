@@ -1,3 +1,4 @@
+import { layoutSnapshot } from '../skeleton-layout.fixture';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChartData, ChartDataset, ChartOptions } from 'chart.js';
@@ -251,7 +252,7 @@ describe('EvolutionStatsComponent', () => {
   it('shows skeletons, error with retry, then an empty season without charts', () => {
     render();
     expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(root().querySelectorAll('p-skeleton').length).toBe(2);
+    expect(root().querySelectorAll('.chart-container').length).toBe(1);
     http.expectOne(request => request.url.endsWith('/statistics/overview')).flush({}, { status: 500, statusText: 'Error' });
     render();
     expect(root().querySelector('[role="alert"]')!.textContent).toContain('No se pudieron cargar las estadísticas.');
@@ -382,4 +383,22 @@ describe('EvolutionStatsComponent', () => {
       }
     }
   }, 30000);
+  it('reserves the picker structure and chart geometry at 375 and 1280px', async () => {
+    render(); const pending = root().outerHTML;
+    load(); const loaded = root().outerHTML;
+    const holder = document.createElement('div'); holder.innerHTML = pending;
+    expect(holder.querySelector('.selection-heading')).not.toBeNull();
+    expect(holder.querySelectorAll('.comparison-chip').length).toBe(20);
+    for (const width of [375, 1280]) {
+      const before = await layoutSnapshot(pending, width, ['.selection-limit']);
+      const after = await layoutSnapshot(loaded, width, ['.selection-limit']);
+      expect(before).withContext('selection limit/' + width).toEqual(after);
+    }
+    for (const width of [375, 1280]) {
+      const before = await layoutSnapshot(pending, width, ['.chart-container']);
+      const after = await layoutSnapshot(loaded, width, ['.chart-container']);
+      expect(before[0]).withContext('chart/' + width).toEqual(after[0]);
+    }
+  });
+
 });

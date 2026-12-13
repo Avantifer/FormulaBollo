@@ -9,13 +9,11 @@ import { SkeletonModule } from 'primeng/skeleton';
 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { UtilsService } from '../../../../shared/services/utils.service';
-import { SkeletonItemsPipe } from '../../../../shared/pipes/skeletonItems.pipe';
 
 
 @Component({
   selector: 'app-home-configuration',
   imports: [
-    SkeletonItemsPipe,
     SkeletonModule
 ],
   templateUrl: './home-configuration.component.html'
@@ -25,6 +23,13 @@ export class HomeConfigurationComponent {
   private readonly configurationApiService: ConfigurationApiService = inject(ConfigurationApiService);
   private readonly utilsService: UtilsService = inject(UtilsService);
   protected readonly loading = signal(true);
+  protected readonly skeletonConfigurations: Configuration[] = [
+    'Carrera', 'Clasificación', 'Rendimiento del vehículo', 'Configuración del coche',
+    'Categoría del vehículo', 'Reglas y banderas', 'Fantasma', 'Daños monoplaza',
+    'Frecuencia de los daños', 'Vuelta de formación', 'Tipo de superficie', 'Colisiones',
+    'Coche de seguridad', 'Combustible bajo', 'Normativa del parc fermé',
+    'Severidad al saltarse curvas', 'Temperatura neumáticos'
+  ].map((setting, id) => ({ id, setting, settingValue: '' }));
 
   protected configurations: Signal<Configuration[]> = toSignal(
     this.cache.refreshOnPublish(() => this.configurationApiService.getAllConfigurations(environment.seasonActual.number))

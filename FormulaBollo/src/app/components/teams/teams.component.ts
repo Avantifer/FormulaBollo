@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { SkeletonModule } from 'primeng/skeleton';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Season } from '../../../shared/models/season';
@@ -9,7 +10,7 @@ import { TeamsRankingComponent } from './teams-ranking/teams-ranking.component';
 @Component({
   selector: 'app-teams',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SelectSeasonsComponent, TeamsFiltersComponent, TeamsRankingComponent],
+  imports: [SkeletonModule, SelectSeasonsComponent, TeamsFiltersComponent, TeamsRankingComponent],
   templateUrl: './teams.component.html'
 })
 export class TeamsComponent {
@@ -21,6 +22,7 @@ export class TeamsComponent {
   protected readonly initialSeasonNumber = Number.isSafeInteger(this.requestedSeason) && this.requestedSeason > 0
     ? this.requestedSeason : environment.seasonActual.number;
   protected readonly initialTeams = signal(this.initialParams.get('teams')?.split(',').filter(Boolean) ?? []);
+  protected readonly seasonSelector = viewChild(SelectSeasonsComponent);
   protected readonly seasonReady = signal(false);
   protected readonly selectedTeams = signal<string[]>([]);
   protected readonly season = signal<Season>(environment.seasonActual);
