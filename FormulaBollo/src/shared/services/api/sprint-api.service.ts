@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpResponse } from "@angular/common/http";
 import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
-import { Observable } from "rxjs";
+import { finalize, Observable } from "rxjs";
 import { environment } from "../../../environments/environment";
 import { BaseApiService } from "../baseApiService.service";
 import { CacheService } from "../cache.service";
@@ -30,20 +30,18 @@ export class SprintApiService {
   }
 
   saveSprints(sprints: Sprint[], version: string): Observable<HttpResponse<string>> {
-    this.cacheService.clearCache();
-    
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
       Accept: "text/plain",
       'X-Results-Version': version,
     });
     
-    return this.httpClient.put(`${environment.apiUrl}${this.endpoint}/save`, sprints, { headers, context: withSession(), responseType: 'text', observe: 'response' });
+    return this.httpClient.put(`${environment.apiUrl}${this.endpoint}/save`, sprints, { headers, context: withSession(), responseType: 'text', observe: 'response' }).pipe(
+      finalize(() => this.cacheService.clearCache()),
+    );
   }
 
   deleteSprintsFromRace(raceId: number): Observable<string> {
-    this.cacheService.clearCache();
-
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
       "Accept": "text/plain",
@@ -52,6 +50,6 @@ export class SprintApiService {
     const params = this.baseApiService.createParams({ raceId });
 
     return this.httpClient.delete<string>(`${environment.apiUrl}${this.endpoint}/delete`, { headers, params, context: withSession(), responseType: "text" as "json"}
-    );
+    ).pipe(finalize(() => this.cacheService.clearCache()));
   }
 }

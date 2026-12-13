@@ -92,6 +92,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   readonly visible: WritableSignal<boolean> = signal(false);
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
+  readonly isDeleting = signal(false);
   private readonly loadedRaceId = signal<number | undefined>(undefined);
   readonly canSave = computed(() => {
     const loadedRaceId = this.loadedRaceId();
@@ -100,6 +101,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   });
 
   private readonly destroy$: Subject<void> = new Subject<void>();
+  private destroyed = false;
   private readonly raceChanges$ = new Subject<{ raceId: number; sprint: boolean }>();
   private baseline = this.snapshot();
 
@@ -193,6 +195,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -231,12 +234,12 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
     });
   }
 
-  private loadRace(newRace: Race): void {
+  private loadRace(newRace: Race, date: RaceDate = newRace.dateStart): void {
     ++this.raceGeneration;
     this.selectedSprint = this.isSprint;
     this.resultsVersion = '';
     this.reloadMessage.set('');
-    this.resetValuesRaceChange(newRace);
+    this.resetValuesRaceChange(newRace, date);
     this.results.set([]);
     this.sprints.set([]);
     this.loadedRaceId.set(undefined);
@@ -248,11 +251,11 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
     this.isSprint = !!this.router.url.includes("sprint");
   }
 
-  private resetValuesRaceChange(newRace: Race): void {
+  private resetValuesRaceChange(newRace: Race, date: RaceDate): void {
     if (this.raceSelected && this.raceSelected.id !== newRace.id) this.submitted.set(false);
     this.raceSelected = { ...newRace };
-    this.pickerDate = new Date(newRace.dateStart);
-    this.raceDateToSave = newRace.dateStart;
+    this.pickerDate = new Date(date);
+    this.raceDateToSave = date;
     this.fastlapDriver.set(undefined);
     this.poleDriver.set(undefined);
     this.driversSelected = new Array(20).fill(null);
@@ -307,8 +310,9 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
 
     this.isSaving.set(true);
     defer(save).pipe(
-      takeUntil(this.destroy$),
       tap(response => {
+        this.messageInfoService.showSuccess(response.body ?? '');
+        if (this.destroyed) return;
         if (!sprint) {
           this.raceSelector()?.races.update(races => races.map(option =>
             option.id === race.id ? { ...option, dateStart } : option));
@@ -321,18 +325,18 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
           this.baseline = submittedValues;
           this.resultsVersion = response.headers.get('X-Results-Version') ?? '';
           this.reloadMessage.set('');
+          if (this.snapshot() === submittedValues) this.loadRace(this.raceSelected, this.raceDateToSave);
         }
-        this.messageInfoService.showSuccess(response.body ?? '');
       }),
       catchError(error => {
-        if (error.status === 409 && race.id === this.raceSelected?.id && sprint === this.isSprint) {
+        if (!this.destroyed && error.status === 409 && race.id === this.raceSelected?.id && sprint === this.isSprint) {
           this.reloadMessage.set(typeof error.error === 'string' ? error.error : 'Recarga los datos de la carrera antes de guardar.');
         }
         this.messageInfoService.showError(error, error);
         console.error(error);
         return EMPTY;
       }),
-      finalize(() => this.isSaving.set(false)),
+      finalize(() => { if (!this.destroyed) this.isSaving.set(false); }),
     ).subscribe();
   }
 
@@ -401,34 +405,24 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   }
 
   deleteResults(): void {
+    if (this.isDeleting() || !this.raceSelected) return;
     const raceId = this.raceSelected!.id;
     const sprint = this.isSprint;
-    if (this.isSprint) {
-      this.sprintApiService.deleteSprintsFromRace(raceId).pipe(
-        takeUntil(this.destroy$),
-        catchError((error) => {
-          this.messageInfoService.showError(error, error);
-          console.error(error);
-          return EMPTY;
-        })
-      ).subscribe((success: string) => {
-        this.messageInfoService.showSuccess(success);
-        this.visible.set(false);
-        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.loadRace(this.raceSelected);
-      });
-    } else {
-      this.resultApiService.deleteResultsFromRace(raceId).pipe(
-        takeUntil(this.destroy$),
-        catchError((error) => {
-          this.messageInfoService.showError(error, error);
-          console.error(error);
-          return EMPTY;
-        })
-      ).subscribe((success: string) => {
-        this.messageInfoService.showSuccess(success);
-        this.visible.set(false);
-        if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.loadRace(this.raceSelected);
-      });
-    }
+    this.isDeleting.set(true);
+    defer(() => sprint
+      ? this.sprintApiService.deleteSprintsFromRace(raceId)
+      : this.resultApiService.deleteResultsFromRace(raceId)).pipe(
+      catchError(error => {
+        this.messageInfoService.showError(error, error);
+        console.error(error);
+        return EMPTY;
+      }),
+      finalize(() => { if (!this.destroyed) this.isDeleting.set(false); }),
+    ).subscribe(success => {
+      this.messageInfoService.showSuccess(success);
+      if (this.destroyed) return;
+      this.visible.set(false);
+      if (raceId === this.raceSelected?.id && sprint === this.isSprint) this.loadRace(this.raceSelected);
+    });
   }
 }

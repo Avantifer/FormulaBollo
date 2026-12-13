@@ -5,7 +5,7 @@ import { BaseApiService } from "../baseApiService.service";
 import { Race } from "../../models/race";
 import { Result } from "../../models/result";
 import { environment } from "../../../environments/environment";
-import { Observable } from "rxjs";
+import { finalize, Observable } from "rxjs";
 import { CacheService } from "../cache.service";
 
 @Injectable({
@@ -40,13 +40,13 @@ export class RaceApiService {
   }
 
   closeRace(race: Race, results: Result[], version: string): Observable<HttpResponse<string>> {
-    this.cacheService.clearCache();
-
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
       Accept: "text/plain",
       'X-Results-Version': version,
     });
-    return this.httpClient.put(`${environment.apiUrl}${this.endpoint}/close`, { race, results }, { headers, context: withSession(), responseType: 'text', observe: 'response' });
+    return this.httpClient.put(`${environment.apiUrl}${this.endpoint}/close`, { race, results }, { headers, context: withSession(), responseType: 'text', observe: 'response' }).pipe(
+      finalize(() => this.cacheService.clearCache()),
+    );
   }
 }

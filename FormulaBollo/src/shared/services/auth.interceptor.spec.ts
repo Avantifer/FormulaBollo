@@ -269,8 +269,8 @@ describe('Authenticated errors and guards', () => {
   it('uses session validation in both guards and redirects admins to the real login route', () => {
     localStorage.setItem('auth', 'broken');
     const router = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    expect(TestBed.runInInjectionContext(() => adminGuard({} as any, {} as any))).toBeFalse();
-    expect(router).toHaveBeenCalledWith(['/fantasy/login']);
+    expect(TestBed.runInInjectionContext(() => adminGuard({} as any, { url: '/admin/results' } as any))).toBeFalse();
+    expect(router).toHaveBeenCalledWith(['/fantasy/login'], { queryParams: { returnUrl: '/admin/results' } });
     expect(TestBed.runInInjectionContext(() => loginGuard({} as any, {} as any))).toBeTrue();
     expect(TestBed.inject(AuthJWTService).isUserLogged).toBeFalse();
   });

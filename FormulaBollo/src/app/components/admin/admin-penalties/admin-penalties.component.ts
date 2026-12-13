@@ -81,6 +81,7 @@ export class AdminPenaltiesComponent implements OnDestroy {
   private readonly tableReload$ = new Subject<void>();
 
   private readonly destroy$: Subject<void> = new Subject<void>();
+  private destroyed = false;
   private readonly selectionChanges$ = new Subject<PenaltySelection | undefined>();
 
   constructor() {
@@ -132,6 +133,7 @@ export class AdminPenaltiesComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.destroy$.next();
     this.destroy$.complete();
     this.selectionChanges$.complete();
@@ -194,7 +196,7 @@ export class AdminPenaltiesComponent implements OnDestroy {
     this.penaltiesToSave = [];
 
     cleanPenalties.forEach((reason: string) => {
-      const penalty: Penalty = new Penalty(0, this.raceSelected!, this.driverSelected!, reason, this.penaltySeveritySelected!, this.actualSeason);
+      const penalty: Penalty = new Penalty(0, this.raceSelected!, this.driverSelected!, reason, this.penaltySeveritySelected!, this.raceSelected?.season ?? this.actualSeason);
       this.penaltiesToSave.push(penalty);
     });
   }
@@ -247,25 +249,30 @@ export class AdminPenaltiesComponent implements OnDestroy {
     const selection = this.loadedSelection();
     const savedCount = this.penaltiesToSave.length;
     const submittedText = this.penaltiesToShow();
+    let saved = false;
     this.isSaving.set(true);
     defer(() => this.penaltyApiService.savePenalties(
       this.penaltiesToSave, this.driverSelected!.id, this.raceSelected!.id, this.penaltySeveritySelected!.id,
     )).pipe(
-      takeUntil(this.destroy$),
       catchError((error) => {
         this.messageInfoService.showError(error, error);
         console.error(error);
         return EMPTY;
       }),
-      finalize(() => this.isSaving.set(false)),
+      finalize(() => {
+        if (this.destroyed) return;
+        this.isSaving.set(false);
+        if (saved) this.reloadPenaltiesTable();
+      }),
     ).subscribe((success: string) => {
+      saved = true;
+      this.messageInfoService.showSuccess(success);
+      if (this.destroyed) return;
       if (this.loadedSelection() === selection) {
         this.baselineText = submittedText;
         this.loadedPenaltyCount.set(savedCount);
         this.deleteConfirmationVisible.set(false);
       }
-      this.messageInfoService.showSuccess(success);
-      this.reloadPenaltiesTable();
     });
   }
 }
