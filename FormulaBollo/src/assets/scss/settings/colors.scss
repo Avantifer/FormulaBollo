@@ -1,12 +1,32 @@
-$colorMercedes: rgb(108, 211, 191);
-$colorRedBull: rgb(54, 113, 198);
-$colorFerrari: rgb(249, 21, 54);
-$colorMcLaren: rgb(245, 128, 32);
-$colorAlpine: rgb(34, 147, 209);
-$colorAlphaTauri: rgb(94, 143, 170);
-$colorAston: rgb(53, 140, 117);
-$colorAlfa: rgb(201, 45, 75);
-$colorHaas: rgb(182, 186, 189);
-$colorWilliams: rgb(55, 190, 221);
-$colorKickSauber: rgb(82, 226, 82);
-$colorRB: rgb(102, 146, 255);
+@use "sass:map";
+
+// Order matches the original brand rules, including multi-team class collisions.
+$teams: (
+  "Red_Bull": #3671c6,
+  "AlphaTauri": #5e8faa,
+  "Ferrari": #f91536,
+  "Mercedes": #6cd3bf,
+  "Aston_Martin": #358c75,
+  "Williams": #37bedd,
+  "Haas": #b6babd,
+  "McLaren": #f58020,
+  "Alfa_Romeo": #c92d4b,
+  "Alpine": #2293d1,
+  "Kick_Sauber": #52e252,
+  "RB": #6692ff
+);
+$team-aliases: ("Alfa_Romeo_Racing": "Alfa_Romeo");
+
+@function team-color($team) {
+  @if map.has-key($team-aliases, $team) {
+    $team: map.get($team-aliases, $team);
+  }
+  @return map.get($teams, $team);
+}
+
+:root {
+  --team-names: #{map.keys($teams)};
+  @each $team, $brand in $teams {
+    --team-#{$team}: #{$brand};
+  }
+}

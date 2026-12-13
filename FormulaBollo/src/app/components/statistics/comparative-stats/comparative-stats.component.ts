@@ -1,3 +1,4 @@
+import { readCssToken } from '../../../../shared/helpers/css-token';
 import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnChanges, signal, SimpleChanges } from '@angular/core';
@@ -51,9 +52,7 @@ export class ComparativeStatsComponent implements OnChanges {
   protected readonly metricLabel = comparisonMetricLabel;
   protected readonly palette = computed<ComparisonPalette>(() => {
     this.theme.isDarkTheme();
-    const styles = getComputedStyle(document.documentElement);
-    const token = (name: string) => styles.getPropertyValue('--' + name).trim();
-    return { ink: token('ink'), soft: token('ink-soft'), rule: token('rule'), panel: token('panel'), flat: token('sector-flat') };
+    return { ink: readCssToken('ink'), soft: readCssToken('ink-soft'), rule: readCssToken('rule'), panel: readCssToken('panel'), flat: readCssToken('sector-flat') };
   });
   protected readonly source = computed(() => {
     const data = this.overview();

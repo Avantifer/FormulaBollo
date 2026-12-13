@@ -1,4 +1,5 @@
-import { colorsMappings, teamMarkColors } from './app/constants';
+import { teamMarkColors } from './app/constants';
+import { chartTeamColors } from './testing/team-colors.fixture';
 import { buildRecordsChart } from './app/components/statistics/records/records.charts';
 import { recordsFixture } from './app/components/statistics/statistics.fixture';
 
@@ -60,7 +61,7 @@ describe('Design tokens', () => {
         document.documentElement.classList.toggle('dark', mode === 'dark');
       });
 
-      for (const [team, brand] of Object.entries(colorsMappings)) {
+      for (const [team, brand] of Object.entries(chartTeamColors)) {
         it(`paints accessible ${team} panel marks and preserves its header brand`, () => {
           const name = team.replaceAll(' ', '_');
           const host = document.createElement('div');

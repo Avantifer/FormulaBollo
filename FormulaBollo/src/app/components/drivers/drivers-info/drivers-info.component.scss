@@ -9,14 +9,14 @@
 .driver-hero, .loading-hero { min-height: 16rem; }
 .hero-identity { padding: 1.25rem; }
 .driver-name { font-size: clamp(2rem, 7vw, 4.5rem); line-height: 1; overflow-wrap: anywhere; }
-.team-badge { background: #E9ECEF; padding: 4px; border: 1px solid var(--rule); }
+.team-badge { background: var(--logo-background); padding: 4px; border: 1px solid var(--rule); }
 .team-link { color: inherit; max-width: 100%; overflow-wrap: anywhere; }
 .team-link:hover, .team-link:focus { text-decoration: underline; text-underline-offset: 3px; }
 .team-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .driver-title, .driver-name { min-width: 0; max-width: 100%; }
 .hero-number { right: 25%; bottom: -0.1em; font-size: 12rem; }
 .hero-photo { width: 48%; height: 55%; }
-.hero-photo.default-driver-photo { height: auto; aspect-ratio: 1; border-radius: 50%; background: #E9ECEF; }
+.hero-photo.default-driver-photo { height: auto; aspect-ratio: 1; border-radius: 50%; background: var(--logo-background); }
 
 .stat { border-right: 1px solid var(--rule); }
 .stat dt { overflow-wrap: anywhere; }

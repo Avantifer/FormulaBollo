@@ -1,7 +1,5 @@
-:host ::ng-deep {
-  canvas {
-    min-height: 300px;
-  }
+:host ::ng-deep canvas {
+  min-height: 300px;
 }
 
 :host button:not(:disabled),

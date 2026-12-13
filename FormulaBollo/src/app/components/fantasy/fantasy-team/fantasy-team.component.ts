@@ -1,3 +1,4 @@
+import { readCssToken } from '../../../../shared/helpers/css-token';
 import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, Injector, OnDestroy, signal, Signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -605,7 +606,7 @@ export class FantasyTeamComponent implements OnDestroy {
     this.chart.set({ item, tab: 'points', loading: true, points: null, prices: null, best: 0, average: 0, start: 0, max: 0 });
     const points$: Observable<SeriesEntry[]> = isDriver(item) ? this.fantasyApiService.getDriverPoints(item.driver.id) : this.fantasyApiService.getTeamPoints(item.team.id);
     const prices$: Observable<SeriesEntry[]> = isDriver(item) ? this.fantasyApiService.getDriverPrices(item.driver.id) : this.fantasyApiService.getTeamPrices(item.team.id);
-    const color = teamMarkColors(this.themeService.isDarkTheme())[this.teamNameOf(item)] || '#888888';
+    const color = teamMarkColors(this.themeService.isDarkTheme())[this.teamNameOf(item)] || readCssToken('chart-neutral');
     const build = (entries: SeriesEntry[], value: (entry: SeriesEntry) => number): ChartData<'line'> => ({
       labels: entries.map(entry => entry.race.name),
       datasets: [{

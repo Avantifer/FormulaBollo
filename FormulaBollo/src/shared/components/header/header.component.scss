@@ -1,3 +1,5 @@
+@use "../../../assets/scss/settings/palette";
+
 :host {
   display: block;
 }
@@ -5,12 +7,12 @@
 .bolloHeader {
   --header-accent: var(--accent);
   // La cabecera es oscura en ambos temas; el texto activo necesita estos tonos claros.
-  --header-accent-text: #FF5D52;
+  --header-accent-text: #{palette.dark-color(accent-text)};
 }
 
 .fantasyHeader {
   --header-accent: var(--fantasy);
-  --header-accent-text: #6EA0FF;
+  --header-accent-text: #{palette.dark-color(fantasy-text)};
 }
 
 header {

@@ -1,3 +1,4 @@
+@use "assets/scss/settings/palette";
 @use "sass:meta";
 @use "primeicons/primeicons.css";
 @use "assets/scss/customSCSS.scss";
@@ -19,12 +20,18 @@
 }
 
 :root:has(header.fantasyHeader) { --focus: var(--fantasy-text); }
-:root:has(header.fantasyHeader) :is(header, footer, .zone-dark, .welcome, .bg-pit) { --focus: #6EA0FF; }
+:root:has(header.fantasyHeader) :is(header, footer, .zone-dark, .welcome, .bg-pit) { --focus: #{palette.dark-color(fantasy-text)}; }
 
 @plugin 'tailwindcss-primeui';
 @layer tailwind, primeng;
 
 @layer tailwind {
+  // Register Tailwind's existing order before emitting shared utilities. Keeping
+  // these before the generated utilities preserves local spacing/side overrides.
+  @layer theme, base, components, utilities;
+  @layer utilities {
+    @include meta.load-css("assets/scss/objects/fantasyAuth");
+  }
   @include meta.load-css("tailwindcss");
 }
 
@@ -51,6 +58,8 @@
 :root {
   --bottom-nav-height: 60px;
   --bottom-nav-offset: calc(8px + env(safe-area-inset-bottom, 0px));
+  --logo-background: #E9ECEF;
+  --chart-neutral: #888888;
   --canvas: #EEF0F2;
   --panel: #FFFFFF;
   --panel-alt: #F6F7F8;
@@ -83,29 +92,7 @@
 }
 
 .dark {
-  --canvas: #0E1013;
-  --panel: #1D2127;
-  --panel-alt: #14171B;
-  --rule: #2F353D;
-  --ink: #F6F7F8;
-  --ink-soft: #C3C8CF;
-  --pit: #08090B;
-  --on-pit: #FFFFFF;
-  --accent: #E10600;
-  --on-accent: #FFFFFF;
-  --accent-text: #FF5D52;
-  --fantasy: #2563EB;
-  --on-fantasy: #FFFFFF;
-  --podium-1: #D8BE7F;
-  --podium-2: #B8C2CF;
-  --podium-3: #D5AB91;
-  --fantasy-text: #6EA0FF;
-  --sector-up: #4ADE80;
-  --sector-down: #FF5D52;
-  --sector-best: #C084FC;
-  --sector-flat: #8E96A1;
-  --warn: #FBBF24;
-  --focus: #FF5D52;
+  @include palette.dark();
 }
 
 :root:not(.dark) img.team-badge,
@@ -113,6 +100,7 @@
   filter: drop-shadow(1px 0 0 var(--ink-soft)) drop-shadow(-1px 0 0 var(--ink-soft)) drop-shadow(0 1px 0 var(--ink-soft)) drop-shadow(0 -1px 0 var(--ink-soft));
 }
 @theme inline {
+  --color-logo-background: var(--logo-background);
   --color-canvas: var(--canvas);
   --color-panel: var(--panel);
   --color-panel-alt: var(--panel-alt);

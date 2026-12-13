@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from '../shared/helpers/reduced-motion';
+import { readCssToken } from '../shared/helpers/css-token';
 
 // Errors
 export const ERROR_TEAM_FETCH: string = "No se pudo obtener los equipos correctamente";
@@ -24,29 +25,25 @@ export const WARNING_ELECTION_NOT_COMPLETED: string = "Tienes que rellenar tu eq
 export const WARNING_FANTASY_SAVE_LATE: string = "Demasiado tarde para guardar el equipo, el plazo son 12 horas antes de la carrera";
 
 // CHARTS
-export const colorsMappings: { [key: string]: string } = {
-  "Mercedes": "#6cd3bf",
-  "Red Bull": "#3671c6",
-  "Ferrari": "#f91536",
-  "McLaren": "#f58020",
-  "Alpine": "#2293d1",
-  "AlphaTauri": "#5e8faa",
-  "Aston Martin": "#358c75",
-  "Alfa Romeo": "#c92d4b",
-  "Haas": "#b6babd",
-  "Williams": "#37bedd",
-  "RB": "#6692ff",
-  "Kick Sauber": "#52e252"
-};
+export function colorsMappings(): { [key: string]: string } {
+  const styles = getComputedStyle(document.documentElement);
+  const brands: { [key: string]: string } = Object.create(null);
+  for (const team of readCssToken('team-names', styles).split(',').map(name => name.trim()).filter(Boolean)) {
+    brands[team.replaceAll('_', ' ')] = readCssToken('team-' + team, styles);
+  }
+  return brands;
+}
 
 // Match the 60% brand / 40% black panel marks in teamsColors.scss.
-const lightTeamMarkColors = Object.fromEntries(Object.entries(colorsMappings).map(([team, color]) => [
-  team, '#' + [1, 3, 5].map(offset => Math.round(parseInt(color.slice(offset, offset + 2), 16) * 0.6)
-    .toString(16).padStart(2, '0')).join('')
-]));
-
 export function teamMarkColors(isDarkMode: boolean): { [key: string]: string } {
-  return isDarkMode ? colorsMappings : lightTeamMarkColors;
+  const brands = colorsMappings();
+  if (!isDarkMode) {
+    for (const [team, color] of Object.entries(brands)) {
+      brands[team] = '#' + [1, 3, 5].map(offset => Math.round(parseInt(color.slice(offset, offset + 2), 16) * 0.6)
+        .toString(16).padStart(2, '0')).join('');
+    }
+  }
+  return brands;
 }
 
 const CHART_LABEL_COLORS = { light: '#4A525C', dark: '#C3C8CF' };

@@ -40,6 +40,7 @@ describe('Fantasy auth responsive layout', () => {
             fixture.componentInstance.step.set(state);
             fixture.componentInstance.sentEmail.set('un.correo.muy.largo.para.comprobar.el.panel@subdominio.ejemplo.com');
             fixture.componentInstance.remaining.set(state === 'sent' ? 60 : 0);
+            fixture.componentInstance.recoveryError.set(state === 'sent');
           }
           fixture.detectChanges(); await fixture.whenStable();
           for (const dark of [false, true]) {
@@ -63,6 +64,11 @@ describe('Fantasy auth responsive layout', () => {
                   expect(rect.height).withContext(context + '/target/' + target.textContent).toBeGreaterThanOrEqual(44);
                 }
                 const view = frame.contentWindow!;
+                if (state === 'sent') {
+                  const error = doc.querySelector('.auth-field-error')!;
+                  expect(view.getComputedStyle(error).marginTop).withContext(context + '/resend error spacing').toBe('8px');
+                  expect(view.getComputedStyle(error).marginBottom).withContext(context + '/resend error spacing').toBe('16px');
+                }
                 const canvas = view.getComputedStyle(doc.querySelector('.auth-layout')!).backgroundColor;
                 for (const selector of ['.auth-heading h1', '.auth-heading > p', '.auth-link']) {
                   for (const element of Array.from(doc.querySelectorAll(selector))) {

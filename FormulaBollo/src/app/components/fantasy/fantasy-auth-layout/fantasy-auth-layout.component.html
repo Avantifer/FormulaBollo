@@ -7,9 +7,9 @@
 		<section class="mb-8 mt-8 hidden md:block" aria-labelledby="auth-how">
 			<h3 id="auth-how" class="font-display text-sm font-semibold uppercase tracking-wider text-ink-soft">Así se juega</h3>
 			<ol class="mt-4 grid gap-3 text-[13px]">
-				<li class="flex items-center gap-4"><span class="step grid h-8 w-8 shrink-0 place-items-center rounded-row border border-rule font-display text-lg font-semibold">01</span><p>Elige <strong>3 pilotos y 2 escuderías</strong></p></li>
-				<li class="flex items-center gap-4"><span class="step grid h-8 w-8 shrink-0 place-items-center rounded-row border border-rule font-display text-lg font-semibold">02</span><p>Mantente bajo <strong>80 millones</strong></p></li>
-				<li class="flex items-center gap-4"><span class="step grid h-8 w-8 shrink-0 place-items-center rounded-row border border-rule font-display text-lg font-semibold">03</span><p>Suma los <strong>puntos reales de cada carrera</strong></p></li>
+				<li class="flex items-center gap-4"><span class="step auth-step">01</span><p>Elige <strong>3 pilotos y 2 escuderías</strong></p></li>
+				<li class="flex items-center gap-4"><span class="step auth-step">02</span><p>Mantente bajo <strong>80 millones</strong></p></li>
+				<li class="flex items-center gap-4"><span class="step auth-step">03</span><p>Suma los <strong>puntos reales de cada carrera</strong></p></li>
 			</ol>
 		</section>
 		@if (podiumError()) {
@@ -17,7 +17,7 @@
 		}
 		@if (podium().length) {
 			<section class="podium mt-auto hidden overflow-hidden rounded-panel border border-rule bg-panel-alt md:block" aria-labelledby="auth-podium">
-				<h3 id="auth-podium" class="px-[18px] py-4 font-display text-xl font-semibold uppercase">Podio · Temporada {{ season()?.data?.season }}</h3>
+				<h3 id="auth-podium" class="px-[18px] py-4 auth-section-title">Podio · Temporada {{ season()?.data?.season }}</h3>
 				<ol>
 					@for (row of podium(); track row.userId; let i = $index) {
 						<li class="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 border-t border-rule px-[18px] py-2.5">

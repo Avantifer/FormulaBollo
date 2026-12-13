@@ -1,3 +1,4 @@
+import { readCssToken } from '../../../../shared/helpers/css-token';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnChanges, signal, SimpleChanges } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -44,9 +45,7 @@ export class EvolutionStatsComponent implements OnChanges {
   });
   protected readonly palette = computed<EvolutionPalette>(() => {
     this.theme.isDarkTheme();
-    const styles = getComputedStyle(document.documentElement);
-    const token = (name: string) => styles.getPropertyValue('--' + name).trim();
-    return { ink: token('ink'), soft: token('ink-soft'), rule: token('rule'), panel: token('panel') };
+    return { ink: readCssToken('ink'), soft: readCssToken('ink-soft'), rule: readCssToken('rule'), panel: readCssToken('panel') };
   });
   protected readonly series = computed(() => this.source()?.series.map(entry => {
     const entity = 'driver' in entry ? entry.driver : entry.team;
