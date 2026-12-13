@@ -1,6 +1,6 @@
 import { CacheApiService } from './../shared/services/api/cache-api.service';
 import { CacheService } from './../shared/services/cache.service';
-import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, OnDestroy, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, afterNextRender, Component, ElementRef, inject, Injector, OnInit, OnDestroy, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { HeaderComponent } from "../shared/components/header/header.component";
 import { ToastModule } from 'primeng/toast';
@@ -9,6 +9,7 @@ import { catchError, EMPTY, filter, fromEvent, merge, of, Subscription, switchMa
 import { FooterComponent } from "../shared/components/footer/footer.component";
 import { SeasonBootstrapService } from '../shared/services/season-bootstrap.service';
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',

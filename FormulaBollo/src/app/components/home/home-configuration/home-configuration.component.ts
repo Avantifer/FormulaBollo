@@ -1,5 +1,5 @@
 import { CacheService } from '../../../../shared/services/cache.service';
-import { Component, inject, signal, Signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, Signal } from '@angular/core';
 import { ConfigurationApiService } from '../../../../shared/services/api/configuration-api.service';
 import { Configuration } from '../../../../shared/models/configuration';
 import { catchError, tap } from 'rxjs';
@@ -12,6 +12,7 @@ import { UtilsService } from '../../../../shared/services/utils.service';
 
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-home-configuration',
   imports: [
     SkeletonModule

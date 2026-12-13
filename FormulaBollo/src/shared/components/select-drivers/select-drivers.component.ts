@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, EventEmitter, inject, Input, input, InputSignal, Output, signal, WritableSignal, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, EventEmitter, inject, Input, input, InputSignal, Output, signal, WritableSignal, OnInit } from '@angular/core';
 import { DriverApiService } from '../../services/api/driver-api.service';
 import { MessageInfoService } from '../../services/toastInfo.service';
 import { Driver } from '../../models/driver';
@@ -11,6 +11,7 @@ import { ERROR_DRIVER_FETCH } from '../../../app/constants';
 import { SpaceToUnderscorePipe } from '../../pipes/spaceToUnderscore.pipe';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'select-drivers',
   imports: [
     CommonModule,
@@ -55,7 +56,12 @@ export class SelectDriversComponent implements OnInit {
   });
 
 
+  protected readonly selectedDriver = signal<Driver | null>(null);
   constructor() {
+    // Model writes with emitEvent: false still update the selection rendered by OnPush.
+    (this.driversForm.get('driver') as FormControl<Driver | null>)
+      .registerOnChange((value: Driver | null) => this.selectedDriver.set(value));
+
     effect(() => {
       const currentSeason = this.season();
 
@@ -74,6 +80,7 @@ export class SelectDriversComponent implements OnInit {
   changeDriverListener(): void {
     this.driversForm.get('driver')?.valueChanges
       .subscribe((newDriver) => {
+        this.selectedDriver.set(newDriver);
         this.driverChanged.emit(newDriver);
       });
   }

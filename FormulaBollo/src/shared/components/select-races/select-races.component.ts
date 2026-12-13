@@ -1,6 +1,6 @@
 import { CacheService } from '../../services/cache.service';
 import { UtilsService } from './../../services/utils.service';
-import { Component, EventEmitter, inject, input, Output, InputSignal, effect, Input, signal, WritableSignal, untracked, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, input, Output, InputSignal, effect, Input, signal, WritableSignal, untracked, OnInit, OnDestroy } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { Race } from '../../models/race';
@@ -12,6 +12,7 @@ import { environment } from '../../../environments/environment';
 import { catchError, Subscription } from 'rxjs';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'select-races',
     imports: [ReactiveFormsModule, SelectModule],
     templateUrl: './select-races.component.html'
@@ -44,7 +45,12 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
     race: new FormControl()
   });
 
+  protected readonly selectedRace = signal<Race | null>(null);
   constructor() {
+    // Model writes with emitEvent: false still update the selection rendered by OnPush.
+    (this.racesForm.get('race') as FormControl<Race | null>)
+      .registerOnChange((value: Race | null) => this.selectedRace.set(value));
+
     effect(onCleanup => {
       onCleanup(() => this.loadSubscription?.unsubscribe());
       const currentSeason = this.season();
@@ -71,6 +77,7 @@ export class SelectRacesComponent implements OnInit, OnDestroy {
   changeRaceListener(): void {
     this.selectionSubscription = this.racesForm.get('race')?.valueChanges
       .subscribe((newRace) => {
+        this.selectedRace.set(newRace);
         this.raceChanged.emit(newRace);
       });
   }

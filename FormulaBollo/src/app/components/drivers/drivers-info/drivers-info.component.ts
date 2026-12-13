@@ -1,7 +1,7 @@
 import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { normalizeRouteName, UtilsService } from '../../../../shared/services/utils.service';
-import { Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { SelectSeasonsComponent } from "../../../../shared/components/select-seasons/select-seasons.component";
 import { Season } from '../../../../shared/models/season';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -21,6 +21,7 @@ import { driverPosition, isVacantDriver } from '../drivers-ranking/drivers-ranki
 
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-drivers-info',
   imports: [
     ImageVariantsDirective,
@@ -42,8 +43,12 @@ export class DriversInfoComponent implements OnInit, OnDestroy {
   private readonly resultApiService = inject(ResultApiService);
   protected readonly router: Router = inject(Router);
 
-  protected driverName: string = normalizeRouteName(this.activatedRoute.snapshot.paramMap.get("name")!);
-  protected initialSeasonNumber?: number;
+  private readonly routeDriverName = signal(normalizeRouteName(this.activatedRoute.snapshot.paramMap.get("name")!));
+  protected get driverName(): string { return this.routeDriverName(); }
+  protected set driverName(name: string) { this.routeDriverName.set(name); }
+  private readonly routeSeasonNumber = signal<number | undefined>(undefined);
+  protected get initialSeasonNumber(): number | undefined { return this.routeSeasonNumber(); }
+  protected set initialSeasonNumber(number: number | undefined) { this.routeSeasonNumber.set(number); }
   protected readonly selectedSeasonNumber = signal(0);
   protected readonly loadError = signal<string | null>(null);
   protected readonly photoFailed = signal(false);

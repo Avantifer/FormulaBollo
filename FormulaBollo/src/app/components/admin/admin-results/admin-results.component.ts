@@ -1,4 +1,5 @@
 import { Position } from './../../../../shared/models/position';
+import { buildResultRows, loadResultSelections, validateResultDrivers } from './admin-results.helpers';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, HostListener, inject, signal, viewChild, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { UnsavedChangesDialogComponent } from '../../../../shared/components/unsaved-changes-dialog/unsaved-changes-dialog.component';
 import { SelectRacesComponent } from '../../../../shared/components/select-races/select-races.component';
@@ -81,7 +82,7 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   readonly sprints: WritableSignal<Sprint[]> = signal<Sprint[]>([]);
   driversSelected: (Driver | null)[] = new Array(20).fill(null);
   retiredDrivers: (Driver | null)[] = [];
-  private readonly positions = new Map<number, Position>();
+  private positions = new Map<number, Position>();
   private isNewRace = true;
   private selectedSprint = false;
 
@@ -127,19 +128,11 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
       this.resultsVersion = response.headers.get('X-Results-Version') ?? '';
       this.reloadMessage.set('');
       // Keep editable selections and positions separate from objects held in the API cache.
-      this.driversSelected = new Array(20).fill(null);
-      this.retiredDrivers = [];
-      this.positions.clear();
-      this.isNewRace = rows.length === 0;
-      for (const row of rows) {
-        if (row.position) {
-          const index = row.position.positionNumber - 1;
-          this.driversSelected[index] = row.driver;
-          this.positions.set(index, { ...row.position });
-        } else {
-          this.retiredDrivers.push(row.driver);
-        }
-      }
+      const selections = loadResultSelections(rows);
+      this.driversSelected = selections.drivers;
+      this.retiredDrivers = selections.retired;
+      this.positions = selections.positions;
+      this.isNewRace = selections.isNewRace;
       if (sprint) {
         this.sprints.set(rows.map(row => new Sprint(
           this.raceSelected!, row.driver, row.position ? { ...row.position } : null,
@@ -356,52 +349,12 @@ export class AdminResultsComponent implements OnInit, OnDestroy {
   }
 
   private validateDrivers(): { valid: boolean; message: string } {
-    const drivers = [...this.driversSelected, ...this.retiredDrivers];
-    if (!drivers.some(driver => driver)) {
-      return {
-        valid: false,
-        message: 'Debes seleccionar al menos un piloto'
-      };
-    }
-
-    const selectedIds = new Set<number>();
-    for (const driver of drivers) {
-      if (driver) {
-        if (selectedIds.has(driver.id)) {
-          return {
-            valid: false,
-            message: `El piloto ${driver.name} está duplicado`
-          };
-        }
-        selectedIds.add(driver.id);
-      }
-    }
-
-    if (!this.isSprint) {
-      for (const [driver, flag] of [[this.poleDriver(), 'pole'], [this.fastlapDriver(), 'vuelta rápida']] as const) {
-        if (driver && !selectedIds.has(driver.id)) {
-          return { valid: false,
-            message: `El piloto con la ${flag} debe estar en la parrilla o en la lista de pilotos que no terminaron` };
-        }
-      }
-    }
-
-    return { valid: true, message: '' };
+    return validateResultDrivers(this.driversSelected, this.retiredDrivers,
+      this.isSprint, this.poleDriver(), this.fastlapDriver());
   }
 
   private buildRowsToSave(): { driver: Driver; position: Position | null }[] {
-    const rows: { driver: Driver; position: Position | null }[] = [];
-    this.driversSelected.forEach((driver, index) => {
-      if (!driver) return;
-      // New grids compact gaps; loaded grids keep their original position ids and numbers.
-      const number = this.isNewRace ? rows.length + 1 : index + 1;
-      const position = this.positions.get(index) ?? new Position(number, number, 0);
-      rows.push({ driver, position: { ...position } });
-    });
-    for (const driver of this.retiredDrivers) {
-      if (driver) rows.push({ driver, position: null });
-    }
-    return rows;
+    return buildResultRows(this.driversSelected, this.retiredDrivers, this.positions, this.isNewRace);
   }
 
   deleteResults(): void {

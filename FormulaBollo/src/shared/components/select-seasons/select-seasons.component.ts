@@ -1,6 +1,6 @@
 import { CacheService } from '../../services/cache.service';
 import { Subscription } from 'rxjs';
-import { Component, EventEmitter, inject, input, Input, Output, SimpleChanges, signal, WritableSignal, OnInit, OnChanges, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, input, Input, Output, SimpleChanges, signal, WritableSignal, OnInit, OnChanges, OnDestroy } from '@angular/core';
 import { Season } from '../../models/season';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
@@ -11,6 +11,7 @@ import { MessageInfoService } from '../../services/toastInfo.service';
 import { ERROR_DRIVER_NAME_NOT_FOUND, ERROR_TEAM_NAME_NOT_FOUND } from '../../../app/constants';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'select-seasons',
     imports: [ReactiveFormsModule, SelectModule],
     templateUrl: './select-seasons.component.html'
@@ -41,9 +42,18 @@ export class SelectSeasonsComponent implements OnInit, OnChanges, OnDestroy {
   private loadSubscription?: Subscription;
   private selectionSubscription?: Subscription;
 
+  protected readonly selectedSeason = signal<Season | null>(environment.seasonActual);
+
+  constructor() {
+    // Model writes with emitEvent: false still update the selection rendered by OnPush.
+    (this.seasonForm.get('season') as FormControl<Season | null>)
+      .registerOnChange((value: Season | null) => this.selectedSeason.set(value));
+  }
+
   ngOnInit(): void {
     this.initialized = true;
     this.selectionSubscription = this.seasonForm.get('season')!.valueChanges.subscribe(season => {
+      this.selectedSeason.set(season);
       if (season) this.seasonChanged.emit(season);
     });
     this.loadSeasons();

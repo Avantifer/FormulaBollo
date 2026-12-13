@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, Signal, WritableSignal, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, Signal, WritableSignal, OnInit } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AuthJWTService } from '../../services/authJWT.service';
@@ -6,6 +6,7 @@ import { prefersReducedMotion } from '../../helpers/reduced-motion';
 import { FANTASY_BUDGET, formatMoney } from '../../../app/components/fantasy/fantasy-team/fantasy-team.helpers';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-footer',
   imports: [RouterModule],
   templateUrl: './footer.component.html',
