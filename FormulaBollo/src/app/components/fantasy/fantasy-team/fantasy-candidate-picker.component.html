@@ -50,7 +50,7 @@
 						<span class="grid place-items-center border-r border-ink-soft bg-panel-alt px-4 text-sm font-bold">Ordenar</span>
 						@for (option of sortOptions; track option.key) {
 							<button type="button" class="flex min-h-11 flex-1 items-center justify-center gap-1 border-r border-ink-soft px-2 text-sm last:border-r-0" [attr.aria-pressed]="sortKey() === option.key" (click)="sortRequested.emit(option.key)"
-								[class]="sortKey() === option.key ? 'bg-fantasy font-bold text-on-fantasy' : 'bg-panel text-ink hover:bg-panel-alt'">{{ option.label }}@if (sortKey() === option.key) { <i class="pi" [class]="descending() ? 'pi-angle-down' : 'pi-angle-up'" aria-hidden="true" style="font-size: 10px"></i> }</button>
+								[class]="sortKey() === option.key ? 'bg-fantasy font-bold text-on-fantasy' : 'bg-panel text-ink hover:bg-panel-alt'">{{ option.label }}@if (sortKey() === option.key) { <i class="pi" [class]="descending() ? 'pi-angle-down' : 'pi-angle-up'" aria-hidden="true" style="font-size: var(--text-xs)"></i> }</button>
 						}
 					</div>
 				</div>

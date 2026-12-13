@@ -469,7 +469,7 @@ describe('HeaderComponent navigation and layout', () => {
                 for (const tab of tabs) {
                   expect(tab.getBoundingClientRect().width).withContext(context).toBeCloseTo((width - 18) / tabs.length, 1);
                   expect(tab.getBoundingClientRect().height).withContext(context).toBe(52);
-                  expect(view.getComputedStyle(tab.querySelector('.pi')!).fontSize).toBe('22px');
+                  expect(view.getComputedStyle(tab.querySelector('.pi')!).fontSize).toBe('20px');
                 }
                 const labels = Array.from(bottom.querySelectorAll<HTMLElement>('.tab-label'));
                 for (const text of labels) {

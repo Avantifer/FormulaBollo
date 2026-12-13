@@ -38,7 +38,7 @@ describe('DriversInfoComponent', () => {
           for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
           doc.body.append(fixture.nativeElement);
           await doc.fonts.ready;
-          const selectors = ['.driver-hero', '.key-stats', '.secondary-stats', '.stat', '.race-timeline', '.race-row', '.race-circuit', '.race-score', '.results-link'];
+          const selectors = ['.driver-hero', '.key-stats', '.secondary-stats', '.stat', '.race-timeline', '.race-row', '.race-circuit', '.race-marks', '.race-score', '.results-link'];
           const measure = (selector: string) => Array.from(doc.querySelectorAll<HTMLElement>(selector)).map(element => {
             const box = element.getBoundingClientRect();
             return [box.top, box.left, box.width, box.height];

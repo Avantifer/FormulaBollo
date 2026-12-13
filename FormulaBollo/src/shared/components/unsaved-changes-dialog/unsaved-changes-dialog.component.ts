@@ -14,7 +14,7 @@ import { DividerModule } from 'primeng/divider';
       <ng-template #header>
         <div class="flex items-center gap-3 mb-4">
           <div class="size-12 shrink-0 rounded-row bg-panel-alt flex items-center justify-center">
-            <i class="pi pi-exclamation-triangle text-sector-down" style="font-size: 22px"></i>
+            <i class="pi pi-exclamation-triangle text-sector-down" style="font-size: var(--text-xl)"></i>
           </div>
           <h3 class="text-lg font-display uppercase text-ink">Cambios sin guardar</h3>
         </div>

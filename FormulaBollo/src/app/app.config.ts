@@ -76,6 +76,9 @@ export const FormulaBolloPreset = definePreset(Aura, {
     }
   },
   components: {
+    badge: { sm: { fontSize: 'var(--text-xs)' } },
+    stepper: { stepNumber: { fontSize: 'var(--text-lg)' } },
+    steps: { itemNumber: { fontSize: 'var(--text-lg)' } },
     select: {
       root: {
         background: 'var(--panel)',

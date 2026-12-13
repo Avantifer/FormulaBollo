@@ -255,7 +255,7 @@ describe('FantasyClasificationComponent', () => {
     expect(before[0].length).toBe(1);
     expect(after[0].length).toBe(1);
     expect(Math.abs(before[0][0] - after[0][0])).withContext('league notes/375').toBeLessThanOrEqual(2);
-    expect(after[1]).withContext('loaded description lines/375').toEqual([20, 40]);
+    expect(after[1]).withContext('loaded description lines/375').toEqual([18, 37]);
     expect(before[1]).withContext('reserved description lines/375').toEqual(after[1]);
   });
 
