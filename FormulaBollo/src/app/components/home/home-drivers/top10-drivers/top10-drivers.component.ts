@@ -9,6 +9,7 @@ import { SpaceToUnderscorePipe } from '../../../../../shared/pipes/spaceToUnders
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-top10-drivers',
+  host: { class: 'block min-w-0' },
   imports: [
     SpaceToUnderscorePipe,
     RouterLink
@@ -19,6 +20,8 @@ export class Top10DriversComponent {
   protected utilsService: UtilsService = inject(UtilsService);
 
   readonly top10: InputSignal<Driver[] | DriverPoints[]> = input<Driver[] | DriverPoints[]>([]);  
+  readonly start = input(3);
+  readonly end = input(10);
   protected displayTop10: DriverPoints[] = [];
 
   constructor() {
@@ -40,7 +43,7 @@ export class Top10DriversComponent {
         positionChange: "SAME",
         positionChangeAmount: 0
       };
-    }).slice(3, 10);
+    }).slice(this.start(), this.end());
   }
 
 }

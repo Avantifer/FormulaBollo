@@ -87,13 +87,23 @@ describe('HomeComponent', () => {
           expect(hero.getBoundingClientRect().toJSON()).withContext(context + '/shell height stays put').toEqual(heroBox);
           const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('app-top3-drivers a'));
           expect(links.length).withContext(context).toBe(3);
-          for (const link of links) {
+          const expectedNames = [
+            'Piloto con un nombre extraordinariamente largo sin desbordar',
+            'Piloto 2',
+            'Piloto 3',
+          ];
+          const expectedPoints = [90, 80, 70];
+          for (const [index, link] of links.entries()) {
             expect(link.getBoundingClientRect().height).withContext(context + '/visible card').toBeGreaterThan(0);
             expect(link.getBoundingClientRect().bottom).withContext(context + '/above dock').toBeLessThanOrEqual(height - 70);
-            for (const selector of ['h3', '.driver-points']) {
-              const text = link.querySelector<HTMLElement>(selector);
-              expect(text).withContext(context + '/' + selector).not.toBeNull();
-              if (!text) continue;
+            const name = link.querySelector<HTMLElement>('.driver-name, .drivers-top10-start > span.truncate');
+            const points = link.querySelector<HTMLElement>('.driver-points, .drivers-top10-end > span.whitespace-nowrap');
+            expect(name).withContext(context + '/driver name').not.toBeNull();
+            expect(points).withContext(context + '/driver points').not.toBeNull();
+            if (!name || !points) continue;
+            expect(name.textContent?.trim()).withContext(context + '/expected driver name').toBe(expectedNames[index]);
+            expect(points.textContent?.trim().toLowerCase()).withContext(context + '/expected driver points').toBe(expectedPoints[index] + ' puntos');
+            for (const text of [name, points]) {
               const box = text.getBoundingClientRect();
               expect(box.width).withContext(context + '/visible text').toBeGreaterThan(0);
               expect(box.bottom).withContext(context + '/visible points and name').toBeLessThanOrEqual(height - 70);

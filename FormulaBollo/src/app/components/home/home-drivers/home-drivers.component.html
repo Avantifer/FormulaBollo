@@ -4,7 +4,7 @@
 <div class="relative my-container flex flex-col justify-start m-auto md:block z-20 pb-8">
 	@if (loading()) {
 		<div class="grid grid-cols-1 gap-2 md:grid-cols-2">
-			<div class="relative min-w-0 flex items-center gap-3 rounded-panel border border-rule bg-panel text-ink p-4 md:row-span-2">
+			<div class="leader-skeleton relative min-w-0 flex items-center gap-3 rounded-panel border border-rule bg-panel text-ink p-4 md:row-span-2">
 				<div class="size-16 sm:size-20 md:size-24 shrink-0 overflow-hidden rounded-full border-4 bg-panel-alt">
 					<p-skeleton shape="circle" width="100%" height="100%" />
 				</div>
@@ -17,31 +17,30 @@
 					<div class="flex h-9 items-center"><p-skeleton width="65%" height="1.5rem" class="w-full" /></div>
 				</div>
 			</div>
-			@for (item of 2 | skeletonItems; track $index) {
-				<div class="relative min-w-0 flex items-center gap-3 rounded-panel border border-rule bg-panel text-ink px-3 py-2">
-					<span class="inline-flex size-8 shrink-0 items-center justify-center"><p-skeleton width="100%" height="100%" class="w-full h-full" /></span>
-					<div class="min-w-0 flex-1"><p-skeleton width="100%" height="1rem" /></div>
-					<p-skeleton width="4rem" height="1rem" />
-				</div>
-			}
-		</div>
-		<div>
-			<div class="drivers-top10 mt-2">
-				@for (item of 7 | skeletonItems; track $index) {
-					<div class="drivers-top10-container relative mx-0 my-1 py-3 px-3 xs:px-4 animation-cubic-03 rounded-row border border-rule flex items-center justify-between gap-2 bg-panel text-ink">
-						<div class="drivers-top10-start flex min-w-0 flex-1 items-center gap-2">
-							<span class="flex min-w-8 h-8 shrink-0 items-center justify-center"><p-skeleton width="2rem" height="100%" /></span>
-							<p-skeleton width="100%" height="1rem" class="min-w-0 flex-1" />
-							<p-skeleton width="6rem" height="1rem" class="ml-2 hidden md:block" />
-						</div>
-						<div class="drivers-top10-end flex shrink-0 items-center gap-2">
-							<p-skeleton width="4rem" height="1.25rem" />
-							<p-skeleton width="0.875rem" height="0.875rem" />
-						</div>
-					</div>
+			<div class="md:row-span-2 self-start w-full drivers-top10 flex flex-col gap-1">
+				@for (item of 2 | skeletonItems; track $index) {
+					<ng-container [ngTemplateOutlet]="skeletonRow" />
 				}
 			</div>
 		</div>
+		<div class="drivers-top10 mt-1 flex flex-col gap-1">
+			@for (item of 7 | skeletonItems; track $index) {
+				<ng-container [ngTemplateOutlet]="skeletonRow" />
+			}
+		</div>
+		<ng-template #skeletonRow>
+			<div class="drivers-top10-container relative mx-0 my-0 py-3 px-3 xs:px-4 animation-cubic-03 rounded-row border border-rule flex items-center justify-between gap-2 bg-panel text-ink">
+				<div class="drivers-top10-start flex min-w-0 flex-1 items-center gap-2">
+					<span class="flex min-w-8 h-8 shrink-0 items-center justify-center"><p-skeleton width="2rem" height="100%" /></span>
+					<p-skeleton width="100%" height="1rem" class="min-w-0 flex-1" />
+					<p-skeleton width="6rem" height="1rem" class="ml-2 hidden md:block" />
+				</div>
+				<div class="drivers-top10-end flex shrink-0 items-center gap-2">
+					<p-skeleton width="4rem" height="1.25rem" />
+					<p-skeleton width="0.875rem" height="0.875rem" />
+				</div>
+			</div>
+		</ng-template>
 		<div class="mt-3 text-center">
 			<span class="inline-flex min-h-11 items-center gap-1 text-sm"><p-skeleton width="11rem" height="1rem" /></span>
 		</div>
@@ -57,7 +56,7 @@
 	}
 	<app-top3-drivers [top3]="driverPoints().length ? top3DriverPoints : top3Drivers" />
 	@if (driverPoints().length > 3 || drivers().length > 3) {
-		<app-top10-drivers [top10]="driverPoints().length ? driverPoints() : drivers()" />
+		<app-top10-drivers class="mt-1" [top10]="driverPoints().length ? driverPoints() : drivers()" />
 	}
 	@if (top3DriverPoints.length || top3Drivers.length) {
 		<div class="mt-3 text-center">

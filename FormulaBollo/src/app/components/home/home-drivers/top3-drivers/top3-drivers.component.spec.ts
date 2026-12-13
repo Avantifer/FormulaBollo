@@ -37,33 +37,33 @@ describe('Top3DriversComponent', () => {
         fixture.detectChanges();
         const links: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('a'));
         expect(links.length).toBe(count);
-        expect(links.map(link => link.querySelector('h3')?.textContent?.trim())).toEqual(ranking.map(point => point.driver.name));
-        expect(links.map(link => link.querySelector('.driver-rank')?.textContent?.trim())).toEqual(ranking.map(point => point.rank + 'º'));
-        expect(links.map(link => link.querySelector('.driver-points')?.textContent?.trim())).toEqual(ranking.map(point => (withPoints ? point.totalPoints : 0) + ' puntos'));
+        expect(links.map(link => link.querySelector('[title]')?.getAttribute('title'))).toEqual(ranking.map(point => point.driver.name));
+        expect(links.map(link => link.querySelector('.driver-rank, .drivers-top10-start > span:first-child')?.textContent?.trim())).toEqual(ranking.map((point, index) => point.rank + (index === 0 ? 'º' : '')));
+        expect(links.map(link => link.querySelector('.driver-points, .drivers-top10-end > span:first-child')?.textContent?.trim())).toEqual(ranking.map((point, index) => (withPoints ? point.totalPoints : 0) + (index === 0 ? ' puntos' : ' Puntos')));
         expect(links[0]?.textContent).toContain('Ferrari · #7');
-        expect(fixture.nativeElement.querySelectorAll('.driver-gap').length).toBe(withPoints ? count - 1 : 0);
+        expect(fixture.nativeElement.querySelectorAll('.driver-gap').length).toBe(0);
       });
     }
   }
 
-  it('shows the gap from the leader and hides it on tied scores including zero', () => {
+  it('omits leader gap text for different, tied and zero scores', () => {
     for (const scores of [[30, 30, 12], [0, 0, 0]]) {
       fixture.componentRef.setInput('top3', scores.map((totalPoints, index) => ({
         ...driverPointsFixture, rank: index === 0 ? 1 : 2, totalPoints
       })));
       fixture.detectChanges();
       expect(Array.from(fixture.nativeElement.querySelectorAll('.driver-gap'), (el: any) => el.textContent.trim()))
-        .toEqual(scores[0] ? ['a 18'] : []);
+        .toEqual([]);
     }
   });
 
-  it('uses the available desktop space without an empty column or row for one or two drivers', () => {
+  it('uses the desktop width for one driver and stacks shared rows to the right of the leader', () => {
     const styles = Array.from(document.styleSheets).flatMap(sheet => {
       try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
       catch { return []; }
     }).join('\n');
-    for (const count of [1, 2]) {
-      fixture.componentRef.setInput('top3', [1, 2].slice(0, count).map(rank => ({ ...driverPointsFixture, rank })));
+    for (const count of [1, 2, 3]) {
+      fixture.componentRef.setInput('top3', [1, 2, 3].slice(0, count).map(rank => ({ ...driverPointsFixture, rank })));
       fixture.detectChanges();
       const frame = document.createElement('iframe');
       Object.assign(frame.style, { width: '800px', height: '600px', border: '0' });
@@ -77,7 +77,13 @@ describe('Top3DriversComponent', () => {
           expect(cards[0].width).toBe(doc.body.clientWidth);
         } else {
           expect(cards[0].top).toBe(cards[1].top);
-          expect(cards[0].bottom).toBe(cards[1].bottom);
+          expect(cards[1].height).toBeLessThan(cards[0].height);
+          expect(cards[1].left).toBeGreaterThan(cards[0].right);
+          if (count === 3) {
+            expect(cards[2].left).toBe(cards[1].left);
+            expect(cards[2].top - cards[1].bottom).toBe(4);
+            expect(cards[0].bottom).toBeGreaterThanOrEqual(cards[2].bottom);
+          }
         }
       } finally { frame.remove(); }
     }
@@ -117,7 +123,7 @@ describe('Top3DriversComponent', () => {
   it('preserves the fallback position for a single driver after filtering empty slots', () => {
     fixture.componentRef.setInput('top3', [undefined, driverPointsFixture.driver]);
     fixture.detectChanges();
-    const badges = fixture.nativeElement.querySelectorAll('.driver-rank');
+    const badges = fixture.nativeElement.querySelectorAll('.driver-rank, .drivers-top10-start > span:first-child');
     expect(badges.length).toBe(1);
     expect(badges[0].textContent.trim()).toBe('1º');
   });
@@ -126,9 +132,20 @@ describe('Top3DriversComponent', () => {
     it('keeps the fallback vacancy card without a position: ' + name, () => {
       fixture.componentRef.setInput('top3', [{ ...driverPointsFixture.driver, name }]);
       fixture.detectChanges();
-      const badges = fixture.nativeElement.querySelectorAll('.driver-rank');
+      const badges = fixture.nativeElement.querySelectorAll('.driver-rank, .drivers-top10-start > span:first-child');
       expect(badges.length).toBe(1);
       expect(badges[0].textContent.trim()).toBe('');
+    });
+
+    it('leaves fallback vacancies unnumbered in the shared second and third rows: ' + name, () => {
+      fixture.componentRef.setInput('top3', [driverPointsFixture.driver,
+        { ...driverPointsFixture.driver, id: 2, name },
+        { ...driverPointsFixture.driver, id: 3, name }]);
+      fixture.detectChanges();
+      const positions = Array.from(fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child'),
+        (badge: any) => badge.textContent.trim());
+      expect(positions).toEqual(['', '']);
+      expect(fixture.nativeElement.querySelectorAll('a').length).toBe(3);
     });
   }
 
@@ -136,7 +153,7 @@ describe('Top3DriversComponent', () => {
     it('keeps the API card without a falsy position: ' + rank, () => {
       fixture.componentRef.setInput('top3', [{ ...driverPointsFixture, rank }]);
       fixture.detectChanges();
-      const badges = fixture.nativeElement.querySelectorAll('.driver-rank');
+      const badges = fixture.nativeElement.querySelectorAll('.driver-rank, .drivers-top10-start > span:first-child');
       expect(badges.length).toBe(1);
       expect(badges[0].textContent.trim()).toBe('');
     });
@@ -148,8 +165,8 @@ describe('Top3DriversComponent', () => {
       driver: { ...driverPointsFixture.driver, id: index + 1, name: 'Driver ' + index }
     }, { rank })));
     fixture.detectChanges();
-    const badges: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.driver-rank'));
-    expect(badges.map(badge => badge.textContent?.trim())).toEqual(['1º', '2º', '2º']);
+    const badges: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.driver-rank, .drivers-top10-start > span:first-child'));
+    expect(badges.map(badge => badge.textContent?.trim())).toEqual(['1º', '2', '2']);
   });
 
   it('keeps the podium order and readable position contrast in both themes', () => {
@@ -167,7 +184,7 @@ describe('Top3DriversComponent', () => {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
 
-    const badges: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.driver-rank'));
+    const badges: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.driver-rank, .drivers-top10-start > span:first-child'));
     expect(badges.length).toBe(3);
     const root = document.documentElement;
     const wasDark = root.classList.contains('dark');
@@ -175,7 +192,7 @@ describe('Top3DriversComponent', () => {
       for (const dark of [false, true]) {
         root.classList.toggle('dark', dark);
         badges.forEach((badge, index) => {
-          expect(badge.textContent?.trim()).toBe(['1º', '2º', '3º'][index]);
+          expect(badge.textContent?.trim()).toBe(['1º', '2', '3'][index]);
           const style = getComputedStyle(badge);
           const foreground = luminance(style.color);
           const background = luminance(style.backgroundColor);

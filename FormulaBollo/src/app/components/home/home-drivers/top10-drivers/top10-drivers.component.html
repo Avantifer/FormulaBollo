@@ -1,7 +1,7 @@
-<div class="drivers-top10 mt-2">
+<div class="drivers-top10 flex flex-col gap-1">
 	@for (driverPoint of displayTop10; track $index) {
 		<a
-			class="drivers-top10-container relative mx-0 my-1 py-3 px-3 xs:px-4 animation-cubic-03 rounded-row border border-rule flex items-center justify-between gap-2 bg-panel hover:bg-panel-alt text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+			class="drivers-top10-container relative mx-0 my-0 py-3 px-3 xs:px-4 animation-cubic-03 rounded-row border border-rule flex items-center justify-between gap-2 bg-panel hover:bg-panel-alt text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
 			[routerLink]="['/drivers/' + utilsService.spaceToUnderScore(driverPoint.driver.name)]">
 			<div aria-hidden="true" class="drivers-top10-line absolute inset-y-0 left-0 w-1 border-l-4 rounded-l-row" [class]="'border-' + (driverPoint.driver.team.name | SpaceToUnderscore)"></div>
 			<div class="drivers-top10-start flex min-w-0 flex-1 items-center gap-2">

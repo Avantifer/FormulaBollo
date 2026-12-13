@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { Component, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
@@ -18,6 +19,7 @@ import { Top10DriversComponent } from "./top10-drivers/top10-drivers.component";
 @Component({
   selector: 'app-home-drivers',
   imports: [
+    NgTemplateOutlet,
     SkeletonModule,
     SkeletonItemsPipe,
     RouterLink,
