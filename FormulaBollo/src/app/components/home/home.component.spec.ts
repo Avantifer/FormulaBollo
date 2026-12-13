@@ -57,7 +57,7 @@ describe('HomeComponent', () => {
     } finally { environment.seasonActual = previous; }
   });
 
-  it('fits all three names and points above the bottom dock, with no horizontal overflow and stable shell geometry in both themes', async () => {
+  it('fits names and points above the mobile dock and keeps the desktop podium scrollable, without overflow in both themes', async () => {
     const styles = Array.from(document.styleSheets).flatMap(sheet => {
       try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
       catch { return []; }
@@ -85,7 +85,7 @@ describe('HomeComponent', () => {
           season?.remove();
           expect(title.getBoundingClientRect().toJSON()).withContext(context + '/shell title stays put').toEqual(titleBox);
           expect(hero.getBoundingClientRect().toJSON()).withContext(context + '/shell height stays put').toEqual(heroBox);
-          const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('app-top3-drivers a'));
+          const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('app-top3-drivers a')).filter(link => link.getClientRects().length);
           expect(links.length).withContext(context).toBe(3);
           const expectedNames = [
             'Piloto con un nombre extraordinariamente largo sin desbordar',
@@ -93,9 +93,19 @@ describe('HomeComponent', () => {
             'Piloto 3',
           ];
           const expectedPoints = [90, 80, 70];
+          if (width >= 768) {
+            [expectedNames[0], expectedNames[1]] = [expectedNames[1], expectedNames[0]];
+            [expectedPoints[0], expectedPoints[1]] = [expectedPoints[1], expectedPoints[0]];
+          }
           for (const [index, link] of links.entries()) {
             expect(link.getBoundingClientRect().height).withContext(context + '/visible card').toBeGreaterThan(0);
-            expect(link.getBoundingClientRect().bottom).withContext(context + '/above dock').toBeLessThanOrEqual(height - 70);
+            // The restored podium can exceed the initial md+ viewport; its content must remain reachable by scrolling.
+            if (width < 768) expect(link.getBoundingClientRect().bottom).withContext(context + '/above dock').toBeLessThanOrEqual(height - 70);
+            else {
+              view.scrollTo(0, Math.max(0, Math.ceil(link.getBoundingClientRect().bottom - height + 70)));
+              expect(link.getBoundingClientRect().bottom).withContext(context + '/above dock after scrolling').toBeLessThanOrEqual(height - 70);
+              view.scrollTo(0, 0);
+            }
             const name = link.querySelector<HTMLElement>('.driver-name, .drivers-top10-start > span.truncate');
             const points = link.querySelector<HTMLElement>('.driver-points, .drivers-top10-end > span.whitespace-nowrap');
             expect(name).withContext(context + '/driver name').not.toBeNull();
@@ -106,7 +116,12 @@ describe('HomeComponent', () => {
             for (const text of [name, points]) {
               const box = text.getBoundingClientRect();
               expect(box.width).withContext(context + '/visible text').toBeGreaterThan(0);
-              expect(box.bottom).withContext(context + '/visible points and name').toBeLessThanOrEqual(height - 70);
+              if (width < 768) expect(box.bottom).withContext(context + '/visible points and name').toBeLessThanOrEqual(height - 70);
+              else {
+                expect(box.left).withContext(context + '/text inside card').toBeGreaterThanOrEqual(link.getBoundingClientRect().left);
+                expect(box.right).withContext(context + '/text inside card').toBeLessThanOrEqual(link.getBoundingClientRect().right);
+                expect(box.bottom).withContext(context + '/text inside card').toBeLessThanOrEqual(link.getBoundingClientRect().bottom);
+              }
               expect(view.getComputedStyle(text).visibility).toBe('visible');
             }
           }

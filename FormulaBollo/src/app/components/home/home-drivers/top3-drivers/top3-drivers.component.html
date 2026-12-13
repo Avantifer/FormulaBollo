@@ -1,4 +1,4 @@
-<div class="grid grid-cols-1 gap-2" [class]="displayTop3.length > 1 ? 'md:grid-cols-2' : ''">
+<div class="grid grid-cols-1 gap-2 md:hidden">
   @if (displayTop3[0]; as driverPoint) {
     <a
       class="relative min-w-0 flex items-center gap-3 rounded-panel border border-rule bg-panel text-ink hover:bg-panel-alt focus-visible:outline-2 focus-visible:outline-offset-2 p-4"
@@ -21,5 +21,41 @@
   }
   @if (displayTop3.length > 1) {
     <app-top10-drivers class="md:row-span-2 self-start w-full" [top10]="displayTop3" [start]="1" [end]="3" />
+  }
+</div>
+<div class="hidden md:grid grid-cols-3 gap-4 mx-2 md:mx-0"
+  [class.md:grid-cols-2]="podiumDrivers.length === 2"
+  [class.md:grid-cols-3]="podiumDrivers.length !== 2">
+  @for (driverPoint of podiumDrivers; track $index) {
+    @let leader = podiumDrivers.length === 1 || $index === 1;
+    <a class="w-full min-w-0 flex flex-col items-center justify-end focus-visible:outline-2 focus-visible:outline-offset-2"
+      [class.col-start-2]="podiumDrivers.length === 1"
+      [routerLink]="['/drivers/' + utilsService.spaceToUnderScore(driverPoint.driver.name)]">
+      <div class="mb-4 rounded-full overflow-hidden border-4 bg-panel-alt shrink-0"
+        [class]="'border-' + (driverPoint.driver.team.name | SpaceToUnderscore)"
+        [class.size-36]="leader" [class.size-28]="!leader">
+        <img [alt]="driverPoint.driver.name" class="h-full w-full object-cover"
+          [src]="imageService.getImageUrl(driverPoint.driver.driverImage)" [appImageVariants]="driverPoint.driver.driverImage"
+          [sizes]="leader ? '136px' : '104px'" />
+      </div>
+      <div class="w-full bg-panel border border-rule rounded-panel p-4 text-center">
+        <p class="inline-flex items-center justify-center font-display tabular-nums text-lg font-bold size-8 rounded-full mb-2"
+          [class]="'bg-' + (driverPoint.driver.team.name | SpaceToUnderscore) + ' on-' + (driverPoint.driver.team.name | SpaceToUnderscore)">
+          {{ driverPoint.driver.number }}
+        </p>
+        <h3 class="driver-name font-display uppercase text-2xl font-bold text-ink break-words" [title]="driverPoint.driver.name">{{ driverPoint.driver.name }}</h3>
+        <p class="flex items-center justify-center gap-2 text-sm text-ink-soft">
+          <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full" [class]="'bg-' + (driverPoint.driver.team.name | SpaceToUnderscore)"></span>
+          {{ driverPoint.driver.team.name }}
+        </p>
+        <p class="driver-points mt-2 font-display tabular-nums text-display-md font-bold text-ink">{{ driverPoint.totalPoints }} puntos</p>
+      </div>
+      <div data-testid="podium-position"
+        class="mt-2 w-full rounded-row flex items-center justify-center font-display tabular-nums text-display-lg font-bold"
+        [class]="leader ? 'bg-accent text-on-accent border border-accent' : 'bg-pit text-on-pit border border-rule'"
+        [class.h-16]="!leader && $index === 0" [class.h-24]="leader" [class.h-12]="$index === 2">
+        {{ driverPoint.rank ? driverPoint.rank + 'º' : '' }}
+      </div>
+    </a>
   }
 </div>

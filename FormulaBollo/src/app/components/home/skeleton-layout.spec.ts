@@ -32,7 +32,7 @@ describe('Skeleton layout parity', () => {
       try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
       catch { return []; }
     }).join('\n');
-    for (const width of [375, 610, 1280]) {
+    for (const width of [375, 610, 768, 1280]) {
       const frame = document.createElement('iframe');
       Object.assign(frame.style, { width: width + 'px', height: '20000px', border: '0' });
       document.body.append(frame);
@@ -47,11 +47,12 @@ describe('Skeleton layout parity', () => {
           doc.documentElement.classList.toggle('dark', dark);
           for (const selector of selectors) {
             const [loadingSelector, loadedSelector] = typeof selector === 'string' ? [selector, selector] : selector;
-            const before = Array.from(doc.querySelectorAll<HTMLElement>('#loading ' + loadingSelector));
-            const after = Array.from(doc.querySelectorAll<HTMLElement>('#loaded ' + loadedSelector));
+            const before = Array.from(doc.querySelectorAll<HTMLElement>('#loading ' + loadingSelector)).filter(el => el.getClientRects().length);
+            const after = Array.from(doc.querySelectorAll<HTMLElement>('#loaded ' + loadedSelector)).filter(el => el.getClientRects().length);
             const context = `${width}/${dark ? 'dark' : 'light'}/${selector}`;
             expect(before.length).withContext(context + ' count').toBe(after.length);
-            if (selector === selectors[0]) expect(before.length).withContext(context + ' typical count').toBe(count);
+            if (selector === selectors[0]) expect(before.length).withContext(context + ' typical count').toBe(loadingSelector === '.drivers-top10-container' && width >= 768 ? 7 : count);
+            if (loadingSelector === '.podium-skeleton') expect(before.length).withContext(context + ' podium count').toBe(width >= 768 ? 3 : 0);
             const originBefore = doc.querySelector('#loading')!.getBoundingClientRect();
             const originAfter = doc.querySelector('#loaded')!.getBoundingClientRect();
             before.forEach((element, index) => {
@@ -79,7 +80,7 @@ describe('Skeleton layout parity', () => {
     }
   }
 
-  it('matches the home leader, nine identical rows, final link and total height', async () => {
+  it('matches the mobile leader or desktop podium, rows, final link and exact total height', async () => {
     const response = new Subject<typeof drivers>();
     spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(response);
     fixture = TestBed.createComponent(HomeDriversComponent);
@@ -88,7 +89,7 @@ describe('Skeleton layout parity', () => {
     response.next(drivers.slice(0, 10));
     fixture.detectChanges();
     await compare(loading, fixture.nativeElement.outerHTML,
-      ['.drivers-top10-container', ['.leader-skeleton', 'app-top3-drivers > div > a'], '.relative.my-container > .mt-3', '.relative.my-container'], 9);
+      ['.drivers-top10-container', ['.leader-skeleton', 'app-top3-drivers > .md\\:hidden > a'], ['.podium-skeleton', 'a:has([data-testid="podium-position"])'], '.relative.my-container > .mt-3', '.relative.my-container'], 9);
   });
 
   it('keeps the existing ten home team card heights and grid', async () => {
