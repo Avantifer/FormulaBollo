@@ -20,6 +20,50 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ERROR_DRIVER_INFO_FETCH } from '../../../constants';
 
 describe('DriversInfoComponent', () => {
+  for (const width of [375, 1280]) {
+    for (const seasonNumber of [0, 1]) {
+      it(`matches profile skeleton blocks and five recent races at ${width}px in season ${seasonNumber}`, async () => {
+        const request = new Subject<DriverInfo>();
+        spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(request);
+        spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+        spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([driverPointsFixture]));
+        spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+        component['onSeasonChange'](new Season(seasonNumber, 'Temporada', seasonNumber));
+        fixture.detectChanges();
+        const frame = document.createElement('iframe');
+        Object.assign(frame.style, { width: width + 'px', height: '900px', border: '0' });
+        document.body.append(frame);
+        try {
+          const doc = frame.contentDocument!;
+          for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
+          doc.body.append(fixture.nativeElement);
+          await doc.fonts.ready;
+          const selectors = ['.driver-hero', '.key-stats', '.secondary-stats', '.stat', '.race-timeline', '.race-row', '.race-circuit', '.race-score', '.results-link'];
+          const measure = (selector: string) => Array.from(doc.querySelectorAll<HTMLElement>(selector)).map(element => {
+            const box = element.getBoundingClientRect();
+            return [box.top, box.left, box.width, box.height];
+          });
+          const pending = selectors.map(measure);
+          // Short circuit names must not inherit the skeleton's sample-name wrapping.
+          const last5Results = info.last5Results.map(result => ({
+            ...result, race: { ...result.race, name: 'España' }
+          }));
+          request.next({ ...info, last5Results: last5Results as DriverInfo['last5Results'] });
+          fixture.detectChanges();
+          await doc.fonts.ready;
+          expect(doc.querySelectorAll('.race-row').length).toBe(5);
+          selectors.forEach((selector, group) => {
+            const loaded = measure(selector);
+            expect(pending[group].length).withContext(selector).toBe(loaded.length);
+            loaded.forEach((box, row) => box.forEach((value, dimension) => {
+              expect(Math.abs((pending[group][row]?.[dimension] ?? -1000) - value)).withContext(`${selector}/${row}/${dimension}`).toBeLessThanOrEqual(2);
+            }));
+          });
+        } finally { frame.remove(); }
+      });
+    }
+  }
+
   let component: DriversInfoComponent;
   let fixture: ComponentFixture<DriversInfoComponent>;
   const info: DriverInfo = {
@@ -114,30 +158,32 @@ describe('DriversInfoComponent', () => {
       .toBe('https://formulabollo.es/drivers/Piloto_de_prueba?season=3');
   });
 
-  it('keeps the desktop back link and loading profile in place when seasons arrive', async () => {
-    spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
-    spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
-    spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
-    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    const frame = document.createElement('iframe');
-    Object.assign(frame.style, { width: '1024px', height: '1200px', border: '0' });
-    document.body.append(frame);
-    try {
-      const doc = frame.contentDocument!;
-      for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) {
-        doc.head.append(style.cloneNode(true));
-      }
-      doc.body.append(fixture.nativeElement);
-      await doc.fonts.ready;
-      const backTop = doc.querySelector('.back-link')!.getBoundingClientRect().top;
-      const loadingTop = doc.querySelector('.loading-profile')!.getBoundingClientRect().top;
-      TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith('/seasons/byDriverName'))
-        .flush([driverPointsFixture.driver.season]);
-      fixture.detectChanges();
-      expect(doc.querySelector('.back-link')!.getBoundingClientRect().top).toBe(backTop);
-      expect(doc.querySelector('.loading-profile')!.getBoundingClientRect().top).toBe(loadingTop);
-    } finally { frame.remove(); }
-  });
+  for (const width of [375, 1280]) {
+    it(`keeps the back link and loading profile in place when seasons arrive at ${width}px`, async () => {
+      spyOn(TestBed.inject(DriverApiService), 'getInfoByDriverName').and.returnValue(new Subject<DriverInfo>());
+      spyOn(TestBed.inject(DriverApiService), 'getTeamHistoryByDriverName').and.returnValue(of([]));
+      spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(of([]));
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const frame = document.createElement('iframe');
+      Object.assign(frame.style, { width: width + 'px', height: '1200px', border: '0' });
+      document.body.append(frame);
+      try {
+        const doc = frame.contentDocument!;
+        for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) {
+          doc.head.append(style.cloneNode(true));
+        }
+        doc.body.append(fixture.nativeElement);
+        await doc.fonts.ready;
+        const backTop = doc.querySelector('.back-link')!.getBoundingClientRect().top;
+        const loadingTop = doc.querySelector('.loading-profile')!.getBoundingClientRect().top;
+        TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith('/seasons/byDriverName'))
+          .flush([driverPointsFixture.driver.season]);
+        fixture.detectChanges();
+        expect(doc.querySelector('.back-link')!.getBoundingClientRect().top).toBe(backTop);
+        expect(doc.querySelector('.loading-profile')!.getBoundingClientRect().top).toBe(loadingTop);
+      } finally { frame.remove(); }
+    });
+  }
 
   for (const failedRequest of ['info', 'history', 'standings'] as const) {
     it(`shows an error and retries the selected season when ${failedRequest} fails`, () => {
@@ -654,7 +700,7 @@ describe('Driver profile cache version regression', () => {
     // Leave the season request pending: the profile must not bypass getOrLoad via loadCache.
     expect(fixture.nativeElement.querySelector('.loading-profile')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('header')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.key-stats')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.my-container > .driver-stats')).toBeNull();
   });
 });
 describe('DriversInfoComponent season navigation', () => {

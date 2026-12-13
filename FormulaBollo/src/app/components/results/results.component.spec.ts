@@ -78,6 +78,86 @@ describe('ResultsComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  for (const width of [375, 1280]) {
+    it(`reserves the race title, date and summary before the race arrives at ${width}px`, async () => {
+      const request = new Subject<Race[]>();
+      races.getAllRaces.and.returnValue(request);
+      render();
+      const frame = document.createElement('iframe');
+      // Both states must keep the same viewport width even when only the skeleton needs scrolling.
+      Object.assign(frame.style, { width: width + 'px', height: '20000px', border: '0' });
+      document.body.append(frame);
+      try {
+        const doc = frame.contentDocument!;
+        for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
+        doc.body.append(root());
+        await doc.fonts.ready;
+        const measure = () => Array.from(doc.querySelectorAll('.race-header, .hero-top, .race-title, .hero-meta, .key-data')).map(element => {
+          const box = element.getBoundingClientRect();
+          return [box.top, box.left, box.width, box.height];
+        });
+        const pending = measure();
+        request.next([race]);
+        render();
+        await doc.fonts.ready;
+        const loaded = measure();
+        expect(pending.length).toBe(loaded.length);
+        loaded.forEach((box, row) => box.forEach((value, dimension) => {
+          expect(Math.abs((pending[row]?.[dimension] ?? -1000) - value)).withContext(`hero/${row}/${dimension}`).toBeLessThanOrEqual(2);
+        }));
+      } finally { frame.remove(); }
+    });
+  }
+
+  for (const width of [375, 1280]) {
+    for (const index of [0, 1, 2]) {
+      it(`matches loading race tab ${index} geometry at ${width}px`, async () => {
+        const pilots = new Subject<Result[]>();
+        const teams = new Subject<ResultTeam[]>();
+        const sanctions = new Subject<Penalty[]>();
+        results.getAllResultsPerRacePilots.and.returnValue(pilots);
+        results.getAllResultsPerRaceTeams.and.returnValue(teams);
+        penalties.getPenaltiesByRace.and.returnValue(sanctions);
+        render();
+        select(index);
+        const frame = document.createElement('iframe');
+        Object.assign(frame.style, { width: width + 'px', height: '900px', border: '0' });
+        document.body.append(frame);
+        try {
+          const doc = frame.contentDocument!;
+          for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
+          doc.body.append(root());
+          await doc.fonts.ready;
+          const panel = '#results-panel-' + index;
+          const selectors = [
+            '.key-data', '.key-item',
+            panel + (index === 2 ? ' .legend' : ' .result-head'),
+            panel + (index === 2 ? ' tbody tr' : ' .result-row'),
+            panel + (index === 2 ? ' tbody tr:first-child > td' : ' .result-head > span'),
+            panel + (index === 2 ? ' thead th' : ' .result-row:first-child > *')
+          ];
+          const measure = (selector: string) => Array.from(doc.querySelectorAll<HTMLElement>(selector)).map(element => {
+            const box = element.getBoundingClientRect();
+            return [box.top, box.left, box.width, box.height];
+          });
+          const pending = selectors.map(measure);
+          pilots.next(Array.from({ length: 22 }, (_, row) => ({ ...result, pole: 0, fastlap: 0, position: new Position(row + 1, row + 1, 1) })));
+          teams.next(Array.from({ length: 10 }, (_, row) => ({ ...teamResult, id: row + 1, hasPole: false, hasFastLap: false })));
+          sanctions.next(Array.from({ length: 3 }, (_, row) => ({ ...penalty, id: row + 1 })));
+          render();
+          await doc.fonts.ready;
+          selectors.forEach((selector, group) => {
+            const loaded = measure(selector);
+            expect(pending[group].length).withContext(selector).toBe(loaded.length);
+            loaded.forEach((box, row) => box.forEach((value, dimension) => {
+              expect(Math.abs((pending[group][row]?.[dimension] ?? -1000) - value)).withContext(`${selector}/${row}/${dimension}`).toBeLessThanOrEqual(2);
+            }));
+          });
+        } finally { frame.remove(); }
+      });
+    }
+  }
+
   for (const tabIndex of [0, 1]) {
     for (const points of [7, 0]) {
       it(`paints API points ${points} without recomputing them in tab ${tabIndex}`, () => {

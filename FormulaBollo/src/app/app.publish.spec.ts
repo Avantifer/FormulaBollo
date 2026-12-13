@@ -532,7 +532,7 @@ describe('AppComponent routed view on data publication', () => {
       driver: { ...driverPointsFixture.driver, name: 'Previous leader' } }]);
     await ready();
     expect(text('app-home-drivers')).toContain('Previous leader');
-    expect(text('app-home-drivers')).toContain('25 Puntos');
+    expect(text('app-home-drivers')).toContain('25 puntos');
     const instance = fixture!.debugElement.query(By.directive(HomeDriversComponent)).componentInstance;
 
     messages$.next(30);
@@ -547,7 +547,7 @@ describe('AppComponent routed view on data publication', () => {
       driver: { ...driverPointsFixture.driver, name: 'New leader' } }]);
     await ready();
     expect(text('app-home-drivers')).toContain('New leader');
-    expect(text('app-home-drivers')).toContain('50 Puntos');
+    expect(text('app-home-drivers')).toContain('50 puntos');
     expect(text('app-home-drivers')).not.toContain('Previous leader');
     expect(router.url).toBe(url);
   });

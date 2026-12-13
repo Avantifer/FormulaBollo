@@ -1,6 +1,36 @@
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 <section class="team-detail min-w-0 rounded-panel border border-rule border-t-[3px] border-t-fantasy bg-panel text-ink tabular-nums" aria-label="Detalle del equipo">
-	@if (detail(); as team) {
+	@if (loading()) {
+		<div aria-hidden="true">
+			<div class="flex items-center justify-between gap-3 border-b border-rule bg-panel-alt px-4 py-2 text-xs"><span>Detalle del equipo</span><span class="detail-close flex size-11 shrink-0 items-center justify-center rounded-row border border-rule bg-panel text-2xl">×</span></div>
+			<header class="detail-header flex flex-wrap items-center gap-3 p-4">
+				<span class="flex size-12 shrink-0 items-center justify-center rounded-row border border-rule bg-panel-alt"><p-skeleton width="100%" height="100%" /></span>
+				<div class="identity min-w-0 flex-1"><p class="font-display text-xs uppercase tracking-wide text-ink-soft"><p-skeleton width="16ch" height="1lh" /></p><h2 class="my-1 break-words font-display text-3xl uppercase"><p-skeleton width="100%" height="1lh" /></h2><p class="text-xs text-ink-soft"><p-skeleton width="100%" height="1lh" /></p></div>
+				<div class="total-score"><strong class="block font-display text-6xl leading-none"><p-skeleton width="3ch" height="1em" /></strong><span class="text-xs text-ink-soft">Puntos totales</span></div>
+			</header>
+			<dl class="metrics grid grid-cols-2 border-y border-rule bg-panel-alt">@for (label of ['Al líder', 'Al anterior', 'Victorias', 'Podios']; track label) { <div><dt>{{ label }}</dt><dd><p-skeleton width="3ch" height="1.2em" /></dd><small><p-skeleton width="100%" height="1lh" /></small></div> }</dl>
+			<div class="p-4">
+				<div class="mb-4 flex items-center justify-between gap-3 border-b border-rule pb-4"><div class="min-w-0"><p class="font-display text-xs uppercase tracking-wide text-ink-soft">Última elección</p><h3 class="mt-1 break-words font-display text-3xl uppercase"><p-skeleton width="12ch" height="1lh" /></h3></div><div class="text-right"><strong class="block font-display text-4xl"><p-skeleton width="3ch" height="1lh" /></strong><span class="text-xs text-ink-soft">Puntos del equipo</span></div></div>
+				<h3 class="font-display text-xl uppercase">Aportación al total</h3><p class="mt-1 text-xs leading-relaxed text-ink-soft">Cada porcentaje corresponde a los puntos de esta alineación.</p><div class="mt-3 flex h-2 overflow-hidden rounded-row bg-panel-alt"><p-skeleton width="100%" height="100%" /></div>
+				@for (kind of ['driver', 'team']; track kind) {
+					<div class="mb-2 mt-5 flex flex-wrap items-center gap-2"><h3 class="font-display text-xl uppercase">{{ kind === 'driver' ? 'Pilotos seleccionados' : 'Equipos seleccionados' }}</h3><span class="rounded-row border border-rule bg-panel-alt px-2 font-display text-xs">{{ kind === 'driver' ? '3/3' : '2/2' }}</span></div>
+					<div class="pick-grid grid gap-3" [class.drivers]="kind === 'driver'" [class.teams]="kind === 'team'">
+						@for (pick of kind === 'driver' ? [0, 1, 2] : [0, 1]; track pick) {
+							<article class="pick relative min-w-0 rounded-row border border-rule bg-panel-alt p-3">
+								<div class="pick-top flex items-start justify-between gap-1"><span [class]="kind === 'driver' ? 'photo' : 'car'"><p-skeleton width="100%" height="100%" /></span><span class="order rounded-row border border-rule bg-panel px-1 font-display text-xs">#{{ pick + 1 }}</span></div>
+								<strong class="pick-name mt-2 block text-sm"><p-skeleton width="100%" height="1lh" /></strong><span class="pick-team mt-1 block text-xs text-ink-soft"><p-skeleton width="10ch" height="1lh" /></span>
+								<div class="pick-score mt-2 flex flex-wrap items-baseline gap-1"><b class="font-display text-3xl"><p-skeleton width="2ch" height="1lh" /></b><span class="text-xs text-ink-soft">{{ kind === 'driver' ? 'puntos' : 'puntos de equipo' }}</span></div>
+								<div class="share mt-2 border-t border-rule pt-2 text-xs text-ink-soft"><span><p-skeleton width="10ch" height="1lh" /></span><div class="mt-2 h-1 bg-panel"><p-skeleton width="100%" height="100%" /></div></div>
+							</article>
+						}
+					</div>
+				}
+				<p class="mt-3 rounded-row border border-rule p-3 text-center text-xs"><p-skeleton width="100%" height="1lh" /></p>
+				<section class="mt-5 border-t border-rule pt-5"><h3 class="font-display text-xl uppercase">Puntos por carrera</h3><p class="mt-1 text-xs leading-relaxed text-ink-soft"><p-skeleton width="100%" height="3.25em" /></p><div class="mt-4 aspect-[762/238]"><p-skeleton width="100%" height="100%" /></div><p class="mt-2 text-xs text-ink-soft"><p-skeleton width="100%" height="1lh" /></p></section>
+				<section class="mt-5 border-t border-rule pt-4"><h3 class="font-display text-xl uppercase">Rendimiento de temporada</h3><p class="mt-3 text-xs text-ink-soft"><p-skeleton width="100%" height="3em" /></p></section>
+			</div>
+		</div>
+	} @else if (detail(); as team) {
 		<div class="flex items-center justify-between gap-3 border-b border-rule bg-panel-alt px-4 py-2 text-xs">
 			<span>Detalle del equipo</span>
 			<button type="button" class="detail-close flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-row border border-rule bg-panel text-2xl focus-visible:outline-fantasy-text" aria-label="Cerrar vista de equipo" (click)="closed.emit()">×</button>

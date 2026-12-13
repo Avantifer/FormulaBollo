@@ -90,4 +90,15 @@ describe('FantasyTeamDetailComponent', () => {
     expect(announcement?.textContent?.trim()).toBe('');
   });
 
+  it('reserves the detail header, four metrics and five picks during loading', () => {
+    fixture.componentRef.setInput('detail', null);
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    expect(root().querySelectorAll('.metrics > div').length).toBe(4);
+    expect(root().querySelectorAll('.pick-grid.drivers .pick').length).toBe(3);
+    expect(root().querySelectorAll('.pick-grid.teams .pick').length).toBe(2);
+    expect(root().querySelector('.detail-header')).not.toBeNull();
+    expect(root().textContent).not.toContain('Elige un usuario');
+  });
+
 });

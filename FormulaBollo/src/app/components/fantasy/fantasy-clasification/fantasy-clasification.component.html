@@ -22,10 +22,38 @@
 			</div>
 			@if (!loading() && !failed() && data()) {
 				<p class="filter-note self-center text-xs text-ink-soft"><strong class="font-display text-2xl text-ink">{{ played() }} / {{ season()?.races?.length ?? 0 }}</strong> carreras con datos<span class="block">Las carreras pendientes aparecen como «Sin datos».</span></p>
+			} @else if (loading()) {
+				<p class="filter-note self-center text-xs text-ink-soft" aria-hidden="true"><span class="flex h-8 items-center"><p-skeleton width="24ch" height="1.5rem" /></span><span class="block h-[2lh] sm:h-[1lh]"><p-skeleton width="100%" height="100%" /></span></p>
 			}
 		</section>
 		@if (loading()) {
-			<p role="status" aria-busy="true" class="rounded-panel border border-rule bg-panel p-6">Cargando clasificación Fantasy…</p>
+			<div role="status" aria-busy="true">
+				<span class="sr-only">Cargando clasificación Fantasy…</span>
+				<div class="workspace grid items-start gap-6" aria-hidden="true">
+					<section class="min-w-0 rounded-panel border border-rule bg-panel">
+						<div class="p-4"><h2 class="font-display text-2xl uppercase">Clasificación general</h2><p class="mt-1 text-xs text-ink-soft"><p-skeleton width="28ch" height="1lh" /></p></div>
+						<table class="ranking w-full text-sm">
+							<colgroup><col class="position-column" /><col /><col class="points-column" /><col class="movement-column" /><col class="action-column" /></colgroup>
+							<thead class="bg-pit font-display text-xs uppercase text-on-pit"><tr><th colspan="2" class="text-left">Posición / usuario</th><th>Puntos</th><th>Mov.</th><th>Equipo</th></tr></thead>
+							<tbody>@for (row of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; track row) {
+								<tr><td><span class="position inline-flex h-8 min-w-8 items-center justify-center rounded-row font-display text-xl font-bold"><p-skeleton width="1.5rem" height="100%" /></span></td><th class="username text-left font-normal"><strong><p-skeleton width="100%" height="1lh" /></strong><span class="mt-1 block text-xs text-ink-soft"><p-skeleton width="8ch" height="1lh" /></span></th><td class="font-display text-2xl font-bold"><p-skeleton width="100%" height="1lh" /></td><td class="whitespace-nowrap font-display"><p-skeleton width="100%" height="1lh" /></td><td><span class="view-team inline-flex min-h-11 items-center rounded-row border border-rule px-2 text-xs">Ver equipo</span></td></tr>
+							}</tbody>
+						</table>
+						<div class="border-t border-rule p-4 text-xs leading-relaxed text-ink-soft"><p><strong class="text-ink">Evolución</strong> Posición acumulada respecto a la carrera anterior. «—»: primera carrera.</p><p class="mt-2">Los empates comparten posición. Se conserva el orden publicado.</p></div>
+					</section>
+					<div class="detail-column hidden min-w-0 md:block"><app-fantasy-team-detail [loading]="true" /><ng-container [ngTemplateOutlet]="leagueNotesSkeleton" /></div>
+					<div class="min-w-0 md:hidden"><ng-container [ngTemplateOutlet]="leagueNotesSkeleton" /></div>
+					<ng-template #leagueNotesSkeleton>
+						<section class="league-notes min-w-0 rounded-panel border border-rule bg-panel p-4">
+							<h2 class="font-display text-xl uppercase">Lecturas de la liga</h2>
+							<div class="mt-4 grid gap-4 sm:grid-cols-2">
+								<article><p class="font-display text-xs uppercase text-ink-soft">Mayor remontada</p><strong class="my-1 block"><p-skeleton width="16ch" height="1lh" /></strong><p class="h-[1lh] text-xs text-ink-soft"><p-skeleton width="100%" height="100%" /></p></article>
+								<article><p class="font-display text-xs uppercase text-ink-soft">Última carrera</p><strong class="my-1 block"><p-skeleton width="18ch" height="1lh" /></strong><p class="h-[2lh] text-xs text-ink-soft"><p-skeleton width="100%" height="100%" /></p></article>
+							</div>
+						</section>
+					</ng-template>
+				</div>
+			</div>
 		} @else if (failed()) {
 			<p role="alert" class="rounded-panel border border-rule bg-panel p-6">{{ errorMessage }}</p>
 			<button type="button" class="mt-3 min-h-11 cursor-pointer rounded-row border border-rule bg-panel px-4 focus-visible:outline-fantasy-text" (click)="retry()">Reintentar</button>

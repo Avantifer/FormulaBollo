@@ -69,6 +69,10 @@ a:focus-visible, button:focus-visible {
 .result-head { min-height: 34px; padding-left: 20px; }
 .head-pilot { grid-column: 2 / span 2; padding-left: 46px; }
 .result-row { min-height: 52px; border-bottom-color: var(--rule) !important; }
+.loading-results .driver-link { width: 100%; }
+.loading-results .team-label p-skeleton,
+.loading-results .driver-link > p-skeleton,
+.key-data[aria-hidden] p-skeleton { display: block; flex: 1; min-width: 0; }
 .result-row.dnf { border-bottom-style: dashed; border-left-style: dashed; border-left-color: var(--rule) !important; }
 .driver-avatar { width: 32px; height: 32px; flex-shrink: 0; }
 .driver-link { min-height: 44px; font-size: 13px; overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { layoutSnapshot } from '../skeleton-layout.fixture';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ChartData, ChartDataset, ChartOptions } from 'chart.js';
@@ -382,7 +383,7 @@ describe('GeneralStatsComponent', () => {
   it('shows skeletons, error and retry, then the empty state', () => {
     render();
     expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(root().querySelectorAll('p-skeleton').length).toBe(10);
+    expect(root().querySelectorAll('.chart-card').length).toBe(12);
     http.expectOne(request => request.url.endsWith('/statistics/overview')).flush({}, { status: 500, statusText: 'Error' });
     render();
     expect(root().querySelector('[role="alert"]')!.textContent).toContain('No se pudieron cargar las estadísticas.');
@@ -484,4 +485,23 @@ describe('GeneralStatsComponent', () => {
     expect(chart.data).toBe(card('evolution').data);
     expect(chart.options).toBe(card('evolution').options);
   });
+  it('reserves the KPI, heading and first chart geometry at 375 and 1280px', async () => {
+    load();
+    for (const width of [375, 1280]) {
+      resize(width);
+      component['loading'].set(true); render();
+      const pending = root().outerHTML;
+      expect(root().querySelectorAll('.chart-card').length).toBe(12);
+      expect(root().querySelector('.chart-card')!.classList.contains('span-8')).toBeTrue();
+      component['loading'].set(false); render();
+      const selectors = ['.key-figures', '.section-heading', '.chart-card[data-chart="evolution"]'];
+      const before = await layoutSnapshot(pending, width, selectors);
+      const after = await layoutSnapshot(root().outerHTML, width, selectors);
+      for (let i = 0; i < selectors.length; i++) {
+        expect(before[i].length).toBe(1);
+        expect(Math.abs(before[i][0] - after[i][0])).withContext(selectors[i] + '/' + width).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
 });

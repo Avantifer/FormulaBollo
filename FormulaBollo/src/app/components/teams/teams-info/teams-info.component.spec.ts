@@ -21,6 +21,48 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ERROR_DRIVER_FETCH, ERROR_TEAM_INFO_FETCH } from '../../../constants';
 
 describe('TeamsInfoComponent', () => {
+  for (const width of [375, 1280]) {
+    for (const seasonNumber of [0, 1]) {
+      it(`matches profile skeleton blocks and five recent races at ${width}px in season ${seasonNumber}`, async () => {
+        const request = new Subject<TeamInfo>();
+        infoRequest.and.returnValue(request);
+        create();
+        component['onSeasonChange'](seasonNumber ? season1 : total);
+        fixture.detectChanges();
+        const frame = document.createElement('iframe');
+        Object.assign(frame.style, { width: width + 'px', height: '900px', border: '0' });
+        document.body.append(frame);
+        try {
+          const doc = frame.contentDocument!;
+          for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
+          doc.body.append(fixture.nativeElement);
+          await doc.fonts.ready;
+          const selectors = ['.team-hero', '.key-stats', '.secondary-stats', '.stat', '.race-timeline', '.race-row', '.race-circuit', '.race-score', '.results-link'];
+          const measure = (selector: string) => Array.from(doc.querySelectorAll<HTMLElement>(selector)).map(element => {
+            const box = element.getBoundingClientRect();
+            return [box.top, box.left, box.width, box.height];
+          });
+          const pending = selectors.map(measure);
+            // Short circuit names must not inherit the skeleton's sample-name wrapping.
+          const last5Results = info.last5Results.map(result => ({
+              ...result, race: { ...result.race, name: 'España' }
+          }));
+          request.next({ ...info, last5Results: last5Results });
+          fixture.detectChanges();
+          await doc.fonts.ready;
+          expect(doc.querySelectorAll('.race-row').length).toBe(5);
+          selectors.forEach((selector, group) => {
+            const loaded = measure(selector);
+            expect(pending[group].length).withContext(selector).toBe(loaded.length);
+            loaded.forEach((box, row) => box.forEach((value, dimension) => {
+              expect(Math.abs((pending[group][row]?.[dimension] ?? -1000) - value)).withContext(`${selector}/${row}/${dimension}`).toBeLessThanOrEqual(2);
+            }));
+          });
+        } finally { frame.remove(); }
+      });
+    }
+  }
+
   const total = new Season(0, 'Total', 0);
   const season1 = new Season(42, 'Primera', 1);
   const season2 = new Season(43, 'Segunda', 2);
@@ -90,6 +132,30 @@ describe('TeamsInfoComponent', () => {
     fixture = TestBed.createComponent(TeamsInfoComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  for (const width of [375, 1280]) {
+    it(`reserves the season tabs height before seasons arrive at ${width}px`, async () => {
+      const request = new Subject<Season[]>();
+      seasonsRequest.and.returnValue(request);
+      infoRequest.and.returnValue(new Subject<TeamInfo>());
+      create();
+      const frame = document.createElement('iframe');
+      Object.assign(frame.style, { width: width + 'px', height: '900px', border: '0' });
+      document.body.append(frame);
+      try {
+        const doc = frame.contentDocument!;
+        for (const style of Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))) doc.head.append(style.cloneNode(true));
+        doc.body.append(fixture.nativeElement);
+        await doc.fonts.ready;
+        const before = doc.querySelector('.loading-profile')!.getBoundingClientRect().top;
+        const tabsHeight = doc.querySelector('select-seasons')!.getBoundingClientRect().height;
+        request.next([season1, season2]);
+        fixture.detectChanges();
+        expect(doc.querySelector('.loading-profile')!.getBoundingClientRect().top).toBe(before);
+        expect(doc.querySelector('select-seasons')!.getBoundingClientRect().height).toBe(tabsHeight);
+      } finally { frame.remove(); }
+    });
   }
 
   for (const name of [' McLaren', '_McLaren']) {

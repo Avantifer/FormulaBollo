@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { SkeletonModule } from 'primeng/skeleton';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Season } from '../../../shared/models/season';
@@ -8,7 +9,7 @@ import { DriversRankingComponent } from './drivers-ranking/drivers-ranking.compo
 
 @Component({
   selector: 'app-drivers',
-  imports: [SelectSeasonsComponent, TeamsFiltersComponent, DriversRankingComponent],
+  imports: [SkeletonModule, SelectSeasonsComponent, TeamsFiltersComponent, DriversRankingComponent],
   templateUrl: './drivers.component.html'
 })
 export class DriversComponent {
@@ -20,6 +21,7 @@ export class DriversComponent {
   protected readonly initialSeasonNumber = Number.isSafeInteger(this.requestedSeason) && this.requestedSeason > 0
     ? this.requestedSeason : environment.seasonActual.number;
   protected readonly initialTeams = signal(this.initialParams.get('teams')?.split(',').filter(Boolean) ?? []);
+  protected readonly seasonSelector = viewChild(SelectSeasonsComponent);
   protected readonly seasonReady = signal(false);
   protected readonly selectedTeams = signal<string[]>([]);
   protected readonly season = signal<Season>(environment.seasonActual);

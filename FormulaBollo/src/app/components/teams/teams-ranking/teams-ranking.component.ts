@@ -28,6 +28,7 @@ export class TeamsRankingComponent {
   private readonly cache = inject(CacheService);
   readonly season = input<Season>(environment.seasonActual);
   readonly selectedTeams = input<string[]>([]);
+  readonly pendingSeason = input(false);
   private readonly teamsApi = inject(TeamApiService);
   protected readonly imageService = inject(ImageService);
   protected readonly utilsService = inject(UtilsService);
@@ -58,6 +59,7 @@ export class TeamsRankingComponent {
       this.loadError.set(false);
       this.isLoading.set(true);
       this.standings.set([]);
+      if (this.pendingSeason()) return;
       const subscription = this.cache.refreshOnPublish(refresh => this.teamsApi.getllTeamsWithDrivers(season.number).pipe(
         delay(100),
         switchMap(points => points.length

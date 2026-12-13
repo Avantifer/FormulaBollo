@@ -833,6 +833,7 @@ describe('FantasyTeamComponent', () => {
     fixture.detectChanges();
 
     expect(component.chart()!.loading).toBeTrue();
+    expect(document.querySelector('#chart-panel [aria-busy="true"] p-skeleton')).not.toBeNull();
     expect(document.body.textContent).toContain('Cargando gráfico');
     points.next([]);
     points.complete();

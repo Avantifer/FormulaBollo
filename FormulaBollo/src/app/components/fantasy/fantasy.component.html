@@ -45,6 +45,7 @@
 						</ul>
 					</div>
 				} @else {
+					@if (loading()) { <h3 class="-mb-2 font-display text-sm font-semibold uppercase tracking-wider text-ink-soft" aria-hidden="true">Lo más elegido de la temporada</h3> }
 					<ul class="grid grid-cols-6 gap-2" aria-label="Cinco casillas vacías: tres para pilotos y dos para escuderías">
 						@for (slot of ['Piloto', 'Piloto', 'Piloto']; track $index) {
 							<li class="col-span-2 max-xs:col-span-6 grid min-h-[132px] place-content-center justify-items-center rounded-row border-2 border-dashed border-ink-soft bg-canvas"><span aria-hidden="true" class="font-display text-2xl font-bold leading-none text-ink-soft">+</span><span class="font-display text-sm font-semibold uppercase tracking-wider">{{ slot }}</span></li>
@@ -86,7 +87,11 @@
 						</tbody>
 					</table>
 				} @else if (loading()) {
-					<div class="min-h-[18rem]" aria-hidden="true"></div>
+					<p class="text-sm text-ink-soft" aria-hidden="true"><p-skeleton width="28ch" height="1lh" /></p>
+					<table class="w-full text-sm" aria-hidden="true">
+						<thead class="bg-pit font-display text-xs uppercase tracking-wider text-on-pit"><tr>@for (label of ['Pos.', 'Usuario', 'Puntos', 'Dif.']; track label) { <th class="px-2 py-2 font-semibold" [class]="$index < 2 ? 'text-left' : 'text-right'">{{ label }}</th> }</tr></thead>
+						<tbody>@for (row of [0, 1, 2, 3, 4]; track row) { <tr class="border-b border-rule"><td class="px-2 py-2"><span class="inline-flex h-8 min-w-8 items-center justify-center rounded-row font-display font-bold"><p-skeleton width="2rem" height="100%" /></span></td><td class="px-2 py-2 wrap-anywhere"><p-skeleton width="100%" height="1lh" /></td><td class="px-2 py-2 text-right font-display text-lg font-bold"><p-skeleton width="3ch" height="1lh" /></td><td class="px-2 py-2 text-right text-ink-soft"><p-skeleton width="4ch" height="1lh" /></td></tr> }</tbody>
+					</table>
 				} @else if (!loadError()) {
 					<p class="text-ink-soft">Consulta cómo va la liga y descubre qué elecciones marcan la diferencia.</p>
 				}
@@ -99,6 +104,8 @@
 					<p class="text-ink-soft">Accede a tu cuenta Fantasy.</p>
 					@if (figures(); as figures) {
 						<p class="flex items-baseline gap-2.5"><span class="font-display text-4xl font-bold leading-none">{{ figures.users }}</span><span class="text-ink-soft">usuarios en la misma liga</span></p>
+					} @else if (loading()) {
+						<p class="flex items-baseline gap-2.5" aria-hidden="true"><span class="relative font-display text-4xl font-bold leading-none text-transparent">00<p-skeleton width="100%" height="100%" class="absolute! inset-0" /></span><span class="text-ink-soft">usuarios en la misma liga</span></p>
 					}
 					<ul class="grid gap-2 text-[0.9375rem] leading-snug">
 						<li class="relative pl-4 before:absolute before:left-0 before:top-[0.55em] before:size-1.5 before:bg-fantasy before:content-['']">Guarda tu equipo cada jornada</li>
@@ -164,7 +171,20 @@
 				</div>
 			</section>
 		} @else if (loading()) {
-			<div class="min-h-[22rem]" aria-hidden="true"></div>
+			<section class="grid gap-5" aria-hidden="true">
+				<h2 class="font-display text-display-md font-bold uppercase tracking-wide"><p-skeleton width="12ch" height="1lh" /></h2>
+				<dl class="grid grid-cols-2 border-y border-rule md:grid-cols-4">
+					@for (label of ['usuarios', 'carreras jugadas', 'puntos repartidos', 'mejor puntuación en una carrera']; track label) {
+						<div class="flex min-w-0 flex-col-reverse justify-end gap-0.5 py-4" [class]="$index === 0 ? 'pr-4 md:pr-6' : $index === 1 ? 'border-l border-rule pl-4 md:px-6' : $index === 2 ? 'border-t border-rule pr-4 md:border-l md:border-t-0 md:px-6' : 'border-l border-t border-rule pl-4 md:border-t-0 md:px-6'">
+							<dt class="text-ink-soft wrap-anywhere">{{ label }}</dt><dd class="font-display text-[2.5rem] font-bold uppercase leading-none md:text-[3.25rem]"><p-skeleton width="3ch" height="1em" /></dd>
+						</div>
+					}
+				</dl>
+				<div class="grid gap-3">
+					<div class="flex flex-wrap items-baseline justify-between gap-2"><h3 class="font-display text-2xl font-semibold uppercase tracking-wide"><p-skeleton width="18ch" height="1lh" /></h3><p class="text-sm text-ink-soft"><p-skeleton width="30ch" height="1lh" /></p></div>
+					<ol class="flex gap-0.5">@for (segment of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]; track segment) { <li class="h-3 min-w-0 flex-1 border border-ink-soft"><p-skeleton width="100%" height="100%" /></li> }</ol>
+				</div>
+			</section>
 		}
 
 		<section aria-labelledby="fantasy-how-title" class="grid content-start gap-4">

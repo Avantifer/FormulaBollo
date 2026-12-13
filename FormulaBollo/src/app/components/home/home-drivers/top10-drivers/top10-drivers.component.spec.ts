@@ -27,16 +27,16 @@ describe('Top10DriversComponent', () => {
   });
 
   it('numbers fallback drivers by index and leaves vacant seats unnumbered', () => {
-    fixture.componentRef.setInput('top10', ['Driver', 'Vacante', 'vAcAnTe12', 'Vacante real'].map((name, id) => ({ ...driverPointsFixture.driver, id, name })));
+    fixture.componentRef.setInput('top10', ['Uno', 'Dos', 'Tres', 'Driver', 'Vacante', 'vAcAnTe12', 'Vacante real'].map((name, id) => ({ ...driverPointsFixture.driver, id, name })));
     fixture.detectChanges();
     const positions: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child'));
-    expect(positions.map(position => position.textContent?.trim())).toEqual(['1', '', '', '4']);
+    expect(positions.map(position => position.textContent?.trim())).toEqual(['4', '', '', '7']);
     expect(fixture.nativeElement.querySelectorAll('.drivers-top10-container').length).toBe(4);
   });
 
   for (const rank of [0, undefined, null]) {
     it('keeps the API row without a falsy position: ' + rank, () => {
-      fixture.componentRef.setInput('top10', [{ ...driverPointsFixture, rank }]);
+      fixture.componentRef.setInput('top10', [driverPointsFixture, driverPointsFixture, driverPointsFixture, { ...driverPointsFixture, rank }]);
       fixture.detectChanges();
       const positions = fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child');
       expect(positions.length).toBe(1);
@@ -52,11 +52,11 @@ describe('Top10DriversComponent', () => {
     }, { rank })));
     fixture.detectChanges();
     const positions: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child'));
-    expect(positions.map(position => position.textContent?.trim())).toEqual(['1', '2', '2', '4']);
+    expect(positions.map(position => position.textContent?.trim())).toEqual(['4']);
   });
 
   it('renders a focusable driver link without custom navigation handlers or nested controls', () => {
-    fixture.componentRef.setInput('top10', [driverPointsFixture]);
+    fixture.componentRef.setInput('top10', [driverPointsFixture, driverPointsFixture, driverPointsFixture, driverPointsFixture]);
     fixture.detectChanges();
 
     const link = fixture.debugElement.query(By.css('.drivers-top10-container'));
@@ -72,7 +72,7 @@ describe('Top10DriversComponent', () => {
   });
 
   it('renders accessible position changes only for advanced and dropped drivers', () => {
-    fixture.componentRef.setInput('top10', [{
+    fixture.componentRef.setInput('top10', [driverPointsFixture, driverPointsFixture, driverPointsFixture, {
       ...driverPointsFixture,
       positionChange: 'ADVANCED',
       positionChangeAmount: 2,
@@ -91,7 +91,7 @@ describe('Top10DriversComponent', () => {
   });
 
   it('renders every row as a link without headings', () => {
-    fixture.componentRef.setInput('top10', [driverPointsFixture, {
+    fixture.componentRef.setInput('top10', [driverPointsFixture, driverPointsFixture, driverPointsFixture, driverPointsFixture, {
       ...driverPointsFixture,
       driver: { ...driverPointsFixture.driver, id: 2, name: 'Segundo piloto' },
     }]);

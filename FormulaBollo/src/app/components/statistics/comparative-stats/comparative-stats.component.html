@@ -6,12 +6,39 @@
 	</div>
 } @else if (loading()) {
 	<div aria-busy="true" aria-label="Cargando estadísticas">
-		<div class="hero skeleton-hero" aria-hidden="true">
-			@for (side of ['A', 'VS', 'B']; track side) {
-				<div class="contender"><p-skeleton width="100%" height="15rem" animation="none" /></div>
-			}
+		<div class="comparison" aria-hidden="true">
+			<header class="section-heading"><h2>Dos nombres. Un duelo.</h2><p><p-skeleton width="22ch" height="1lh" animation="none" /></p></header>
+			<div class="hero">
+				@for (side of [0, 1]; track side) {
+					<article class="contender">
+						<div class="contender-top"><span>{{ isTeams() ? 'Escudería' : 'Piloto' }}</span><span class="rank"><p-skeleton width="18ch" height="1lh" animation="none" /></span></div>
+						<div class="picker"><span class="avatar"><p-skeleton shape="circle" size="100%" animation="none" /></span><div class="picker-control"><label>{{ isTeams() ? 'Escudería' : 'Piloto' }}</label><div class="skeleton-picker"><p-skeleton width="100%" height="100%" animation="none" /></div><p class="team-name"><p-skeleton width="10ch" height="1lh" animation="none" /></p></div></div>
+						<div class="points"><strong class="relative text-transparent">000<p-skeleton width="100%" height="100%" animation="none" class="absolute! inset-0" /></strong><span>puntos totales</span></div>
+					</article>
+					@if (side === 0) {
+						<section class="versus">
+							<span class="vs">VERSUS</span><h2 class="duel-headline"><p-skeleton width="18ch" height="2.4em" animation="none" /></h2>
+							<p class="score"><p-skeleton width="5ch" height="1em" animation="none" /></p><div class="result-bar"><p-skeleton width="100%" height="100%" animation="none" /></div><span class="swap-button">⇄ Intercambiar</span>
+						</section>
+					}
+				}
+			</div>
+			<div class="legend"><span><p-skeleton width="12ch" height="1lh" animation="none" /></span><span><p-skeleton width="12ch" height="1lh" animation="none" /></span></div>
+			<header class="section-heading"><h2>Tira y afloja</h2></header>
+			<section class="metrics-panel">
+				<div class="metric-heading"><span><p-skeleton width="100%" height="1lh" animation="none" /></span><span>Estadística</span><span><p-skeleton width="100%" height="1lh" animation="none" /></span></div>
+				@for (row of skeletonMetrics(); track row.key) {
+					<div class="metric-row" [attr.data-metric]="row.key"><span class="metric-value"><p-skeleton width="75%" height="1lh" animation="none" /></span><div class="track track-a"><p-skeleton width="70%" height="100%" animation="none" /></div><div class="metric-label">{{ row.label }}<small>{{ row.unit }}</small></div><div class="track"><p-skeleton width="70%" height="100%" animation="none" /></div><span class="metric-value metric-value-b"><p-skeleton width="75%" height="1lh" animation="none" /></span></div>
+				}
+			</section>
+			<article class="card chart-card">
+				<header class="card-heading"><h3>Puntos acumulados</h3></header>
+				<div class="chart-container"><p-skeleton width="100%" height="100%" animation="none" /></div>
+				<ul class="chart-values">@for (item of [0, 1]; track item) { <li><span><p-skeleton width="12ch" height="1lh" animation="none" /></span><span><p-skeleton width="6ch" height="1lh" animation="none" /></span></li> }</ul>
+				<p class="note">Incluye puntos de carrera, vuelta rápida y sprint. Pasa el cursor o toca el gráfico para ver cada carrera.</p>
+			</article>
+			<article class="card races-card"><header class="card-heading"><h3>Cada gran premio cuenta</h3><span>Rejilla de resultados</span></header><p class="help"><p-skeleton width="100%" height="3.2em" animation="none" /></p><div class="race-grid">@for (item of skeletonRaces(); track item) { <div class="race-cell"><div class="race-label"><p-skeleton width="100%" height="1lh" animation="none" /></div><div class="race-values"><p-skeleton width="100%" height="1lh" animation="none" /></div></div> }</div><p class="note"><p-skeleton width="100%" height="1lh" animation="none" /></p></article>
 		</div>
-		<div class="card" aria-hidden="true"><p-skeleton width="100%" height="24rem" animation="none" /></div>
 	</div>
 } @else if (candidates().length < 2) {
 	<div class="state-panel" role="status">No hay suficientes participantes para comparar en esta temporada.</div>
@@ -63,7 +90,7 @@
 		</div>
 		<div class="legend"><span class="key">{{ a.name }}</span><span class="key key-b">{{ b.name }}</span></div>
 		<header class="section-heading"><h2>Tira y afloja</h2></header>
-		<section class="duel-metrics" [attr.aria-label]="'Estadísticas enfrentadas de ' + a.name + ' y ' + b.name">
+		<section class="duel-metrics metrics-panel" [attr.aria-label]="'Estadísticas enfrentadas de ' + a.name + ' y ' + b.name">
 			<div class="metric-heading" aria-hidden="true"><span>{{ a.name }}</span><span>Estadística</span><span>{{ b.name }}</span></div>
 			@for (row of metrics(); track row.key) {
 				<div class="metric-row" [attr.data-metric]="row.key" role="group" [attr.aria-label]="metricLabel(row, a.name, b.name)">

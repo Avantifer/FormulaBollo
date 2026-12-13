@@ -1,13 +1,28 @@
 @if (loading()) {
-	<div class="skeleton-grid" aria-busy="true" aria-label="Cargando récords">
-		@for (item of skeletons; track item) {
-			<div class="panel">
-				<p-skeleton animation="none" width="65%" height="2rem" /><p-skeleton
-					animation="none"
-					width="100%"
-					height="18rem" />
+	<div aria-busy="true" aria-label="Cargando récords">
+		<div aria-hidden="true">
+			<header class="records-title">
+				<div><p class="eyebrow">Récords históricos · <span class="relative text-transparent">2023—2025<p-skeleton animation="none" width="100%" height="100%" class="absolute! inset-0" /></span></p><h2><span class="relative text-transparent">3 temporadas.<p-skeleton animation="none" width="100%" height="100%" class="absolute! inset-0" /></span><br /><span class="relative text-transparent">8 hitos.<p-skeleton animation="none" width="100%" height="100%" class="absolute! inset-0" /></span></h2></div>
+				<dl class="totals">@for (label of ['temporadas', 'carreras disputadas', 'récords de temporada']; track label) { <div><dt>{{ label }}</dt><dd><p-skeleton animation="none" width="100%" height="1em" /></dd></div> }</dl>
+			</header>
+			<div class="timeline" style="--seasons: 3">
+				@for (season of skeletons; track season) {
+					<section class="season">
+						<div class="season-title"><h3>T{{ season + 1 }} <span><p-skeleton animation="none" width="4ch" height="1.15em" class="inline-block" /></span></h3><span class="status"><p-skeleton animation="none" width="14ch" height="1lh" /></span></div>
+						<div class="champion"><div class="champion-top"><p>Campeón de la temporada</p><strong><p-skeleton animation="none" width="4ch" height="1lh" /></strong></div><div class="person"><span class="avatar"><p-skeleton animation="none" shape="circle" size="100%" /></span><div><strong><span class="skeleton-link"><p-skeleton animation="none" width="12ch" height="1lh" /></span></strong><span class="team skeleton-link"><p-skeleton animation="none" width="10ch" height="1lh" /></span></div></div><p class="help"><p-skeleton animation="none" width="100%" height="1lh" /></p></div>
+						<div class="pins">
+							@for (pin of season === 2 ? [0, 1, 2] : [0, 1]; track pin) {
+								<article class="pin" [class.pin-old]="season < 2"><div><h4 class="pin-title"><p-skeleton animation="none" width="9ch" height="2.2em" /></h4><div class="person"><span class="avatar"><p-skeleton animation="none" shape="circle" size="100%" /></span><div><strong><span class="skeleton-link"><p-skeleton animation="none" width="10ch" height="1lh" /></span></strong><span class="team skeleton-link"><p-skeleton animation="none" width="8ch" height="1lh" /></span></div></div><p class="help">Temporada {{ season + 1 }} · <p-skeleton animation="none" width="4ch" height="1lh" class="inline-block align-middle" /></p></div><strong class="pin-value"><p-skeleton animation="none" width="2ch" height="1em" /></strong></article>
+							}
+						</div>
+						<p class="timeline-note"><p-skeleton animation="none" width="100%" height="3em" /></p>
+					</section>
+				}
 			</div>
-		}
+			<section class="owners"><div><h3>Quién reúne más récords</h3><div class="owner-lead"><strong><p-skeleton animation="none" width="2ch" height="1em" /></strong><p-skeleton animation="none" width="12ch" height="2.5rem" /></div></div><ul class="owner-list">@for (item of [0, 1, 2, 3]; track item) { <li><span class="skeleton-link"><p-skeleton animation="none" width="12ch" height="1lh" /></span></li> }</ul><p class="help"><p-skeleton animation="none" width="36ch" height="1lh" /></p></section>
+			<section class="panel"><div class="section-head"><div><h3>Quién lidera las victorias en cada momento</h3><p class="help">Victorias acumuladas, carrera a carrera. El tramo gris corresponde a carreras pendientes.</p></div><span class="ordinal">01</span></div><div class="chart-container"><p-skeleton animation="none" width="100%" height="100%" /></div><div class="chart-note"><p-skeleton animation="none" width="100%" height="3em" /></div></section>
+			@for (kind of [0, 1]; track kind) { <section class="panel"><div class="section-head"><div><h3>{{ kind === 0 ? 'Récords actuales' : 'La historia también la escriben los equipos' }}</h3><p class="help"><p-skeleton animation="none" width="100%" height="1lh" /></p></div><span class="ordinal">0{{ kind + 2 }}</span></div><table class="record-table"><colgroup><col class="col-record" /><col class="col-value" /><col class="col-holder" /><col class="col-context" /></colgroup><caption><p-skeleton animation="none" width="32ch" height="1lh" /></caption><thead><tr>@for (label of ['Récord', 'Marca', 'Titulares · temporada', 'Segundo y tercero']; track label) { <th>{{ label }}</th> }</tr></thead><tbody>@for (item of kind === 0 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3]; track item) { <tr><th><p-skeleton animation="none" width="100%" height="3em" /></th><td class="table-value"><p-skeleton animation="none" width="2ch" height="1lh" /></td><td><p-skeleton animation="none" width="100%" height="5rem" /></td><td><p-skeleton animation="none" width="100%" height="6rem" /></td></tr> }</tbody></table></section> }
+		</div>
 	</div>
 } @else if (loadError()) {
 	<div class="state-panel" role="alert">

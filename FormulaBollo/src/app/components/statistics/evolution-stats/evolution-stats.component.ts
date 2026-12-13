@@ -36,6 +36,7 @@ export class EvolutionStatsComponent implements OnChanges {
   private request?: Subscription;
   private loadedSeason?: number;
   protected readonly isTeams = computed(() => this.typeSelected() === 'Equipos');
+  protected readonly skeletonChips = computed(() => Array.from({ length: this.isTeams() ? 10 : 20 }, (_, i) => i));
   protected readonly noun = computed(() => this.isTeams() ? 'escuderías' : 'pilotos');
   protected readonly source = computed(() => {
     const data = this.overview();

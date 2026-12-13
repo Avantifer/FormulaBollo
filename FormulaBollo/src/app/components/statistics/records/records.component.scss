@@ -89,8 +89,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-size: 1
 .ranking li { padding: 6px 0; border-top: 1px solid var(--rule); font-size: 12px; }
 .state-panel { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius-panel); text-align: center; }
 .retry-button { min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: var(--radius-row); background: var(--accent); color: var(--on-accent); cursor: pointer; }
-.skeleton-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-p-skeleton { display: block; margin-bottom: 12px; }
+.skeleton-link { display: inline-flex; align-items: center; max-width: 100%; }
 :host ::ng-deep .p-skeleton { animation: none; }
 @media (max-width: 1023px) {
   .records-title { display: block; }.totals { margin-top: 18px; }
@@ -103,9 +102,9 @@ p-skeleton { display: block; margin-bottom: 12px; }
   .record-table th, .record-table td { border: 0; padding: 4px 0; }
   .record-table th { grid-column: 1; }.record-table td { grid-column: 1 / -1; }
   .record-table .table-value { grid-column: 2; grid-row: 1; width: auto; max-width: 110px; }
-  .skeleton-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 639px) {
+  .skeleton-link { min-height: 44px; }
   h2 { font-size: 31px; }h3 { font-size: 24px; }
   a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%; }
   .totals { gap: 12px; }.totals > div { padding-left: 10px; flex: 1; }.totals dd { font-size: 25px; }

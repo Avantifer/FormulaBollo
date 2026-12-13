@@ -1,3 +1,4 @@
+import { layoutSnapshot } from '../statistics/skeleton-layout.fixture';
 import { CacheService } from '../../../shared/services/cache.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
@@ -49,7 +50,27 @@ describe('FantasyComponent', () => {
       expect(Array.from(root().querySelectorAll('h2')).map(heading => heading.textContent!.trim()).slice(0, 3)).toEqual(['Tu equipo', 'Clasificación', 'Iniciar sesión']);
       expect(root().textContent).toContain('$80M');
       expect(root().querySelectorAll('li.border-dashed').length).toBe(5);
-      expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelector('table:not([aria-hidden])')).toBeNull();
+    });
+
+    it('reserves the five leaderboard rows and login figure before data arrives', async () => {
+      const holder = document.createElement('div'); holder.innerHTML = root().outerHTML;
+      expect(holder.querySelectorAll('article:nth-child(2) tbody tr').length).toBe(5);
+      expect(holder.querySelector('article:nth-child(3) p[aria-hidden="true"]')).not.toBeNull();
+      const pending = root().outerHTML;
+      expect(root().textContent).not.toContain('Próxima jornada');
+      expect(root().querySelectorAll('section[aria-hidden] ol').length).toBe(1);
+      const data = fantasyFixture();
+      http.expectOne(request => request.url.endsWith('/seasons/fantasy')).flush([{ number: 2 }]);
+      http.expectOne(request => request.url.endsWith('/fantasy/clasification')).flush(data);
+      http.expectOne(request => request.url.endsWith('/races/all')).flush([]);
+      fixture.detectChanges();
+      for (const width of [375, 1280]) {
+        const selectors = ['article:nth-child(2) tbody tr:first-child'];
+        const before = await layoutSnapshot(pending, width, selectors);
+        const after = await layoutSnapshot(root().outerHTML, width, selectors);
+        expect(before[0]).withContext('home leaderboard/' + width).toEqual(after[0]);
+      }
     });
 
     it('sends visitors to register and keeps every access link pointing at the Fantasy routes', () => {

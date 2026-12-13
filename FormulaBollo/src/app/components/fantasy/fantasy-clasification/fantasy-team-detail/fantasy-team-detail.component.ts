@@ -1,3 +1,4 @@
+import { SkeletonModule } from 'primeng/skeleton';
 import { ImageVariantsDirective } from '../../../../../shared/directives/image-variants.directive';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { ImageService } from '../../../../../shared/services/image.service';
@@ -7,12 +8,13 @@ import { FantasyTeamDetail, fantasyInitials, fantasyUserInitials } from '../fant
 @Component({
   selector: 'app-fantasy-team-detail',
   standalone: true,
-  imports: [ImageVariantsDirective, SpaceToUnderscorePipe],
+  imports: [SkeletonModule, ImageVariantsDirective, SpaceToUnderscorePipe],
   templateUrl: './fantasy-team-detail.component.html',
   styleUrl: './fantasy-team-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FantasyTeamDetailComponent {
+  readonly loading = input(false);
   readonly detail = input<FantasyTeamDetail | null>(null);
   readonly announcement = computed(() => {
     const team = this.detail();

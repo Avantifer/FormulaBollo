@@ -48,7 +48,7 @@ export class ResultsComponent implements AfterViewInit, OnDestroy {
   protected readonly imageService = inject(ImageService);
   protected readonly utilsService = inject(UtilsService);
   protected initialSeasonNumber = Number(this.activatedRoute.snapshot.paramMap.get('season'));
-  private initialRaceName = (this.activatedRoute.snapshot.paramMap.get('name') ?? '').replaceAll('_', ' ');
+  protected initialRaceName = (this.activatedRoute.snapshot.paramMap.get('name') ?? '').replaceAll('_', ' ');
   protected seasonSelected = new Season(this.initialSeasonNumber, 'Temporada ' + this.initialSeasonNumber, this.initialSeasonNumber);
   protected raceSelected?: Race;
   protected readonly tabs: ResultsTab[] = ['Pilotos', 'Equipos', 'Penalizaciones'];

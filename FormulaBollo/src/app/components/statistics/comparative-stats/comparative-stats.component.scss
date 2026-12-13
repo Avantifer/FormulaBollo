@@ -47,7 +47,7 @@ p-select { display: flex; width: 100%; min-height: 44px; box-shadow: none; }
 .key-b::before { border-radius: 0; background: var(--b); }
 .metric-fill { display: block; height: 12px; background: color-mix(in srgb, var(--team-color) var(--muted-team-percent), var(--sector-flat)); }
 .metric-fill.result-color { background: var(--team-color); }
-.duel-metrics { padding: 0 16px; border: 1px solid var(--rule); border-radius: var(--radius-panel); background: var(--panel); }
+.metrics-panel { padding: 0 16px; border: 1px solid var(--rule); border-radius: var(--radius-panel); background: var(--panel); }
 .metric-heading { display: grid; grid-template-columns: minmax(0, 1fr) 250px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 48px; color: var(--ink-soft); font: 600 14px var(--font-display); text-transform: uppercase; text-align: center; }
 .metric-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 250px minmax(0, 1fr) 90px; align-items: center; min-height: 64px; border-top: 1px solid var(--rule); }
 .metric-value { font: 400 24px var(--font-display); color: var(--ink-soft); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -95,7 +95,7 @@ p-chart { position: absolute; inset: 0; display: block; width: 100%; height: 100
   .swap-button { width: 100%; }
   .legend { font-size: 12px; gap: 7px; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 5px; margin-top: 24px; }
-  .duel-metrics { padding: 0 8px; }
+  .metrics-panel { padding: 0 8px; }
   .metric-row { grid-template-columns: minmax(0, 48px) minmax(8px, 1fr) minmax(0, 116px) minmax(8px, 1fr) minmax(0, 48px); min-height: 82px; }
   .metric-heading { grid-template-columns: minmax(0, 1fr) minmax(0, 116px) minmax(0, 1fr); font-size: 12px; }
   .metric-value { font-size: 18px; }
@@ -108,3 +108,5 @@ p-chart { position: absolute; inset: 0; display: block; width: 100%; height: 100
   .race-cell { padding: 8px 6px; }
   .race-values { font-size: 12px; }
 }
+
+.skeleton-picker { height: 44px; }

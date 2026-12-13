@@ -15,7 +15,7 @@ import { environment } from '../../../../environments/environment';
 import { teamMarkColors } from '../../../constants';
 import { raceCodes } from '../evolution-stats/evolution-stats.charts';
 import { isVacant } from '../general-stats/general-stats.charts';
-import { buildComparisonChart, comparisonMetricLabel, comparisonMetrics, comparisonColors, ComparisonPalette, MUTED_TEAM_WEIGHT, Contender, duelHeadline, teamHeadToHead } from './comparative-stats.helpers';
+import { buildComparisonChart, comparisonMetricLabel, comparisonMetricDefinitions, comparisonMetrics, comparisonColors, ComparisonPalette, MUTED_TEAM_WEIGHT, Contender, duelHeadline, teamHeadToHead } from './comparative-stats.helpers';
 
 @Component({
   selector: 'app-comparative-stats',
@@ -34,6 +34,8 @@ export class ComparativeStatsComponent implements OnChanges {
   readonly typeSelected = input<'Pilotos' | 'Equipos'>('Pilotos');
   protected readonly overview = signal<StatisticsOverview | null>(null);
   protected readonly loading = signal(true);
+  protected readonly skeletonMetrics = computed(() => comparisonMetricDefinitions(this.isTeams()).map(([key, label, unit]) => ({ key, label, unit })));
+  protected readonly skeletonRaces = computed(() => Array.from({ length: this.seasonSelected().number === 0 ? 72 : 20 }, (_, i) => i));
   protected readonly loadError = signal(false);
   protected readonly selectedIds = signal<number[]>([]);
   protected readonly duel = signal<StatisticsHeadToHead | null>(null);
