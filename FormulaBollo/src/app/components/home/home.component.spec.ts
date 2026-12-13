@@ -41,6 +41,49 @@ describe('HomeComponent', () => {
     expect(title.classList.contains('border-accent')).toBeTrue();
   });
 
+  it('keeps the compact hero below md and restores the original hero from md in both themes', async () => {
+    const styles = Array.from(document.styleSheets).flatMap(sheet => {
+      try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
+      catch { return []; }
+    }).join('\n');
+    for (const dark of [false, true]) {
+      for (const width of [375, 640, 700, 767, 768, 1024, 1440]) {
+        const frame = document.createElement('iframe');
+        Object.assign(frame.style, { width: width + 'px', height: '800px', border: '0' });
+        document.body.append(frame);
+        try {
+          const doc = frame.contentDocument!;
+          doc.documentElement.innerHTML = '<head><style>' + styles + '</style></head><body>' + fixture.nativeElement.outerHTML + '</body>';
+          doc.documentElement.classList.toggle('dark', dark);
+          await doc.fonts.ready;
+          const view = frame.contentWindow!;
+          const hero = doc.querySelector<HTMLElement>('.principal-image')!;
+          const title = hero.querySelector('h1')!;
+          const titleStyle = view.getComputedStyle(title);
+          const mobile = width < 768;
+          const large = width >= 1024;
+          const fontSize = mobile ? 36 : large ? 99.2 : 72;
+          const context = `${width}px/${dark ? 'dark' : 'light'}`;
+          expect(hero.getBoundingClientRect().height).withContext(context + '/height').toBe(mobile ? 96 : large ? 360 : 288);
+          expect(parseFloat(titleStyle.fontSize)).withContext(context + '/font size').toBeCloseTo(fontSize, 1);
+          expect(titleStyle.borderLeftWidth).withContext(context + '/border').toBe(mobile ? '7px' : large ? '12px' : '10px');
+          expect(titleStyle.paddingLeft).withContext(context + '/padding').toBe(mobile ? '14px' : large ? '28px' : '20px');
+          expect(parseFloat(titleStyle.lineHeight)).withContext(context + '/leading').toBeCloseTo(fontSize * (mobile ? 1 : 0.92), 1);
+          expect(view.getComputedStyle(title.parentElement!).paddingBottom).withContext(context + '/title container').toBe(mobile ? '24px' : '0px');
+          const season = hero.querySelector<HTMLElement>('.season-label')!;
+          expect(season.getClientRects().length > 0).withContext(context + '/season displayed').toBe(mobile);
+          expect(view.getComputedStyle(season.parentElement!).display).withContext(context + '/season display').toBe(mobile ? 'block' : 'none');
+          const reference = doc.createElement('div');
+          reference.style.backgroundImage = mobile
+            ? 'linear-gradient(rgb(0 0 0 / 65%), rgb(0 0 0 / 80%))'
+            : 'linear-gradient(transparent 55%, var(--pit) 100%)';
+          doc.body.append(reference);
+          expect(view.getComputedStyle(hero, '::after').backgroundImage).withContext(context + '/gradient').toBe(view.getComputedStyle(reference).backgroundImage);
+        } finally { frame.remove(); }
+      }
+    }
+  });
+
   it('captures the current season at construction and reads it again when remounted', () => {
     const previous = environment.seasonActual;
     try {
@@ -76,7 +119,7 @@ describe('HomeComponent', () => {
           const view = frame.contentWindow!;
           const context = `${width}x${height}/${dark ? 'dark' : 'light'}`;
           const hero = doc.querySelector<HTMLElement>('.principal-image')!;
-          expect(hero.getBoundingClientRect().height).withContext(context + '/hero height').toBe(width < 768 ? 96 : 112);
+          expect(hero.getBoundingClientRect().height).withContext(context + '/hero height').toBe(width < 768 ? 96 : width < 1024 ? 288 : 360);
           const title = hero.querySelector('h1')!;
           const titleBox = title.getBoundingClientRect().toJSON();
           const heroBox = hero.getBoundingClientRect().toJSON();
