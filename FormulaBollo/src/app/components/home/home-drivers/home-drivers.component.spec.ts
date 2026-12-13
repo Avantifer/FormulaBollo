@@ -38,19 +38,64 @@ describe('HomeDriversComponent ranking and retry', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('uses identical linked rows for places 2–10 without leader gaps', () => {
+    points.getAllDriverPoints.and.returnValue(of(Array.from({ length: 10 }, (_, index) => ({
+      ...driverPointsFixture, rank: index + 1, totalPoints: 100 - index * 10,
+      positionChange: index === 1 ? 'ADVANCED' : index === 2 ? 'DROPPED' : 'SAME', positionChangeAmount: 1,
+      driver: { ...driverPointsFixture.driver, id: index + 1, name: 'Piloto ' + (index + 1) }
+    }))));
+    fixture.detectChanges();
+    const profiles = Array.from(fixture.nativeElement.querySelectorAll('a[href^="/drivers/"]')) as HTMLAnchorElement[];
+    expect(profiles[1].className).toBe(profiles[3].className);
+    expect(profiles[2].className).toBe(profiles[3].className);
+    expect(profiles[0].querySelector('h3.uppercase')).not.toBeNull();
+    expect(profiles[0].querySelector('img')).not.toBeNull();
+    for (const index of [1, 2]) {
+      expect(profiles[index].tagName).toBe('A');
+      expect(profiles[index].querySelector('[title]')?.classList.contains('uppercase')).toBeFalse();
+      expect(profiles[index].querySelector('.drivers-top10-start > span')?.textContent?.trim()).toBe(String(index + 1));
+      expect(profiles[index].querySelector('.drivers-top10-end')?.textContent).toContain((100 - index * 10) + ' Puntos');
+      expect(profiles[index].querySelector('.pi-chevron-right')).not.toBeNull();
+      expect(profiles[index].querySelector('.drivers-top10-line.border-Ferrari')).not.toBeNull();
+      expect(profiles[index].querySelector('.drivers-top10-start > p')?.textContent).toBe('Ferrari');
+    }
+    expect(profiles[1].querySelector('.sr-only')?.textContent).toBe('Sube 1 puesto');
+    expect(profiles[2].querySelector('.sr-only')?.textContent).toBe('Baja 1 puesto');
+    expect(fixture.nativeElement.querySelector('.driver-gap')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toMatch(/a (10|20)/);
+    const styles = Array.from(document.styleSheets).flatMap(sheet => {
+      try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
+      catch { return []; }
+    }).join('\n');
+    for (const width of [375, 610]) {
+      const frame = document.createElement('iframe');
+      Object.assign(frame.style, { width: width + 'px', height: '1500px', border: '0' });
+      document.body.append(frame);
+      try {
+        const doc = frame.contentDocument!;
+        doc.documentElement.innerHTML = '<head><style>' + styles + '</style></head><body>' + fixture.nativeElement.outerHTML + '</body>';
+        const rows = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href^="/drivers/"]')).slice(1);
+        expect(rows[0].offsetHeight).withContext(width + '/height').toBe(rows[2].offsetHeight);
+        const gaps = rows.slice(0, 3).map((row, index) => rows[index + 1].getBoundingClientRect().top - row.getBoundingClientRect().bottom);
+        expect(gaps[0]).withContext(width + '/2→3').toBe(gaps[2]);
+        expect(gaps[1]).withContext(width + '/3→4').toBe(gaps[2]);
+      } finally { frame.remove(); }
+    }
+  });
+
   it('shows loading until points arrive, then renders the ranking and podium order', async () => {
     const response = new Subject<DriverPoints[]>();
     points.getAllDriverPoints.and.returnValue(response);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('p-skeleton')).not.toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('.drivers-top10-container').length).toBe(7);
-    expect(fixture.nativeElement.querySelectorAll('.grid > *').length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('.drivers-top10-container').length).toBe(9);
+    expect(fixture.nativeElement.querySelectorAll('.grid > *').length).toBe(2);
     response.next(ranking);
     await fixture.whenStable();
     expect(points.getAllDriverPoints).toHaveBeenCalledOnceWith(environment.seasonActual.number, 10);
     expect(drivers.getAllDrivers).not.toHaveBeenCalled();
     expect(Array.from(fixture.nativeElement.querySelectorAll('app-top3-drivers a'),
-      (link: any) => link.querySelector('h3')?.textContent?.trim())).toEqual(ranking.map(point => point.driver.name));
+      (link: any) => link.querySelector('[title]')?.getAttribute('title'))).toEqual(ranking.map(point => point.driver.name));
     expect((fixture.componentInstance as any).driverPoints()).toEqual(ranking);
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Segundo');
@@ -72,13 +117,13 @@ describe('HomeDriversComponent ranking and retry', () => {
       expect(names).toEqual(ten.map(point => point.driver.name));
       expect(new Set(names).size).toBe(10);
       const rows = root.querySelectorAll('.drivers-top10-container');
-      expect(rows.length).toBe(7);
+      expect(rows.length).toBe(9);
       const badges = Array.from(root.querySelectorAll<HTMLElement>('.drivers-top10-start > span:first-child'));
-      expect(badges.map(badge => badge.textContent?.trim())).toEqual(withPoints ? ['4', '4', '6', '7', '8', '9', '10'] : ['4', '5', '6', '7', '8', '9', '10']);
+      expect(badges.map(badge => badge.textContent?.trim())).toEqual(withPoints ? ['2', '3', '4', '4', '6', '7', '8', '9', '10'] : ['2', '3', '4', '5', '6', '7', '8', '9', '10']);
       badges.forEach(badge => expect(badge.classList.contains('bg-pit')).toBeTrue());
       const links = root.querySelectorAll<HTMLAnchorElement>('a[href="/drivers"]');
       expect(links.length).toBe(1);
-      expect(rows[6].compareDocumentPosition(links[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(rows[8].compareDocumentPosition(links[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(links[0].parentElement?.className).not.toMatch(/md:hidden|hidden|md:block/);
       expect(points.getAllDriverPoints).toHaveBeenCalledOnceWith(environment.seasonActual.number, 10);
       expect(drivers.getAllDrivers.calls.count()).toBe(withPoints ? 0 : 1);
@@ -90,7 +135,7 @@ describe('HomeDriversComponent ranking and retry', () => {
     drivers.getAllDrivers.and.returnValue(of(['Uno', 'Dos', 'Tres', 'Cuatro', 'Vacante', 'vAcAnTe12', 'Siete'].map((name, id) => ({ ...driverPointsFixture.driver, id, name }))));
     fixture.detectChanges();
     expect(Array.from(fixture.nativeElement.querySelectorAll('.drivers-top10-start > span:first-child'),
-      (badge: any) => badge.textContent.trim())).toEqual(['4', '', '', '7']);
+      (badge: any) => badge.textContent.trim())).toEqual(['2', '3', '4', '', '', '7']);
   });
 
   for (const count of [1, 2, 3]) {
@@ -104,8 +149,8 @@ describe('HomeDriversComponent ranking and retry', () => {
         expect(links.length).toBe(1);
         expect(links[0]?.textContent).toContain('Ver clasificación completa');
         const top3 = root.querySelector('app-top3-drivers')!;
-        expect(root.querySelector('app-top10-drivers')).toBeNull();
-        expect(root.querySelector('.drivers-top10')).toBeNull();
+        expect(root.querySelector(':scope > div > app-top10-drivers')).toBeNull();
+        expect(root.querySelectorAll('.drivers-top10-container').length).toBe(count - 1);
         expect(root.querySelectorAll('a[href^="/drivers/"]').length).toBe(count);
         expect(top3.nextElementSibling?.contains(links[0])).toBeTrue();
         expect(links[0].parentElement?.className).not.toMatch(/md:hidden|hidden|md:block/);
@@ -122,7 +167,7 @@ describe('HomeDriversComponent ranking and retry', () => {
       try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
       catch { return []; }
     }).join('\n');
-    for (const width of [375, 800, 1280]) {
+    for (const width of [375, 610, 800, 1280]) {
       const frame = document.createElement('iframe');
       Object.assign(frame.style, { width: width + 'px', height: '1000px', border: '0' });
       document.body.append(frame);
@@ -130,7 +175,7 @@ describe('HomeDriversComponent ranking and retry', () => {
         const doc = frame.contentDocument!;
         doc.documentElement.innerHTML = '<head><style>' + styles + '</style></head><body>' + fixture.nativeElement.outerHTML + '</body>';
         const podium = doc.querySelector('app-top3-drivers > div')!.getBoundingClientRect();
-        const row = doc.querySelector('.drivers-top10-container')!.getBoundingClientRect();
+        const row = doc.querySelector('.relative.my-container > app-top10-drivers .drivers-top10-container')!.getBoundingClientRect();
         const link = doc.querySelector<HTMLAnchorElement>('a[href="/drivers"]')!;
         expect(row.top - podium.bottom).withContext('gap at ' + width).toBeLessThanOrEqual(8);
         expect(link.getBoundingClientRect().height).toBeGreaterThan(0);

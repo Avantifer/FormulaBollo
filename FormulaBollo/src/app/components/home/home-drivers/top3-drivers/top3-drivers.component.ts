@@ -7,14 +7,17 @@ import { Driver } from '../../../../../shared/models/driver';
 import { RouterLink } from '@angular/router';
 import { SpaceToUnderscorePipe } from '../../../../../shared/pipes/spaceToUnderscore.pipe';
 import { ImageService } from '../../../../../shared/services/image.service';
+import { Top10DriversComponent } from '../top10-drivers/top10-drivers.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-top3-drivers',
+  host: { class: 'block' },
   imports: [
     ImageVariantsDirective,
     RouterLink,
-    SpaceToUnderscorePipe
+    SpaceToUnderscorePipe,
+    Top10DriversComponent
   ],
   templateUrl: './top3-drivers.component.html'
 })
@@ -24,7 +27,6 @@ export class Top3DriversComponent {
   
   readonly top3: InputSignal<Driver[] | DriverPoints[]> = input<Driver[] | DriverPoints[]>([]);  
   protected displayTop3: DriverPoints[] = [];
-  protected pointGaps: number[] = [];
 
   constructor() {
     effect(() => {
@@ -34,11 +36,6 @@ export class Top3DriversComponent {
 
   private prepareDisplayDrivers(): void {
     const drivers = (this.top3() as Array<Driver | DriverPoints | undefined>).filter((d): d is Driver | DriverPoints => !!d);
-    const leaderPoints = (drivers[0] as DriverPoints | undefined)?.totalPoints;
-    this.pointGaps = drivers.map(driver => {
-      const points = (driver as DriverPoints).totalPoints;
-      return leaderPoints !== undefined && points !== undefined ? leaderPoints - points : 0;
-    });
     this.displayTop3 = drivers.map((driver: Driver | DriverPoints, index: number) => {
       if ((driver as DriverPoints).totalPoints !== undefined) {
         return driver as DriverPoints;

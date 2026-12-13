@@ -32,7 +32,7 @@ describe('Skeleton layout parity', () => {
       try { return Array.from(sheet.cssRules, rule => rule.cssText).filter(rule => !rule.startsWith('@import')); }
       catch { return []; }
     }).join('\n');
-    for (const width of [375, 640, 1280]) {
+    for (const width of [375, 610, 1280]) {
       const frame = document.createElement('iframe');
       Object.assign(frame.style, { width: width + 'px', height: '20000px', border: '0' });
       document.body.append(frame);
@@ -60,6 +60,9 @@ describe('Skeleton layout parity', () => {
               const b = after[index].getBoundingClientRect();
               expect(a.height).withContext(context + '/' + index + ' nonzero').toBeGreaterThan(0);
               expect(Math.abs(a.height - b.height)).withContext(context + '/' + index + ' height').toBeLessThanOrEqual(2);
+              if (loadingSelector === '.relative.my-container') {
+                expect(element.offsetHeight).withContext(context + ' total height').toBe(after[index].offsetHeight);
+              }
               expect(Math.abs(a.width - b.width)).withContext(context + '/' + index + ' width').toBeLessThanOrEqual(2);
               expect(Math.abs(a.top - originBefore.top - b.top + originAfter.top)).withContext(context + '/' + index + ' top').toBeLessThanOrEqual(2);
               expect(Math.abs(a.left - originBefore.left - b.left + originAfter.left)).withContext(context + '/' + index + ' left').toBeLessThanOrEqual(2);
@@ -76,7 +79,7 @@ describe('Skeleton layout parity', () => {
     }
   }
 
-  it('matches the home podium, seven rows and final link', async () => {
+  it('matches the home leader, nine identical rows, final link and total height', async () => {
     const response = new Subject<typeof drivers>();
     spyOn(TestBed.inject(ResultApiService), 'getAllDriverPoints').and.returnValue(response);
     fixture = TestBed.createComponent(HomeDriversComponent);
@@ -85,7 +88,7 @@ describe('Skeleton layout parity', () => {
     response.next(drivers.slice(0, 10));
     fixture.detectChanges();
     await compare(loading, fixture.nativeElement.outerHTML,
-      ['.drivers-top10-container', ['.relative.my-container > .grid > *', 'app-top3-drivers > div > *'], '.relative.my-container > .mt-3', '.relative.my-container'], 7);
+      ['.drivers-top10-container', ['.leader-skeleton', 'app-top3-drivers > div > a'], '.relative.my-container > .mt-3', '.relative.my-container'], 9);
   });
 
   it('keeps the existing ten home team card heights and grid', async () => {
