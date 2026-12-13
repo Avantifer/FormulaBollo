@@ -2,11 +2,11 @@
 	<aside class="welcome flex min-w-0 flex-col bg-pit px-4 pb-6 pt-[22px] text-on-pit md:px-[clamp(24px,4.7vw,64px)] md:pb-[42px] md:pt-[52px]" aria-label="Bienvenida a Fantasy">
 		<p class="brand flex items-center gap-3 font-display text-xs font-semibold uppercase tracking-widest"><span class="h-1 w-[22px] shrink-0 bg-fantasy" aria-hidden="true"></span>FormulaBollo / Fantasy</p>
 		<h2 class="hero mb-[9px] mt-[15px] font-display text-[37px] leading-[1.05] font-bold uppercase md:mb-[18px] md:mt-[27px] md:max-w-[350px] md:text-[clamp(64px,6vw,80px)] md:leading-[.96]">{{ title() }}</h2>
-		<p class="hidden max-w-[350px] text-[15px] text-ink-soft md:block">{{ help() }}</p>
+		<p class="hidden max-w-[350px] text-(length:--text-sm) text-ink-soft md:block">{{ help() }}</p>
 		<p class="text-xs text-ink-soft md:hidden">{{ compactHelp() }}</p>
 		<section class="mb-8 mt-8 hidden md:block" aria-labelledby="auth-how">
 			<h3 id="auth-how" class="font-display text-sm font-semibold uppercase tracking-wider text-ink-soft">Así se juega</h3>
-			<ol class="mt-4 grid gap-3 text-[13px]">
+			<ol class="mt-4 grid gap-3 text-(length:--text-xs)">
 				<li class="flex items-center gap-4"><span class="step auth-step">01</span><p>Elige <strong>3 pilotos y 2 escuderías</strong></p></li>
 				<li class="flex items-center gap-4"><span class="step auth-step">02</span><p>Mantente bajo <strong>80 millones</strong></p></li>
 				<li class="flex items-center gap-4"><span class="step auth-step">03</span><p>Suma los <strong>puntos reales de cada carrera</strong></p></li>
@@ -21,13 +21,13 @@
 				<ol>
 					@for (row of podium(); track row.userId; let i = $index) {
 						<li class="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 border-t border-rule px-[18px] py-2.5">
-							<span class="position grid h-[34px] place-items-center rounded-row border-l-[3px] font-display text-[21px] font-bold tabular-nums" [class.bg-fantasy]="i === 0" [style.border-left-color]="'var(--podium-' + (i + 1) + ')'">{{ row.rank.toString().padStart(2, '0') }}</span>
+							<span class="position grid h-[34px] place-items-center rounded-row border-l-[3px] font-display text-(length:--text-xl) font-bold tabular-nums" [class.bg-fantasy]="i === 0" [style.border-left-color]="'var(--podium-' + (i + 1) + ')'">{{ row.rank.toString().padStart(2, '0') }}</span>
 							<strong class="wrap-anywhere text-sm font-medium">{{ row.username }}</strong>
-							<span class="font-display text-3xl font-bold tabular-nums">{{ row.points }} <small class="font-sans text-2xs font-normal text-ink-soft">puntos</small></span>
+							<span class="font-display text-3xl font-bold tabular-nums">{{ row.points }} <small class="font-sans text-(length:--text-xs) font-normal text-ink-soft">puntos</small></span>
 						</li>
 					}
 				</ol>
-				<p class="border-t border-rule px-[18px] py-3 text-2xs text-ink-soft">{{ season()?.total?.length }} usuarios · {{ played() }} de {{ season()?.races?.length }} carreras con elecciones</p>
+				<p class="border-t border-rule px-[18px] py-3 text-(length:--text-xs) text-ink-soft">{{ season()?.total?.length }} usuarios · {{ played() }} de {{ season()?.races?.length }} carreras con elecciones</p>
 			</section>
 		}
 	</aside>

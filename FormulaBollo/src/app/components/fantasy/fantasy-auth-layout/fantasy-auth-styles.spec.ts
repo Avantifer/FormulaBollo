@@ -4,8 +4,8 @@ describe('Shared Fantasy auth styles', () => {
     ['h1', 'auth-title', 'my-3 font-display text-[34px] leading-[1.05] font-bold uppercase tracking-[.015em] md:text-[40px]'],
     ['input', 'auth-input pr-14!', 'h-12! w-full min-w-0 pr-14! text-base! aria-invalid:border-sector-down! md:text-sm!'],
     ['button', 'auth-primary auth-submit aria-disabled:cursor-wait', 'flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft aria-disabled:cursor-wait'],
-    ['div', 'auth-alert auth-success', 'mb-[23px] flex gap-[11px] rounded-panel border border-rule border-l-[6px] border-l-sector-up bg-panel px-3.5 py-[13px] text-[13px] [&>i]:mt-[3px] [&>i]:text-sector-up [&_p]:mt-[5px] [&_p]:text-xs [&_p]:text-ink-soft'],
-    ['a', 'auth-link mt-4', 'mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-fantasy-text hover:underline hover:underline-offset-4'],
+    ['div', 'auth-alert auth-success', 'mb-[23px] flex gap-[11px] rounded-panel border border-rule border-l-[6px] border-l-sector-up bg-panel px-3.5 py-[13px] text-(length:--text-xs) [&>i]:mt-[3px] [&>i]:text-sector-up [&_p]:mt-[5px] [&_p]:text-xs [&_p]:text-ink-soft'],
+    ['a', 'auth-link mt-4', 'mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 text-(length:--text-xs) text-fantasy-text hover:underline hover:underline-offset-4'],
     ['p', 'my-4 mt-2 auth-field-error', 'my-4 mt-2 flex items-baseline gap-[7px] text-xs text-sector-down']
   ];
 

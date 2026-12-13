@@ -24,7 +24,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .entity-switch button[aria-pressed='true'] { background: var(--pit); color: var(--on-pit); }
 @media (max-width: 639px) {
   .content-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
-  .content-tab { padding: 10px 1px; font-size: 17px; }
+  .content-tab { padding: 10px 1px; font-size: var(--text-base); }
   .statistics-controls { flex-direction: column; align-items: stretch; }
   .entity-switch button { flex: 1; }
   select-seasons { align-self: flex-end; }

@@ -5,7 +5,7 @@
 .selection-heading h2 { font: 600 20px/1.15 var(--font-display); text-transform: uppercase; }
 .selection-heading p { margin-top: 8px; color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
 .comparison-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.comparison-chip { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: var(--radius-row); color: var(--ink); background: var(--panel); cursor: pointer; font-size: 13px; }
+.comparison-chip { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: var(--radius-row); color: var(--ink); background: var(--panel); cursor: pointer; font-size: var(--text-xs); }
 .comparison-chip span { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .comparison-chip[aria-pressed='false']:enabled:hover, .reset-button:hover { background: var(--panel-alt); }
 .comparison-chip[aria-pressed='true'] { border-color: var(--ink); background: var(--pit); color: var(--on-pit); }
@@ -17,7 +17,7 @@
 .selection-limit { margin-top: 12px; color: var(--ink-soft); font-size: 12px; }
 .chart-card { display: flex; flex-direction: column; min-width: 0; padding: 16px; border: 1px solid var(--rule); border-radius: var(--radius-panel); background: var(--panel); }
 .card-heading { margin-bottom: 18px; }
-.card-heading h3 { font: 600 23px/1.15 var(--font-display); text-transform: uppercase; letter-spacing: .3px; overflow-wrap: anywhere; }
+.card-heading h3 { font: 600 var(--text-2xl)/1.15 var(--font-display); text-transform: uppercase; letter-spacing: .3px; overflow-wrap: anywhere; }
 .card-heading p { margin-top: 8px; color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
 .chart-container { position: relative; min-width: 0; width: 100%; height: 420px; margin-bottom: 12px; }
 p-chart { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-width: 0; }

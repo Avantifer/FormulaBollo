@@ -4,7 +4,7 @@
 .metrics > div { padding: 0.75rem 1rem; border-right: 1px solid var(--rule); }
 .metrics > div:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
 .metrics > div:nth-child(even) { border-right: 0; }
-.metrics dt, .metrics small { color: var(--ink-soft); font-size: 0.8125rem; }
+.metrics dt, .metrics small { color: var(--ink-soft); font-size: var(--text-xs); }
 .metrics dd { font: 700 2rem/1.2 var(--font-display); margin: 0.4rem 0 0.1rem; }
 .pick { display: grid; grid-template-columns: 60px minmax(0, 1fr) 60px; column-gap: 0.5rem; }
 .team-stripe { width: 3px; left: -1px; top: 0; bottom: 0; border-radius: 4px 0 0 4px; }
@@ -15,7 +15,7 @@
 .pick-team { grid-column: 2; grid-row: 2; }
 .pick-score { grid-column: 3; grid-row: 1 / 4; flex-direction: column; align-items: end; justify-content: center; text-align: right; }
 .share { grid-column: 2 / 4; grid-row: 4; }
-.race-chart text { font: 11px var(--font-sans); fill: var(--ink-soft); }
+.race-chart text { font: var(--text-xs) var(--font-sans); fill: var(--ink-soft); }
 .race-chart rect { fill: var(--ink-soft); }
 .race-chart .active-race rect { fill: var(--fantasy); }
 .race-chart .unplayed text { fill: var(--sector-flat); }

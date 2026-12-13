@@ -117,4 +117,5 @@ jobs:
       - run: node --test scripts/image-variants.test.mjs
       - run: node --test scripts/static-shell.test.mjs
       - run: node --test scripts/template-accessibility.test.mjs
+      - run: node --test scripts/type-scale.test.mjs
       - run: npm run build

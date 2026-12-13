@@ -56,7 +56,7 @@
 					</ul>
 				}
 				@if (upcoming()[0]; as next) {
-					<p class="text-[0.9375rem] leading-snug"><span class="block font-display text-sm font-semibold uppercase tracking-wider text-ink-soft">Próxima jornada</span>{{ next.name }}@if (next.date) {, {{ formatDayLong(next.date) }}} (jornada {{ next.order }})</p>
+					<p class="text-(length:--text-sm) leading-snug"><span class="block font-display text-sm font-semibold uppercase tracking-wider text-ink-soft">Próxima jornada</span>{{ next.name }}@if (next.date) {, {{ formatDayLong(next.date) }}} (jornada {{ next.order }})</p>
 				}
 				<a [routerLink]="startLink" class="go mt-auto inline-flex min-h-12 items-center justify-center self-start rounded-row bg-fantasy px-6 font-semibold text-on-fantasy after:absolute after:inset-0 after:z-10 after:content-[''] hover:bg-[color-mix(in_srgb,var(--fantasy),black_15%)] max-md:self-stretch">Crear mi equipo</a>
 			</article>
@@ -107,7 +107,7 @@
 					} @else if (loading()) {
 						<p class="flex items-baseline gap-2.5" aria-hidden="true"><span class="relative font-display text-4xl font-bold leading-none text-transparent">00<p-skeleton width="100%" height="100%" class="absolute! inset-0" /></span><span class="text-ink-soft">usuarios en la misma liga</span></p>
 					}
-					<ul class="grid gap-2 text-[0.9375rem] leading-snug">
+					<ul class="grid gap-2 text-(length:--text-sm) leading-snug">
 						<li class="relative pl-4 before:absolute before:left-0 before:top-[0.55em] before:size-1.5 before:bg-fantasy before:content-['']">Guarda tu equipo cada jornada</li>
 						<li class="relative pl-4 before:absolute before:left-0 before:top-[0.55em] before:size-1.5 before:bg-fantasy before:content-['']">Mira los equipos que eligieron los demás</li>
 					</ul>
@@ -198,8 +198,8 @@
 						<summary class="flex min-h-16 cursor-pointer list-none items-center gap-3.5 px-4 py-2.5 hover:bg-panel-alt focus-visible:-outline-offset-2! sm:px-5 [&::-webkit-details-marker]:hidden after:ml-auto after:size-2.5 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-b-2 after:border-r-2 after:border-ink-soft after:content-[''] group-open:after:translate-y-0.5 group-open:after:-rotate-135">
 							<span class="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-row bg-pit font-display text-lg font-bold text-on-pit" aria-hidden="true">{{ i + 1 }}</span>
 							<span class="grid min-w-0 gap-0.5">
-								<b class="font-display text-[1.375rem] font-bold uppercase leading-tight tracking-wide">{{ item.title }}</b>
-								<span class="text-[0.9375rem] leading-snug text-ink-soft">{{ item.summary }}</span>
+								<b class="font-display text-(length:--text-xl) font-bold uppercase leading-tight tracking-wide">{{ item.title }}</b>
+								<span class="text-(length:--text-sm) leading-snug text-ink-soft">{{ item.summary }}</span>
 							</span>
 						</summary>
 						<div class="grid gap-4 px-4 pb-5 pt-1 sm:px-5 sm:pb-6 md:pl-[66px] lg:grid-cols-[4fr_8fr] lg:items-start lg:gap-8">

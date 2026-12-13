@@ -110,10 +110,10 @@ button:focus-visible {
   padding: 0;
   color: color-mix(in srgb, var(--on-pit) 70%, transparent);
 
-  .pi { font-size: 22px; }
+  .pi { font-size: var(--text-xl); }
 
   .tab-label {
-    font-size: var(--text-2xs);
+    font-size: var(--text-xs);
     line-height: 1.2;
     letter-spacing: 0;
   }

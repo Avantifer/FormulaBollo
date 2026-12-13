@@ -13,7 +13,7 @@
 			<div aria-busy="true" aria-label="Cargando carreras">
 				<div class="race-hero relative isolate flex min-w-0 overflow-hidden rounded-panel border border-rule bg-pit text-on-pit" aria-hidden="true"><span class="absolute inset-0"><p-skeleton width="100%" height="100%" /></span></div>
 				<section class="mt-6 md:mt-7" aria-hidden="true">
-					<h2 id="loading-calendar-title" class="mb-3 font-display text-2xl font-bold uppercase tracking-wide md:mb-4 md:text-[26px]">Calendario</h2>
+					<h2 id="loading-calendar-title" class="mb-3 font-display text-2xl font-bold uppercase tracking-wide md:mb-4 md:text-(length:--text-2xl)">Calendario</h2>
 					<div class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
 						@for (item of 24 | skeletonItems; track $index) {
 							<div class="calendar-row group grid min-w-0 items-center gap-2.5 rounded-row border border-rule bg-panel p-3 text-ink transition-colors hover:border-ink-soft hover:bg-panel-alt focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none md:gap-3 md:p-4">
@@ -22,7 +22,7 @@
 									<span class="race-name relative block text-sm font-medium leading-snug underline-offset-4"><span class="invisible">Carrera</span><p-skeleton width="85%" height="100%" class="absolute! inset-0" /></span>
 									<div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
 										<time class="relative text-xs text-ink-soft tabular-nums"><span class="invisible">00/00/0000</span><p-skeleton width="100%" height="100%" class="absolute! inset-0" /></time>
-										<span class="relative inline-flex items-center gap-1 rounded-row bg-pit px-1.5 py-0.5 font-display text-2xs font-semibold uppercase text-on-pit"><i class="pi pi-check invisible" aria-hidden="true"></i><span class="invisible">Completada</span><p-skeleton width="100%" height="100%" class="absolute! inset-0" /></span>
+										<span class="relative inline-flex items-center gap-1 rounded-row bg-pit px-1.5 py-0.5 font-display text-(length:--text-xs) font-semibold uppercase text-on-pit"><i class="pi pi-check invisible" aria-hidden="true"></i><span class="invisible">Completada</span><p-skeleton width="100%" height="100%" class="absolute! inset-0" /></span>
 									</div>
 								</div>
 								<p-skeleton width="12px" height="12px" />
@@ -53,7 +53,7 @@
 				</div>
 			</section>
 			<section class="mt-6 md:mt-7" aria-labelledby="calendar-title">
-				<h2 id="calendar-title" class="mb-3 font-display text-2xl font-bold uppercase tracking-wide md:mb-4 md:text-[26px]">Calendario</h2>
+				<h2 id="calendar-title" class="mb-3 font-display text-2xl font-bold uppercase tracking-wide md:mb-4 md:text-(length:--text-2xl)">Calendario</h2>
 				<div class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
 					@for (race of calendarRaces(); track race.id) {
 						<a class="calendar-row group grid min-w-0 items-center gap-2.5 rounded-row border border-rule bg-panel p-3 text-ink transition-colors hover:border-ink-soft hover:bg-panel-alt focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none md:gap-3 md:p-4"
@@ -65,7 +65,7 @@
 								<div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
 									<time class="text-xs text-ink-soft tabular-nums" [attr.datetime]="race.dateStart | raceDate: 'yyyy-MM-dd'">{{ race.dateStart | raceDate: 'dd/MM/yyyy' }}</time>
 									@if (race.finished) {
-										<span class="inline-flex items-center gap-1 rounded-row bg-pit px-1.5 py-0.5 font-display text-2xs font-semibold uppercase text-on-pit"><i class="pi pi-check text-sector-up" aria-hidden="true"></i>Completada</span>
+										<span class="inline-flex items-center gap-1 rounded-row bg-pit px-1.5 py-0.5 font-display text-(length:--text-xs) font-semibold uppercase text-on-pit"><i class="pi pi-check text-sector-up" aria-hidden="true"></i>Completada</span>
 									}
 								</div>
 							</div>

@@ -3,16 +3,16 @@
 .auth-eyebrow { @apply font-display text-xs font-semibold uppercase tracking-widest text-ink-soft; }
 .auth-heading { @apply mb-[27px]; }
 .auth-form { @apply grid gap-5; }
-.auth-label { @apply mb-2 block text-[13px] font-semibold; }
+.auth-label { @apply mb-2 block text-(length:--text-xs) font-semibold; }
 .auth-input { @apply h-12! w-full min-w-0 text-base! aria-invalid:border-sector-down! md:text-sm!; }
-.auth-link { @apply inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-fantasy-text hover:underline hover:underline-offset-4; }
+.auth-link { @apply inline-flex min-h-11 cursor-pointer items-center gap-2 text-(length:--text-xs) text-fantasy-text hover:underline hover:underline-offset-4; }
 .auth-primary { @apply flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-fantasy bg-fantasy px-4 py-3 text-sm font-semibold text-on-fantasy; }
 .auth-submit { @apply enabled:hover:brightness-90 disabled:cursor-not-allowed disabled:border-dashed disabled:border-ink-soft disabled:bg-panel-alt disabled:text-ink-soft; }
 .auth-secondary { @apply flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row border border-rule bg-panel px-4 py-3 text-sm font-semibold text-ink; }
 .auth-field-error { @apply mt-2 flex items-baseline gap-[7px] text-xs text-sector-down; }
-.auth-note { @apply mt-[9px] text-center text-2xs text-ink-soft; }
-.auth-alternative { @apply mt-[25px] border-t border-rule pt-[17px] text-[13px] text-ink-soft; }
-.auth-alert { @apply mb-[23px] flex gap-[11px] rounded-panel border border-rule bg-panel px-3.5 py-[13px] text-[13px] [&>i]:mt-[3px] [&>i]:text-sector-down [&_p]:mt-[5px] [&_p]:text-xs [&_p]:text-ink-soft; }
+.auth-note { @apply mt-[9px] text-center text-(length:--text-xs) text-ink-soft; }
+.auth-alternative { @apply mt-[25px] border-t border-rule pt-[17px] text-(length:--text-xs) text-ink-soft; }
+.auth-alert { @apply mb-[23px] flex gap-[11px] rounded-panel border border-rule bg-panel px-3.5 py-[13px] text-(length:--text-xs) [&>i]:mt-[3px] [&>i]:text-sector-down [&_p]:mt-[5px] [&_p]:text-xs [&_p]:text-ink-soft; }
 // Keep variable shorthands and side overrides in separate rules, as the original
 // utilities did, so CSSOM copies used by responsive tests retain all four sides.
 .auth-alert { @apply border-l-[6px] border-l-sector-down; }

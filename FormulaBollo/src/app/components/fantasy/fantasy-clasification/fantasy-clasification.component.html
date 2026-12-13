@@ -23,7 +23,7 @@
 			@if (!loading() && !failed() && data()) {
 				<p class="filter-note self-center text-xs text-ink-soft"><strong class="font-display text-2xl text-ink">{{ played() }} / {{ season()?.races?.length ?? 0 }}</strong> carreras con datos<span class="block">Las carreras pendientes aparecen como «Sin datos».</span></p>
 			} @else if (loading()) {
-				<p class="filter-note self-center text-xs text-ink-soft" aria-hidden="true"><span class="flex h-8 items-center"><p-skeleton width="24ch" height="1.5rem" /></span><span class="block h-[2lh] sm:h-[1lh]"><p-skeleton width="100%" height="100%" /></span></p>
+				<p class="filter-note self-center text-xs text-ink-soft" aria-hidden="true"><span class="flex h-8 items-center"><p-skeleton width="24ch" height="1.5rem" /></span><span class="relative block"><span class="invisible">Las carreras pendientes aparecen como «Sin datos».</span><p-skeleton width="100%" height="100%" class="absolute! inset-0" /></span></p>
 			}
 		</section>
 		@if (loading()) {
