@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '../shared/helpers/reduced-motion';
+
 // Errors
 export const ERROR_TEAM_FETCH: string = "No se pudo obtener los equipos correctamente";
 export const ERROR_RESULT_FETCH: string = "No se ha podido recoger los resultados";
@@ -124,6 +126,7 @@ export function getPieChartOptions(isDarkMode: boolean): any {
 
 export function getLineChartOptions(isDarkMode: boolean, displayLegend: boolean = true): any {
   return {
+    animation: prefersReducedMotion() ? false : undefined,
     responsive: true,
     locale: 'es-ES',
     maintainAspectRatio: false,

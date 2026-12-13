@@ -8,6 +8,13 @@ import {
 } from './constants';
 
 describe('Chart theme', () => {
+  for (const reduced of [false, true]) {
+    it(`respects ${reduced ? 'reduced' : 'normal'} motion in Fantasy line charts`, () => {
+      const media = spyOn(window, 'matchMedia').and.returnValue({ matches: reduced } as MediaQueryList);
+      expect(getLineChartOptions(false, false).animation).toBe(reduced ? false : undefined);
+      expect(media).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+    });
+  }
   for (const mobile of [false, true]) {
     it(`renders Spanish decimal ticks and tooltip values in ${mobile ? 'horizontal bars' : 'lines'}`, () => {
       const canvas = document.createElement('canvas');

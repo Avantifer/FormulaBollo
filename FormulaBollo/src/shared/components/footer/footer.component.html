@@ -3,7 +3,7 @@
 		<div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
 			<div>
 				<div class="flex items-center mb-4">
-					<img src="/assets/images/logo/logo-fb.svg" alt="Logo" class="h-10 w-auto mr-2" />
+					<img src="/assets/images/logo/logo-fb.svg" alt="" class="h-10 w-auto mr-2" />
 					<h2 class="text-2xl font-bold">FORMULA BOLLO</h2>
 				</div>
 				<p class="text-on-pit/80 text-sm">{{ textMainFooter() }}</p>
@@ -53,7 +53,7 @@
 				</h3>
 				@for (navigation of contactRouters; track $index) {
 					<p class="flex items-center my-1">
-						<i class="text-xl mr-2" [class]="navigation.icon"></i>
+						<i class="text-xl mr-2" [class]="navigation.icon" aria-hidden="true"></i>
 						<a [href]="navigation.routerLink" target="_blank" rel="noopener noreferrer">
 							{{ navigation.label }}
 						</a>
@@ -64,9 +64,9 @@
 		<div
 			class="border-t py-6 mt-6 flex flex-col lg:flex-row justify-between items-center text-sm"
 			[class]="isFantasy() ? 'border-fantasy/50' : 'border-accent/50'">
-			<p class="w-full lg:w-auto">© 2025 Formula Bollo. Todos los derechos reservados.</p>
+			<p class="w-full lg:w-auto">© {{ currentYear }} Formula Bollo. Todos los derechos reservados.</p>
 			<span class="flex items-center gap-2">
-				<i class="pi pi-code text-xl"></i>
+				<i class="pi pi-code text-xl" aria-hidden="true"></i>
 				Desarrollado por Fernando Ruiz (Avantifer)
 			</span>
 		</div>

@@ -29,7 +29,7 @@
 		<ng-template pTemplate="item" let-season>
 			<div class="flex items-center gap-2">
 				@if (season.name === seasonForm.get('season')?.value.name) {
-					<i class="pi pi-check" style="font-size: 14px"></i>
+					<i class="pi pi-check" style="font-size: 14px" aria-hidden="true"></i>
 				} @else {
 					<div class="w-[14px]"></div>
 				}

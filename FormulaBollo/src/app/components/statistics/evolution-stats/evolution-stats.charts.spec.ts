@@ -4,6 +4,11 @@ import { Context } from 'chartjs-plugin-datalabels';
 import { buildEvolutionChart, EvolutionSeries } from './evolution-stats.charts';
 
 describe('Evolution points chart', () => {
+  it('disables animation for reduced motion', () => {
+    spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+    expect(chart().options.animation).toBeFalse();
+  });
+
   const palette = { ink: '#14171B', soft: '#4A525C', rule: '#DEE1E5', panel: '#FFFFFF' };
   const all: EvolutionSeries[] = Array.from({ length: 6 }, (_, index) => ({
     id: index + 1, name: 'Piloto ' + (index + 1), color: '#14171B', cumulative: [25 - index, 50 - index]

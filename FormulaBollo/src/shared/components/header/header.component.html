@@ -48,7 +48,7 @@
           <li class="flex min-w-0 flex-1">
             @if (item.routerLink) {
               <a class="header-tab flex min-w-0 flex-1 flex-col items-center justify-center gap-1 font-display font-semibold uppercase"
-                [routerLink]="item.routerLink" [attr.aria-label]="item.label" [attr.aria-current]="isActive(item.routerLink) ? 'page' : null">
+                [routerLink]="item.routerLink" [attr.aria-label]="visibleCount() >= 6 && item.shortLabel && item.shortLabel !== item.label ? item.shortLabel + ' (' + item.label + ')' : null" [attr.aria-current]="isActive(item.routerLink) ? 'page' : null">
                 <span [class]="item.icon" aria-hidden="true"></span>
                 <span class="tab-label block w-full truncate text-center">{{ visibleCount() >= 6 ? (item.shortLabel ?? item.label) : item.label }}</span>
               </a>

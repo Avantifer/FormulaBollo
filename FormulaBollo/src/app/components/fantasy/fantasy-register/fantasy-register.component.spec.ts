@@ -76,6 +76,26 @@ describe('FantasyRegisterComponent', () => {
     expect(localStorage.getItem('auth')).toBe('test-token');
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/fantasy']);
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Te has registrado correctamente');
+    expect(fixture.nativeElement.querySelector('a.auth-primary').getAttribute('href')).toBe('/fantasy/team');
+    const success = fixture.nativeElement.querySelector('[role="status"]') as HTMLElement;
+    expect(success.classList).toContain('border-l-sector-up');
+    expect(success.classList).toContain('[&>i]:text-sector-up');
+    expect(success.className).not.toContain('sector-down');
+    expect(success.className).not.toContain('!');
+    const root = document.documentElement;
+    const wasDark = root.classList.contains('dark');
+    const token = document.createElement('span');
+    token.style.color = 'var(--sector-up)';
+    success.append(token);
+    try {
+      for (const dark of [false, true]) {
+        root.classList.toggle('dark', dark);
+        const color = getComputedStyle(token).color;
+        expect(getComputedStyle(success).borderLeftColor).toBe(color);
+        expect(getComputedStyle(success).borderLeftWidth).toBe('6px');
+        expect(getComputedStyle(success.querySelector('i')!).color).toBe(color);
+      }
+    } finally { token.remove(); root.classList.toggle('dark', wasDark); }
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Confirma tu correo con el enlace que te hemos enviado para poder guardar tu equipo.');
     expect(fixture.nativeElement.textContent).not.toContain('elige tus 3 pilotos');
     expect(toast).toHaveBeenCalledOnceWith('Te has registrado correctamente. Confirma tu correo con el enlace que te hemos enviado para poder guardar tu equipo.');

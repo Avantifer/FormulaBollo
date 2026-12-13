@@ -111,7 +111,7 @@ describe('HeaderComponent navigation and layout', () => {
       expect(nav(label).querySelector('a[aria-current="page"]')!.getAttribute('href')).toBe('/drivers');
     }
     expect(Array.from(nav('Navegación inferior').querySelectorAll('a'), link => link.getAttribute('aria-label')))
-      .toEqual(links.map(([label]) => label));
+      .toEqual(links.map(() => null));
     render('/admin/users', true);
     expectLinks(nav('Navegación principal'), [...links, ['Administración', '/admin']]);
     expectLinks(nav('Navegación inferior'), [
@@ -119,7 +119,7 @@ describe('HeaderComponent navigation and layout', () => {
       ['Estad.', '/statistics'], ['Admin', '/admin'],
     ]);
     expect(Array.from(nav('Navegación inferior').querySelectorAll('a'), link => link.getAttribute('aria-label')))
-      .toEqual([...links.map(([label]) => label), 'Administración']);
+      .toEqual([null, 'Escud. (Escuderías)', 'Result. (Resultados)', null, 'Estad. (Estadísticas)', 'Admin (Administración)']);
     for (const label of ['Navegación principal', 'Navegación inferior']) {
       expect(nav(label).querySelector('a[aria-current="page"]')!.getAttribute('href')).toBe('/admin');
     }

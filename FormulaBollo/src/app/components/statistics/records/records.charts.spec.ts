@@ -12,6 +12,11 @@ describe('records charts', () => {
     return buildRecordsChart(data.victoryProgress, data.seasons, mobile, palette);
   };
 
+  it('disables animation for reduced motion', () => {
+    spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+    expect(build().options.animation).toBeFalse();
+  });
+
   it('uses 12px chart text and final labels', () => {
     const chart = build();
     expect(chart.options.font?.size).toBe(12);

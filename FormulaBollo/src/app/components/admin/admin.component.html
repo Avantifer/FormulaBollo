@@ -4,9 +4,9 @@
 			<div class="flex">
 				<p-button class="block shrink-0 lg:hidden menuButton pr-3" ariaLabel="Menú de administración" (click)="isAdminMenuOpen = !isAdminMenuOpen">
 					@if (isAdminMenuOpen) {
-						<i class="pi pi-chevron-left"></i>
+						<i class="pi pi-chevron-left" aria-hidden="true"></i>
 					} @else {
-						<i class="pi pi-bars"></i>
+						<i class="pi pi-bars" aria-hidden="true"></i>
 					}
 				</p-button>
 				<h1 class="font-display uppercase tracking-wide text-ink text-display-md mb-8 mt-1">Panel de administración</h1>
@@ -20,7 +20,7 @@
 								class="flex items-center w-full rounded-row cursor-pointer text-ink-soft hover:bg-panel-alt hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
 								[class.menu-item-selected]="isActive(item.routerLink)"
 								[routerLink]="item.routerLink">
-								<span [class]="item.icon"></span>
+								<span [class]="item.icon" aria-hidden="true"></span>
 								<span class="ml-2">{{ item.label }}</span>
 							</a>
 						</ng-template>

@@ -30,6 +30,21 @@ describe('FooterComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('footer').length).toBe(1);
   });
 
+  it('uses a decorative logo and the current copyright year', () => {
+    expect(fixture.nativeElement.querySelector('img').getAttribute('alt')).toBe('');
+    expect(fixture.nativeElement.textContent).toContain(`© ${new Date().getFullYear()} Formula Bollo`);
+  });
+
+  for (const reduced of [false, true]) {
+    it(`scrolls footer links with ${reduced ? 'reduced' : 'normal'} motion`, () => {
+      spyOn(window, 'matchMedia').and.returnValue({ matches: reduced } as MediaQueryList);
+      const scroll = spyOn(window, 'scrollTo');
+      spyOn(component.router, 'navigateByUrl').and.resolveTo(true);
+      fixture.nativeElement.querySelector('a[href="/home"]').click();
+      expect(scroll as jasmine.Spy).toHaveBeenCalledWith({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    });
+  }
+
   const informationColumn = (): HTMLElement => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.flex-col'))
     .find(column => column.querySelector('h3')?.textContent.trim() === 'Información') as HTMLElement;
 

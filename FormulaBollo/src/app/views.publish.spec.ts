@@ -149,7 +149,7 @@ const views: ViewCase[] = [
     params: kind === 'driver' ? { driverName: driver.name } : kind === 'team' ? { teamName: team.name } : {}
   })),
   { name: 'team filters', component: TeamsFiltersComponent, endpoints: ['/teams/all'], marker: 'Alpine', season: 2,
-    inputs: { season: historical, showFilters: true, variant: 'logos', initialSelectedTeams: ['Ferrari'] },
+    inputs: { season: historical, initialSelectedTeams: ['Ferrari'] },
     selection: 'season', change: f => f.componentRef.setInput('season', previous) },
   { name: 'race selector', component: SelectRacesComponent, endpoints: ['/races/all'], marker: 'Published circuit', season: 2,
     inputs: { season: historical }, prepare: f => raceSelector(f).racesForm.get('race')!.setValue(otherRace),
