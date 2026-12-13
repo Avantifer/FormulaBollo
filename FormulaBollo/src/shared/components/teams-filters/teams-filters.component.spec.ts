@@ -34,6 +34,15 @@ describe('TeamsFiltersComponent', () => {
     expect(fixture.nativeElement.querySelector('p-chip')).toBeNull();
   });
 
+  it('shows an outer ring only on pressed buttons', () => {
+    fixture.detectChanges();
+    expect(getComputedStyle(logo('Todos los equipos')).boxShadow).not.toBe('none');
+    expect(getComputedStyle(logo('Ferrari')).boxShadow).toBe('none');
+    click('Ferrari');
+    expect(getComputedStyle(logo('Ferrari')).boxShadow).not.toBe('none');
+    expect(getComputedStyle(logo('Todos los equipos')).boxShadow).toBe('none');
+  });
+
   it('supports multiple teams, deselection, return to Todos and clearing all', () => {
     const emit = spyOn(fixture.componentInstance.selectedTeamsChanged, 'emit');
     fixture.detectChanges();

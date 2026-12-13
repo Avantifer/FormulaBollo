@@ -6,3 +6,4 @@
 .team-logos { padding-inline: 0.25rem; }
 .team-filter-logo, .team-filter-all { width: 2.75rem; height: 2.75rem; }
 .team-filter-logo { background: #E9ECEF; border-width: 1px; padding: 7px; }
+.team-filter-logo[aria-pressed="true"], .team-filter-all[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
