@@ -734,6 +734,22 @@ describe('FantasyTeamComponent', () => {
     expect(component.chart()).toBeNull();
   });
 
+  it('uses the current neutral token for an unknown team in both chart series', async () => {
+    api.getDriverPoints.and.returnValue(of([{ race: { name: 'A' }, points: 10 }] as unknown as FantasyPointsDriver[]));
+    api.getDriverPrices.and.returnValue(of([{ race: { name: 'A' }, price: 5 * M }] as unknown as FantasyPricesDriver[]));
+    create();
+    await ready();
+    const root = document.documentElement;
+    root.style.setProperty('--chart-neutral', '#123456');
+    try {
+      component.openChart(driver(99, 'Unknown driver', 'Unknown team', 5 * M));
+      for (const data of [component.chart()!.points!, component.chart()!.prices!]) {
+        expect(data.datasets[0].borderColor).toBe('#123456');
+        expect(data.datasets[0].backgroundColor).toBe('#123456');
+      }
+    } finally { root.style.removeProperty('--chart-neutral'); }
+  });
+
   it('opens the series of a team and keeps an empty chart when the series fail', async () => {
     api.getTeamPoints.and.returnValue(throwError(() => new Error('falla')));
     api.getTeamPrices.and.returnValue(of([]));

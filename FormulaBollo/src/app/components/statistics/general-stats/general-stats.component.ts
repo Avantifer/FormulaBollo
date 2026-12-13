@@ -1,3 +1,4 @@
+import { readCssToken } from '../../../../shared/helpers/css-token';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnChanges, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -80,12 +81,10 @@ export class GeneralStatsComponent implements OnChanges {
   });
   protected readonly palette = computed<StatisticsPalette>(() => {
     this.theme.isDarkTheme();
-    const styles = getComputedStyle(document.documentElement);
-    const token = (name: string) => styles.getPropertyValue('--' + name).trim();
     return {
-      ink: token('ink'), soft: token('ink-soft'), rule: token('rule'), panel: token('panel'),
-      up: token('sector-up'), down: token('sector-down'), best: token('sector-best'),
-      gold: token('podium-1'), silver: token('podium-2'), bronze: token('podium-3')
+      ink: readCssToken('ink'), soft: readCssToken('ink-soft'), rule: readCssToken('rule'), panel: readCssToken('panel'),
+      up: readCssToken('sector-up'), down: readCssToken('sector-down'), best: readCssToken('sector-best'),
+      gold: readCssToken('podium-1'), silver: readCssToken('podium-2'), bronze: readCssToken('podium-3')
     };
   });
   protected readonly cards = computed(() => {

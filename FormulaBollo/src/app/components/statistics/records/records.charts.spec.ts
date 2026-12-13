@@ -3,6 +3,7 @@ import { ChartConfiguration, ScriptableContext, TooltipItem } from 'chart.js';
 import { Context } from 'chartjs-plugin-datalabels';
 import { recordsFixture } from '../statistics.fixture';
 import { teamMarkColors } from '../../../constants';
+import { readCssToken } from '../../../../shared/helpers/css-token';
 import { buildRecordsChart, RECORD_MARKERS, RecordsPalette } from './records.charts';
 
 describe('records charts', () => {
@@ -85,9 +86,7 @@ describe('records charts', () => {
     canvas.width = 1000; canvas.height = 380;
     document.body.append(canvas);
     const data = recordsFixture();
-    const styles = getComputedStyle(document.documentElement);
-    const token = (name: string) => styles.getPropertyValue('--' + name).trim();
-    const chart = buildRecordsChart(data.victoryProgress, data.seasons, false, { ink: token('ink'), soft: token('ink-soft'), panel: token('panel'), rule: token('rule'), pending: token('panel-alt') });
+    const chart = buildRecordsChart(data.victoryProgress, data.seasons, false, { ink: readCssToken('ink'), soft: readCssToken('ink-soft'), panel: readCssToken('panel'), rule: readCssToken('rule'), pending: readCssToken('panel-alt') });
     const instance = new Chart(canvas, { type: 'line', data: chart.data, options: { ...chart.options, responsive: false }, plugins: chart.plugins } as ChartConfiguration<'line', (number | null)[]>);
     try {
       const ctx = canvas.getContext('2d')!;

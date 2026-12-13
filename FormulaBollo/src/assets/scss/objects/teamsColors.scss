@@ -1,16 +1,9 @@
 @use "../settings/colors";
 @use "sass:color";
 
-// Panel marks only: .on-* surfaces retain the brand background and text pair.
-@each $team, $brand in (
-  "Mercedes": colors.$colorMercedes, "Red_Bull": colors.$colorRedBull,
-  "Ferrari": colors.$colorFerrari, "McLaren": colors.$colorMcLaren,
-  "Alpine": colors.$colorAlpine, "AlphaTauri": colors.$colorAlphaTauri,
-  "Aston_Martin": colors.$colorAston, "Alfa_Romeo": colors.$colorAlfa,
-  "Alfa_Romeo_Racing": colors.$colorAlfa, "Haas": colors.$colorHaas,
-  "Williams": colors.$colorWilliams, "RB": colors.$colorRB,
-  "Kick_Sauber": colors.$colorKickSauber
-) {
+// Preserve the original light-mark order independently of the brand rule order.
+@each $team in ("Mercedes", "Red_Bull", "Ferrari", "McLaren", "Alpine", "AlphaTauri", "Aston_Martin", "Alfa_Romeo", "Alfa_Romeo_Racing", "Haas", "Williams", "RB", "Kick_Sauber") {
+  $brand: colors.team-color($team);
   :root:not(.dark) {
     .bg-#{$team}:not(.on-#{$team}):not(.bg-pit *) { background-color: color.mix($brand, black, 60%); }
     .border-#{$team} { border-color: color.mix($brand, black, 60%) !important; }
@@ -42,230 +35,25 @@ $teamTextColors: (
   }
 }
 
-.bg-Red_Bull {
-  background-color: colors.$colorRedBull;
-}
-
-.bg-AlphaTauri {
-  background-color: colors.$colorAlphaTauri;
-}
-
-.bg-Ferrari {
-  background-color: colors.$colorFerrari;
-}
-
-.bg-Mercedes {
-  background-color: colors.$colorMercedes;
-}
-
-.bg-Aston_Martin {
-  background-color: colors.$colorAston;
-}
-
-.bg-Williams {
-  background-color: colors.$colorWilliams;
-}
-
-.bg-Haas {
-  background-color: colors.$colorHaas;
-}
-
-.bg-McLaren {
-  background-color: colors.$colorMcLaren;
-}
-
-.bg-Alfa_Romeo,
-.bg-Alfa_Romeo_Racing {
-  background-color: colors.$colorAlfa;
-}
-
-.bg-Alpine {
-  background-color: colors.$colorAlpine;
-}
-
-.bg-Kick_Sauber {
-  background-color: colors.$colorKickSauber;
-}
-
-.bg-RB {
-  background-color: colors.$colorRB;
-}
-
-.color-Red_Bull {
-  color: colors.$colorRedBull;
-}
-
-.color-AlphaTauri {
-  color: colors.$colorAlphaTauri;
-}
-
-.color-Ferrari {
-  color: colors.$colorFerrari;
-}
-
-.color-Mercedes {
-  color: colors.$colorMercedes;
-}
-
-.color-Aston_Martin {
-  color: colors.$colorAston;
-}
-
-.color-Williams {
-  color: colors.$colorWilliams;
-}
-
-.color-Haas {
-  color: colors.$colorHaas;
-}
-
-.color-McLaren {
-  color: colors.$colorMcLaren;
-}
-
-.color-Alfa_Romeo,
-.color-Alfa_Romeo_Racing {
-  color: colors.$colorAlfa;
-}
-
-.color-Alpine {
-  color: colors.$colorAlpine;
-}
-
-.color-Kick_Sauber {
-  color: colors.$colorKickSauber;
-}
-
-.color-RB {
-  color: colors.$colorRB;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Sin capa y con !important: PrimeNG fija border-color en su capa CSS,
-// que gana a las utilidades de Tailwind; estos bordes conservan la prioridad de equipo.
-.border-Red_Bull {
-  border-color: colors.$colorRedBull !important;
-}
-
-.border-AlphaTauri {
-  border-color: colors.$colorAlphaTauri !important;
-}
-
-.border-Ferrari {
-  border-color: colors.$colorFerrari !important;
-}
-
-.border-Mercedes {
-  border-color: colors.$colorMercedes !important;
-}
-
-.border-Aston_Martin {
-  border-color: colors.$colorAston !important;
-}
-
-.border-Williams {
-  border-color: colors.$colorWilliams !important;
-}
-
-.border-Haas {
-  border-color: colors.$colorHaas !important;
-}
-
-.border-McLaren {
-  border-color: colors.$colorMcLaren !important;
-}
-
-.border-Alfa_Romeo,
-.border-Alfa_Romeo_Racing {
-  border-color: colors.$colorAlfa !important;
-}
-
-.border-Alpine {
-  border-color: colors.$colorAlpine !important;
-}
-
-.border-Kick_Sauber {
-  border-color: colors.$colorKickSauber !important;
-}
-
-.border-RB {
-  border-color: colors.$colorRB !important;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-.hover-bg-Red_Bull:hover {
-  background-color: colors.$colorRedBull;
-}
-
-.hover-bg-AlphaTauri:hover {
-  background-color: colors.$colorAlphaTauri;
-}
-
-.hover-bg-Ferrari:hover {
-  background-color: colors.$colorFerrari;
-}
-
-.hover-bg-Mercedes:hover {
-  background-color: colors.$colorMercedes;
-}
-
-.hover-bg-Aston_Martin:hover {
-  background-color: colors.$colorAston;
-}
-
-.hover-bg-Williams:hover {
-  background-color: colors.$colorWilliams;
-}
-
-.hover-bg-Haas:hover {
-  background-color: colors.$colorHaas;
-}
-
-.hover-bg-McLaren:hover {
-  background-color: colors.$colorMcLaren;
-}
-
-.hover-bg-Alfa_Romeo:hover,
-.hover-bg-Alfa_Romeo_Racing:hover {
-  background-color: colors.$colorAlfa;
-}
-
-.hover-bg-Alpine:hover {
-  background-color: colors.$colorAlpine;
-}
-
-.hover-bg-Kick_Sauber:hover {
-  background-color: colors.$colorKickSauber;
-}
-
-.hover-bg-RB:hover {
-  background-color: colors.$colorRB;
+// Keep property groups, alias grouping, importance and source order unchanged.
+@each $kind in ("bg", "color", "border", "hover-bg") {
+  @each $team, $brand in colors.$teams {
+    $suffix: if(sass($kind == "hover-bg"): ":hover"; else: "");
+    $selectors: ".#{$kind}-#{$team}#{$suffix}";
+    @each $alias, $canonical in colors.$team-aliases {
+      @if $canonical == $team {
+        $selectors: "#{$selectors}, .#{$kind}-#{$alias}#{$suffix}";
+      }
+    }
+    #{$selectors} {
+      @if $kind == "border" {
+        // Unlayered and important to retain priority over PrimeNG borders.
+        border-color: $brand !important;
+      } @else if $kind == "color" {
+        color: $brand;
+      } @else {
+        background-color: $brand;
+      }
+    }
+  }
 }

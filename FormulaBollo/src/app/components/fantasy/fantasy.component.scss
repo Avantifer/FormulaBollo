@@ -1,12 +1,7 @@
+@use "../../../assets/scss/settings/palette";
 :host { display: block; }
 
 // Zona fija oscura en ambos temas: usa los tokens oscuros de DESIGN.md.
 .zone-dark {
-  --ink: #F6F7F8;
-  --ink-soft: #C3C8CF;
-  --panel: #1D2127;
-  --panel-alt: #14171B;
-  --rule: #2F353D;
-  --canvas: #0E1013;
-  --fantasy-text: #6EA0FF;
+  @include palette.dark((ink, ink-soft, panel, panel-alt, rule, canvas, fantasy-text));
 }

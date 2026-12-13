@@ -78,8 +78,7 @@ describe('FantasyRegisterComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Te has registrado correctamente');
     expect(fixture.nativeElement.querySelector('a.auth-primary').getAttribute('href')).toBe('/fantasy/team');
     const success = fixture.nativeElement.querySelector('[role="status"]') as HTMLElement;
-    expect(success.classList).toContain('border-l-sector-up');
-    expect(success.classList).toContain('[&>i]:text-sector-up');
+    expect(success.classList).toContain('auth-success');
     expect(success.className).not.toContain('sector-down');
     expect(success.className).not.toContain('!');
     const root = document.documentElement;
