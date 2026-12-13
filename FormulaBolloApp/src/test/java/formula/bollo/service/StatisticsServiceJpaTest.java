@@ -143,7 +143,8 @@ class StatisticsServiceJpaTest {
         em.clear();
         var source = mock(ResultService.class);
         var controller = new ResultController(results, mock(ResultMapper.class),
-                source, new StatisticsRequestValidator(seasons, drivers), mock(RaceCloseService.class));
+                source, new StatisticsRequestValidator(seasons, drivers), mock(RaceCloseService.class),
+                mock(ResultsVersionService.class));
         var mvc = MockMvcBuilders.standaloneSetup(controller).build();
         mvc.perform(post("/results/totalPerSpecificDrivers")
                 .param("season", "0").contentType("application/json").content("[" + bea + "," + ana + "]"))
@@ -1349,7 +1350,7 @@ class StatisticsServiceJpaTest {
     private void assertMatchesFiche(int season, StatisticsOverviewDTO overview) {
         List<String> fields = List.of("poles", "fastlaps", "racesFinished", "totalPoints", "penalties",
                 "victories", "podiums", "averagePosition");
-        var driversByName = (season == 0 ? drivers.findAll() : drivers.findAllBySeason(season)).stream()
+        var driversByName = (season == 0 ? drivers.findAll() : drivers.findBySeason(season)).stream()
                 .collect(java.util.stream.Collectors.groupingBy(Driver::getName));
         assertThat(overview.getDrivers()).hasSize(driversByName.size());
         driversByName.forEach((name, records) -> {

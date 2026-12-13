@@ -27,6 +27,24 @@ import formula.bollo.mapper.*;
 class TeamServiceTest {
 
     @Test
+    void agrupaEquiposConElMismoIdAunqueCambieElLogo() {
+        Season season = new Season(1L, "Temporada", 1, 2026);
+        Team first = new Team(1L, "Equipo", "", "anterior.png", season);
+        Team second = new Team(1L, "Equipo", "", "nuevo.png", season);
+        Driver ana = new Driver(1L, "Ana", 1, "", season, first);
+        Driver bea = new Driver(2L, "Bea", 2, "", season, second);
+        when(teamMapper.teamToTeamDTO(any())).thenAnswer(call ->
+                Mappers.getMapper(TeamMapper.class).teamToTeamDTO(call.getArgument(0)));
+        when(driverMapper.driverToDriverDTO(any())).thenAnswer(call ->
+                Mappers.getMapper(DriverMapper.class).driverToDriverDTO(call.getArgument(0)));
+
+        List<TeamWithDriversDTO> teams = teamService.getTeamWithDriversDTO(List.of(ana, bea));
+
+        assertEquals(1, teams.size());
+        assertEquals(2, teams.getFirst().getDrivers().size());
+    }
+
+    @Test
     void latestRaceUsesDateAndStableIdWithUnorderedResults() {
         Season season = new Season(1L, "Season", 1, 2026);
         Team team = new Team(1L, "Team", "", "", season);
@@ -86,7 +104,6 @@ class TeamServiceTest {
         assertEquals(teams.getLast().getId(), info.getTeam().getId());
         assertTrue(info.getTotalPoints() > 0);
         verify(fixture.driversRepository).findByTeamIdIn(ids);
-        verify(fixture.driversRepository, never()).findByTeamId(any());
     }
 
     @ParameterizedTest
@@ -255,8 +272,6 @@ class TeamServiceTest {
             }
             lenient().when(driversRepository.findByTeamIdIn(anyList())).thenAnswer(call -> drivers.stream()
                     .filter(driver -> call.<List<Long>>getArgument(0).contains(driver.getTeam().getId())).toList());
-            lenient().when(driversRepository.findByTeamId(any())).thenAnswer(call -> drivers.stream()
-                    .filter(driver -> driver.getTeam().getId().equals(call.getArgument(0))).toList());
             lenient().when(constructors.countByTeam(anyList())).thenAnswer(call -> teams.stream()
                     .filter(team -> call.<List<Long>>getArgument(0).contains(team.getId()) && team.getId() % 2 == 1)
                     .map(team -> new Object[] { team.getId(), 2L }).toList());

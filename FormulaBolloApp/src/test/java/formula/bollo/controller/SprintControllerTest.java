@@ -62,7 +62,7 @@ class SprintControllerTest {
     void deleteDelegatesTheRequestedRace() throws Exception {
         when(service.deleteSprints(5)).thenReturn(ResponseEntity.ok("Resultados de la sprint borrados correctamente"));
 
-        mvc.perform(delete("/sprints/delete").param("raceId", "5").contentType("application/json"))
+        mvc.perform(delete("/sprints/delete").param("raceId", "5"))
                 .andExpect(status().isOk()).andExpect(content().string("Resultados de la sprint borrados correctamente"));
 
         verify(service).deleteSprints(5);

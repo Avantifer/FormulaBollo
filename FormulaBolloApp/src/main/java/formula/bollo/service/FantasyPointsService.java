@@ -221,7 +221,7 @@ public class FantasyPointsService {
 
         return driversPoints.stream()
                 .collect(Collectors.groupingBy(
-                        fantasyPointsDriverDTO -> fantasyPointsDriverDTO.getDriver().getTeam()))
+                        fantasyPointsDriverDTO -> fantasyPointsDriverDTO.getDriver().getTeam().getId()))
                 .entrySet()
                 .stream()
                 .map(entry -> {
@@ -239,7 +239,7 @@ public class FantasyPointsService {
                     int combinedPoints = (7 * maxPoints + 3 * secondMaxPoints + 5) / 10;
 
                     FantasyPointsTeam fantasyPointsTeam = new FantasyPointsTeam();
-                    fantasyPointsTeam.setTeam(entry.getKey());
+                    fantasyPointsTeam.setTeam(entry.getValue().getFirst().getDriver().getTeam());
                     fantasyPointsTeam.setPoints(combinedPoints);
                     fantasyPointsTeam.setRace(race);
 

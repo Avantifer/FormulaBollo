@@ -130,8 +130,7 @@ class RepositoryQueriesTest {
     @Test
     void driverAndTeamQueriesRespectNamesIdsAndSeasons() {
         assertThat(drivers.findBySeason(2)).containsExactly(driver);
-        assertThat(drivers.findAllBySeason(2)).containsExactly(driver);
-        assertThat(drivers.findByTeamId(team.getId())).containsExactly(driver);
+        assertThat(drivers.findByTeamIdIn(List.of(team.getId()))).containsExactly(driver);
         assertThat(drivers.findByTeamName("Bollo")).hasSize(2);
         assertThat(drivers.findByTeamNameAndSeason(2, "Bollo")).containsExactly(driver);
         assertThat(drivers.findByName("Ana")).hasSize(2);

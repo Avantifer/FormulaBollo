@@ -20,6 +20,7 @@ import formula.bollo.model.PenaltyDTO;
 import formula.bollo.repository.PenaltyRepository;
 import formula.bollo.repository.RaceRepository;
 import formula.bollo.repository.DriverRepository;
+import formula.bollo.repository.PenaltySeverityRepository;
 
 @Service
 public class PenaltyService {
@@ -31,13 +32,16 @@ public class PenaltyService {
     private PenaltyMapper penaltyMapper;
 
     private final RaceRepository raceRepository;
+    private final PenaltySeverityRepository penaltySeverityRepository;
 
     public PenaltyService(PenaltyRepository penaltyRepository, PenaltyMapper penaltyMapper,
-            RaceRepository raceRepository, DriverRepository driverRepository) {
+            RaceRepository raceRepository, DriverRepository driverRepository,
+            PenaltySeverityRepository penaltySeverityRepository) {
         this.penaltyRepository = penaltyRepository;
         this.penaltyMapper = penaltyMapper;
         this.raceRepository = raceRepository;
         this.driverRepository = driverRepository;
+        this.penaltySeverityRepository = penaltySeverityRepository;
     }
 
     @CacheEvict(cacheNames = Constants.CACHE_STATS, allEntries = true)
@@ -60,6 +64,9 @@ public class PenaltyService {
         if (race.getSeason() == null || driver == null || driver.getSeason() == null
                 || !Objects.equals(race.getSeason().getId(), driver.getSeason().getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El piloto no pertenece a la temporada de la carrera");
+        }
+        if (!penaltySeverityRepository.existsById((long) severityId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se ha encontrado la severidad de la penalización");
         }
         for (Penalty penalty : penalties) {
             if (!Objects.equals(penalty.getSeason().getId(), race.getSeason().getId())) {

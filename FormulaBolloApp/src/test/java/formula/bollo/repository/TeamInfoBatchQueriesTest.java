@@ -97,7 +97,7 @@ class TeamInfoBatchQueriesTest {
     @Test
     void lastResultsKeepDateTiesAndFifteenRowCutoff() {
         Team team = seedSeason(1, 1).getFirst();
-        List<Driver> teamDrivers = drivers.findByTeamId(team.getId());
+        List<Driver> teamDrivers = drivers.findByTeamIdIn(List.of(team.getId()));
         Position winner = em.createQuery("SELECT p FROM Position p", Position.class).getResultList().getFirst();
         for (int number = 0; number < 8; number++) {
             Race race = persist(new Race(null, "Race " + number, "", "",
@@ -119,7 +119,7 @@ class TeamInfoBatchQueriesTest {
     @Test
     void singletonCardKeepsAllStatisticsAndResultJson() {
         Team team = cardTeam(1, 2);
-        List<Driver> entrants = drivers.findByTeamId(team.getId());
+        List<Driver> entrants = drivers.findByTeamIdIn(List.of(team.getId()));
         Race race = cardRace(team, 0);
         Result first = persist(new Result(null, race, entrants.get(0), persist(new Position(null, 1, 25)), 1, 1));
         Result second = persist(new Result(null, race, entrants.get(1), persist(new Position(null, 3, 15)), 0, 0));
@@ -135,7 +135,7 @@ class TeamInfoBatchQueriesTest {
         Position position = persist(new Position(null, 3, 15));
         List<ResultTeamDTO> expected = new ArrayList<>();
         for (Team team : List.of(older, newer)) {
-            List<Driver> entrants = drivers.findByTeamId(team.getId());
+            List<Driver> entrants = drivers.findByTeamIdIn(List.of(team.getId()));
             for (int number = 0; number < (team == older ? 4 : 2); number++) {
                 Race race = cardRace(team, number);
                 List<Result> rows = new ArrayList<>();
@@ -157,7 +157,7 @@ class TeamInfoBatchQueriesTest {
     void cardExcludesARaceWhereTheWholeTeamRetired() {
         Team team = cardTeam(1, 2);
         Race race = cardRace(team, 0);
-        for (Driver driver : drivers.findByTeamId(team.getId()))
+        for (Driver driver : drivers.findByTeamIdIn(List.of(team.getId())))
             persist(new Result(null, race, driver, null, 0, 0));
 
         assertCard(List.of(team), 0, 0, 0, 0, null, 0, 0, null, List.of());
@@ -166,7 +166,7 @@ class TeamInfoBatchQueriesTest {
     @Test
     void cardIncludesBothCarsWhenOnlyOneFinished() {
         Team team = cardTeam(1, 2);
-        List<Driver> entrants = drivers.findByTeamId(team.getId());
+        List<Driver> entrants = drivers.findByTeamIdIn(List.of(team.getId()));
         Race race = cardRace(team, 0);
         Result finished = persist(new Result(null, race, entrants.get(0), persist(new Position(null, 1, 25)), 1, 1));
         Result retired = persist(new Result(null, race, entrants.get(1), null, 0, 0));
@@ -191,8 +191,8 @@ class TeamInfoBatchQueriesTest {
         Team retiredTeam = cardTeam(1, 1);
         Team finishedTeam = cardTeam(2, 1);
         Race race = cardRace(finishedTeam, 0);
-        persist(new Result(null, race, drivers.findByTeamId(retiredTeam.getId()).getFirst(), null, 0, 0));
-        Result finished = persist(new Result(null, race, drivers.findByTeamId(finishedTeam.getId()).getFirst(),
+        persist(new Result(null, race, drivers.findByTeamIdIn(List.of(retiredTeam.getId())).getFirst(), null, 0, 0));
+        Result finished = persist(new Result(null, race, drivers.findByTeamIdIn(List.of(finishedTeam.getId())).getFirst(),
                 persist(new Position(null, 1, 25)), 1, 1));
 
         assertCard(List.of(retiredTeam, finishedTeam), 1, 1, 1, 26, 1, 1, 1, 1d,

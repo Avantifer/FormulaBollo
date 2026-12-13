@@ -86,6 +86,25 @@ import formula.bollo.repository.SeasonRepository;
 class FantasyOperationsTest {
 
     @Test
+    void agrupaPuntosYPreciosPorIdDeEquipoAunqueCambieElLogo() {
+        Season season = new Season(1L, "Temporada", 1, 2026);
+        Team first = new Team(1L, "Equipo", "", "anterior.png", season);
+        Team second = new Team(1L, "Equipo", "", "nuevo.png", season);
+        Driver ana = new Driver(1L, "Ana", 1, "", season, first);
+        Driver bea = new Driver(2L, "Bea", 2, "", season, second);
+        Race race = new Race();
+        List<FantasyPointsTeam> points = fantasyPointsService.createTeamsPoints(List.of(
+                new FantasyPointsDriver(1L, ana, race, 100), new FantasyPointsDriver(2L, bea, race, 50)));
+        List<FantasyPriceTeam> prices = fantasyPriceService.createTeamsPrices(List.of(
+                new FantasyPriceDriver(1L, ana, race, 1000), new FantasyPriceDriver(2L, bea, race, 500)), race);
+
+        assertEquals(1, points.size());
+        assertEquals(85, points.getFirst().getPoints());
+        assertEquals(1, prices.size());
+        assertEquals(850, prices.getFirst().getPrice());
+    }
+
+    @Test
     void teamPointsRoundHalfUpWithoutFloatingPointLoss() {
         Team team = new Team();
         team.setId(1L);

@@ -26,12 +26,6 @@ public interface DriverRepository extends JpaRepository<Driver, Long> {
     @Query("SELECT d FROM Driver d WHERE d.season.number = :seasonNumber")
     List<Driver> findBySeason(int seasonNumber);
 
-    @Query("SELECT d FROM Driver d WHERE d.season.number = :seasonNumber")
-    List<Driver> findAllBySeason(int seasonNumber);
-
-    @Query(value = "SELECT d FROM Driver d WHERE d.team.id = :teamId")
-    List<Driver> findByTeamId(Long teamId);
-
     @Query("SELECT d FROM Driver d LEFT JOIN FETCH d.season LEFT JOIN FETCH d.team WHERE d.team.id IN :teamIds")
     List<Driver> findByTeamIdIn(List<Long> teamIds);
 

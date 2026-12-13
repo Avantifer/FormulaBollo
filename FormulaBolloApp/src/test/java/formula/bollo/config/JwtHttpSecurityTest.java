@@ -1071,7 +1071,8 @@ class JwtHttpSecurityTest {
             when(seasons.findByNumber(1)).thenReturn(new formula.bollo.entity.Season());
             return new ResultController(mock(ResultRepository.class), mock(ResultMapper.class), service,
                     new formula.bollo.controller.StatisticsRequestValidator(seasons,
-                            mock(formula.bollo.repository.DriverRepository.class)), raceClose);
+                            mock(formula.bollo.repository.DriverRepository.class)), raceClose,
+                    mock(formula.bollo.service.ResultsVersionService.class));
         }
         @Bean RaceCloseService raceClose() { return mock(RaceCloseService.class); }
         @Bean RaceController raceController() {

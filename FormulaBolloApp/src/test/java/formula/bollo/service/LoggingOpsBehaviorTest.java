@@ -209,6 +209,9 @@ class LoggingOpsBehaviorTest {
         RaceService service = new RaceService(seasons, races, mock(SeasonMapper.class), mapper);
         RaceDTO race = new RaceDTO();
         race.setName("Test race");
+        race.setDateStart(java.time.LocalDateTime.of(2042, 1, 1, 12, 0));
+        race.setFlagImage("");
+        race.setCircuitImage("");
         race.setSeason(new SeasonDTO(1L, "Missing", 2042, "2042"));
         when(seasons.findByNumber(2042)).thenReturn(null);
 

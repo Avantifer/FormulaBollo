@@ -11,6 +11,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -161,6 +164,57 @@ class RaceSaveRegressionJpaTest {
                 },
                 () -> assertUnchanged(first),
                 () -> assertThat(races.count()).isEqualTo(2));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,dateStart", "false,dateStart", "true,flagImage", "false,flagImage",
+            "true,circuitImage", "false,circuitImage", "true,longFlagImage", "false,longFlagImage",
+            "true,longCircuitImage", "false,longCircuitImage"})
+    void invalidRequiredFieldsReturn400WithoutChangingRaces(boolean create, String field) {
+        RaceDTO request = input(create ? null : first.getId(), "Race C");
+        String message = switch (field) {
+            case "dateStart" -> { request.setDateStart(null); yield "La fecha de inicio es obligatoria"; }
+            case "flagImage" -> { request.setFlagImage(null); yield "La imagen de la bandera es obligatoria"; }
+            case "circuitImage" -> { request.setCircuitImage(null); yield "La imagen del circuito es obligatoria"; }
+            case "longFlagImage" -> {
+                request.setFlagImage("x".repeat(256));
+                yield "La imagen de la bandera no puede superar los 255 caracteres";
+            }
+            case "longCircuitImage" -> {
+                request.setCircuitImage("x".repeat(256));
+                yield "La imagen del circuito no puede superar los 255 caracteres";
+            }
+            default -> throw new IllegalArgumentException(field);
+        };
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.saveRace(request));
+
+        assertAll(
+                () -> assertThat(error.getStatusCode().value()).isEqualTo(400),
+                () -> assertThat(error.getReason()).isEqualTo(message),
+                () -> assertUnchanged(first),
+                () -> assertUnchanged(second),
+                () -> assertThat(races.count()).isEqualTo(2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 255})
+    void emptyAndMaximumLengthImagesCanBeCreatedAndUpdated(int length) {
+        RaceDTO request = input(first.getId(), "Renamed A");
+        request.setFlagImage("f".repeat(length));
+        request.setCircuitImage("c".repeat(length));
+        assertThat(service.saveRace(request).getStatusCode().value()).isEqualTo(200);
+        Race updated = races.findById(first.getId()).orElseThrow();
+        assertThat(updated.getFlagImage()).isEqualTo(request.getFlagImage());
+        assertThat(updated.getCircuitImage()).isEqualTo(request.getCircuitImage());
+        request.setId(null);
+        request.setName("Race C");
+        assertThat(service.saveRace(request).getStatusCode().value()).isEqualTo(200);
+        assertThat(races.findBySeason(season.getNumber())).filteredOn(row -> row.getName().equals("Race C"))
+                .singleElement().satisfies(row -> {
+                    assertThat(row.getFlagImage()).isEqualTo(request.getFlagImage());
+                    assertThat(row.getCircuitImage()).isEqualTo(request.getCircuitImage());
+                });
     }
 
     private RaceDTO input(Long id, String name) {

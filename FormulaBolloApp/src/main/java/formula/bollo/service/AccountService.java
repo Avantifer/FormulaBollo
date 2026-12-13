@@ -40,6 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class AccountService {
     private final PasswordEncoder passwordEncoder;
+    private final String dummyPasswordHash;
     private static final String REGISTRATION_CONFLICT = "El usuario o el correo no están disponibles";
     private static final Pattern USERNAME = Pattern.compile("^[\\p{L}\\p{N}_ .-]{3,25}$");
     private static final Pattern INVISIBLE_LETTERS = Pattern.compile("[\u115F\u1160\u3164\uFFA0]");
@@ -87,6 +88,7 @@ public class AccountService {
         this.emailService = emailService;
         this.recoveryMailExecutor = recoveryMailExecutor;
         this.passwordEncoder = passwordEncoder;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
         this.clock = clock;
         this.fantasyElectionRepository = fantasyElectionRepository;
         this.cacheNotifier = cacheNotifier;
@@ -132,11 +134,13 @@ public class AccountService {
     }
 
     private ResponseEntity<String> authenticate(AccountDTO accountDTO, List<Account> account) {
-        if (accountDTO == null || accountDTO.getUsername() == null || !validPassword(accountDTO.getPassword())) {
-            return ResponseEntity.status(401).body("Las credenciales no son válidas");
-        }
-        boolean goodCredentials = !account.isEmpty() && account.getFirst().getDeletedAt() == null
-                && passwordEncoder.matches(accountDTO.getPassword(), account.get(0).getPassword());
+        String password = accountDTO == null ? null : accountDTO.getPassword();
+        boolean activeAccount = !account.isEmpty() && account.getFirst().getDeletedAt() == null;
+        // Verificar siempre, tambien para cuentas inexistentes o eliminadas, sin revelar su existencia por el tiempo.
+        boolean matches = passwordEncoder.matches(password == null ? "" : password,
+                activeAccount ? account.getFirst().getPassword() : dummyPasswordHash);
+        boolean goodCredentials = accountDTO != null && accountDTO.getUsername() != null && validPassword(password)
+                && activeAccount && matches;
 
         if (!goodCredentials) {
             return new ResponseEntity<>("Las credenciales no son válidas", HttpStatusCode.valueOf(401));

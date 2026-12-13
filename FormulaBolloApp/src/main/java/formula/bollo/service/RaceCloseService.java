@@ -62,6 +62,10 @@ public class RaceCloseService {
         }
         completeStep(resultService.saveResults(request.results()));
         Race storedRace = entityManager.find(Race.class, race.getId());
+        // El formulario puede estar obsoleto: solo la fecha se edita al cerrar.
+        race.setName(storedRace.getName());
+        race.setFlagImage(storedRace.getFlagImage());
+        race.setCircuitImage(storedRace.getCircuitImage());
         Season season = storedRace.getSeason();
         race.setSeason(new SeasonDTO(season.getId(), season.getName(), season.getNumber(), Integer.toString(season.getYear())));
         race.setFinished(storedRace.getFinished());

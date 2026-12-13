@@ -7,6 +7,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import formula.bollo.entity.Sprint;
+import formula.bollo.entity.Driver;
+import formula.bollo.entity.SprintPosition;
 import formula.bollo.entity.Race;
 import formula.bollo.mapper.SprintMapper;
 import formula.bollo.model.SprintDTO;
@@ -79,9 +83,15 @@ public class SprintService {
         versions.requireCurrent(raceId, version, true);
         List<Sprint> sprintsToSave = this.sprintMapper.convertSprintsDTOToSprints(sprintDTOs);
         Race race = raceRepository.findById(sprintDTOs.getFirst().getRace().getId()).orElse(null);
+        Map<Long, Driver> drivers = driverRepository.findAllById(sprintDTOs.stream()
+                .map(sprint -> sprint.getDriver().getId()).toList()).stream()
+                .collect(Collectors.toMap(Driver::getId, driver -> driver));
+        Map<Long, SprintPosition> positions = sprintPositionRepository.findAllById(sprintDTOs.stream()
+                .filter(sprint -> sprint.getPosition() != null).map(sprint -> sprint.getPosition().getId())
+                .distinct().toList()).stream()
+                .collect(Collectors.toMap(SprintPosition::getId, position -> position));
         if (!ResultBatchValidator.resolveSprints(sprintDTOs, sprintsToSave, race,
-                id -> driverRepository.findById(id).orElse(null),
-                id -> sprintPositionRepository.findById(id).orElse(null))) {
+                drivers::get, positions::get)) {
             return ResponseEntity.badRequest().body("El lote de sprints no es valido");
         }
         sprintsToSave.forEach(sprint -> sprint.setId(null));

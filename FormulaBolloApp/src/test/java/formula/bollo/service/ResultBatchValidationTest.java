@@ -58,18 +58,18 @@ class ResultBatchValidationTest {
             int number = (int) id - 9;
             return Optional.of(new Position(id, number, List.of(25, 18, 15, 12, 10, 8).get(number - 1)));
         });
-        when(sprintPositions.findById(any())).thenAnswer(call -> {
-            long id = call.getArgument(0);
-            int number = (int) id - 10;
-            return Optional.of(new SprintPosition(id, number, 9 - number));
-        });
+        when(drivers.findAllById(any())).thenAnswer(call -> call.<List<Long>>getArgument(0).stream()
+                .map(id -> new Driver(id, "Driver", 1, "", season, null)).toList());
+        when(sprintPositions.findAllById(any())).thenAnswer(call -> call.<List<Long>>getArgument(0).stream()
+                .map(id -> new SprintPosition(id, id.intValue() - 10, 19 - id.intValue())).toList());
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void differentPositionIdsWithSameServerNumberAreRejected(boolean sprint) {
         doReturn(Optional.of(new Position(11L, 1, 25))).when(positions).findById(11L);
-        doReturn(Optional.of(new SprintPosition(12L, 1, 8))).when(sprintPositions).findById(12L);
+        doReturn(List.of(new SprintPosition(11L, 1, 8), new SprintPosition(12L, 1, 8)))
+                .when(sprintPositions).findAllById(any());
         assertInvalidServerBatch(sprint);
     }
 
@@ -78,6 +78,10 @@ class ResultBatchValidationTest {
     void anotherSeasonDriverCannotBeDisguisedByDto(boolean sprint) {
         when(drivers.findById(2L)).thenReturn(Optional.of(new Driver(
                 2L, "Other", 2, "", new Season(9L, "Other", 9, 2025), null)));
+        doReturn(List.of(
+                new Driver(1L, "Driver", 1, "", new Season(1L, "Season", 1, 2026), null),
+                new Driver(2L, "Other", 2, "", new Season(9L, "Other", 9, 2025), null)))
+                .when(drivers).findAllById(any());
         assertInvalidServerBatch(sprint);
     }
 
@@ -85,7 +89,7 @@ class ResultBatchValidationTest {
     @ValueSource(booleans = {false, true})
     void missingServerPositionIsRejected(boolean sprint) {
         doReturn(Optional.empty()).when(positions).findById(10L);
-        doReturn(Optional.empty()).when(sprintPositions).findById(11L);
+        doReturn(List.of(new SprintPosition(12L, 2, 7))).when(sprintPositions).findAllById(any());
         assertInvalidServerBatch(sprint);
     }
 

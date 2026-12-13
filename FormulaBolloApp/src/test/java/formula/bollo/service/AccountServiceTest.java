@@ -184,6 +184,36 @@ class AccountServiceTest {
         assertEquals(401, response.getStatusCode().value());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void unknownAndDeletedUsersVerifyTheDummyHashOncePerLogin(boolean deleted) {
+        var encoder = org.mockito.Mockito.mock(org.springframework.security.crypto.password.PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn("hash-de-relleno");
+        var service = new AccountService(accountRepository, accountMapper, jwtConfig, emailService, Runnable::run,
+                encoder, java.time.Clock.systemUTC(),
+                org.mockito.Mockito.mock(formula.bollo.repository.FantasyElectionRepository.class),
+                org.mockito.Mockito.mock(CacheNotifier.class));
+        if (deleted) {
+            account.setUsername("ana");
+            account.setPassword("hash-eliminado");
+            account.setDeletedAt(java.time.LocalDateTime.now());
+            when(accountRepository.findByUsername("ana")).thenReturn(java.util.List.of(account));
+        }
+        // Incluso si coincide el hash de relleno, nunca debe emitirse un token.
+        when(encoder.matches("password", "hash-de-relleno")).thenReturn(true);
+        var credentials = new AccountDTO(null, "ana", "password", 0, null, 0);
+
+        var response = service.login(credentials, "192.0.2.1", null);
+
+        assertEquals(401, response.getStatusCode().value());
+        assertEquals("Las credenciales no son válidas", response.getBody());
+        verify(encoder).matches("password", "hash-de-relleno");
+        assertEquals(401, service.login(credentials, "192.0.2.2", null).getStatusCode().value());
+        verify(encoder, org.mockito.Mockito.times(2)).matches("password", "hash-de-relleno");
+        verify(encoder).encode(anyString());
+        verifyNoInteractions(jwtConfig);
+    }
+
     @Test
     void existingAccountCanStillLoginWithAThreeCharacterPassword() {
         accountDTO = new AccountDTO(1L, "Avantifer", "123", 1, "email@mail.com", 0);
