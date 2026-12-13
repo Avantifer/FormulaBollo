@@ -27,6 +27,7 @@ export class Top3DriversComponent {
   
   readonly top3: InputSignal<Driver[] | DriverPoints[]> = input<Driver[] | DriverPoints[]>([]);  
   protected displayTop3: DriverPoints[] = [];
+  protected podiumDrivers: DriverPoints[] = [];
 
   constructor() {
     effect(() => {
@@ -49,5 +50,9 @@ export class Top3DriversComponent {
         positionChangeAmount: 0
       };
     });
+    this.podiumDrivers = [...this.displayTop3];
+    if (this.podiumDrivers.length > 1) {
+      [this.podiumDrivers[0], this.podiumDrivers[1]] = [this.podiumDrivers[1], this.podiumDrivers[0]];
+    }
   }
 }

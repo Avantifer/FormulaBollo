@@ -253,10 +253,13 @@ describe('Frontend regressions', () => {
     const fixture = TestBed.createComponent(HomeDriversComponent);
     fixture.detectChanges();
     const cards = fixture.nativeElement.querySelectorAll('app-top3-drivers a');
-    expect(cards.length).toBe(1);
-    expect(cards[0].getAttribute('href')).toBe('/drivers/Piloto_de_prueba');
-    expect(cards[0].querySelector('h3').textContent).toBe(driverPointsFixture.driver.name);
-    expect(cards[0].querySelector('.driver-rank').textContent).toBe('1º');
+    // One card in each display-switched layout; width-specific uniqueness is covered in home-drivers.
+    expect(cards.length).toBe(2);
+    for (const card of cards) {
+      expect(card.getAttribute('href')).toBe('/drivers/Piloto_de_prueba');
+      expect(card.querySelector('h3').textContent).toBe(driverPointsFixture.driver.name);
+      expect(card.querySelector('.driver-rank, [data-testid="podium-position"]').textContent.trim()).toBe('1º');
+    }
   });
 
   it('executes logout from the footer and uses the statistics route', () => {
