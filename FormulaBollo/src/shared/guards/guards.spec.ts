@@ -35,14 +35,14 @@ describe('Route guards', () => {
   it('redirects unauthenticated admin visitors to login', () => {
     auth.isLogged.and.returnValue(false);
     expect(run(adminGuard)).toBeFalse();
-    expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login']);
+    expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login'], { queryParams: { returnUrl: '/fantasy/recoverPassword/recovery-token' } });
     expect(auth.checkAdmin).not.toHaveBeenCalled();
   });
 
   it('requires a stored token for admin access', () => {
     auth.isLogged.and.returnValue(true);
     expect(run(adminGuard)).toBeFalse();
-    expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login']);
+    expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login'], { queryParams: { returnUrl: '/fantasy/recoverPassword/recovery-token' } });
   });
 
   it('warns and redirects logged-in non-admin visitors home', () => {
@@ -80,7 +80,7 @@ describe('Route guards', () => {
     auth.isLogged.and.returnValue(false);
     expect(run(fantasyTeamGuard)).toBeFalse();
     expect(messages.showWarn).toHaveBeenCalledWith(WARNING_NO_LOGIN);
-    expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login']);
+    expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login'], { queryParams: { returnUrl: '/fantasy/recoverPassword/recovery-token' } });
   });
 
   it('allows authenticated Fantasy team visitors', () => {
@@ -89,6 +89,24 @@ describe('Route guards', () => {
     expect(router.navigate).not.toHaveBeenCalled();
     expect(messages.showWarn).not.toHaveBeenCalled();
   });
+
+  for (const guard of [adminGuard, fantasyTeamGuard]) {
+    for (const token of [null, 'expired-token']) {
+      it(`preserves the full return URL without a valid session: ${guard.name}, ${token}`, () => {
+        if (token) localStorage.setItem('auth', token);
+        auth.isLogged.and.callFake(() => { localStorage.removeItem('auth'); return false; });
+        // Header/footer can clear the expired session before the guard runs.
+        auth.isLogged();
+        const url = '/admin/results?season=4#grid';
+        expect(run(guard, '', url)).toBeFalse();
+        expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login'], { queryParams: { returnUrl: url } });
+      });
+    }
+    it(`omits the root return URL: ${guard.name}`, () => {
+      expect(run(guard, '', '/')).toBeFalse();
+      expect(router.navigate).toHaveBeenCalledWith(['/fantasy/login'], { queryParams: {} });
+    });
+  }
 
   for (const suffix of ['', '?utm=1#x']) {
     it(`allows recovery visitors without a session with URL suffix '${suffix}'`, () => {

@@ -74,11 +74,14 @@ describe('Admin results server validation messages over HTTP', () => {
       race: { ...submittedRace, finished: 1 },
       results: [{ race: submittedRace, driver, position: { id: 1, positionNumber: 1, points: 0 }, fastlap: 1, pole: 1 }],
     })));
-    expect(cache.getCache().has('stale-results')).toBeFalse();
+    expect(cache.getCache().has('stale-results')).toBeTrue();
     expect(component.isSaving()).toBeTrue();
     expect(messages).not.toHaveBeenCalled();
     http.expectNone(request => request.method === 'POST' || request.method === 'PUT');
     pending.flush('Carrera cerrada con puntos y precios');
+    expect(cache.getCache().has('stale-results')).toBeFalse();
+    http.expectOne(request => request.method === 'GET' && request.url.endsWith('/results/raceByPilots'))
+      .flush(body.results);
     await settle();
     expect(messages).toHaveBeenCalledOnceWith(jasmine.objectContaining({
       severity: 'success', detail: 'Carrera cerrada con puntos y precios',
@@ -97,8 +100,10 @@ describe('Admin results server validation messages over HTTP', () => {
     expect(body.results).toHaveSize(1);
     expect(body.results[0]).toEqual(jasmine.objectContaining({ race: jasmine.objectContaining({ id: 81 }), driver: JSON.parse(JSON.stringify(driver)), fastlap: 1, pole: 1 }));
     fixture.destroy();
-    // Whether the browser detaches or awaits the response, every write is already in this request.
-    if (!pending.cancelled) pending.flush('Carrera cerrada');
+    expect(pending.cancelled).toBeFalse();
+    pending.flush('Carrera cerrada');
+    expect(messages).toHaveBeenCalledOnceWith(jasmine.objectContaining({ severity: 'success', detail: 'Carrera cerrada' }));
+    http.expectNone(request => request.method === 'GET');
     http.expectNone(request => request.method === 'POST' || request.method === 'PUT');
   });
 
@@ -116,6 +121,8 @@ describe('Admin results server validation messages over HTTP', () => {
     const retried = http.expectOne(request => request.url.endsWith('/races/close'));
     expect(retried.request.serializeBody()).toEqual(snapshot);
     retried.flush('Cierre completado');
+    http.expectOne(request => request.method === 'GET' && request.url.endsWith('/results/raceByPilots'))
+      .flush(JSON.parse(String(snapshot)).results);
     await settle();
     expect(messages.calls.allArgs().filter(([message]) => message.severity === 'success')).toEqual([
       [jasmine.objectContaining({ detail: 'Cierre completado' })],

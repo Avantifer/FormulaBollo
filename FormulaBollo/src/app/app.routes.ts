@@ -77,11 +77,13 @@ export const routes: Routes = [
       },
       {
         path: "results",
+        title: 'Resultados',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./components/admin/admin-results/admin-results.component').then(m => m.AdminResultsComponent),
       },
       {
         path: "penalties",
+        title: 'Penalizaciones',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./components/admin/admin-penalties/admin-penalties.component').then(m => m.AdminPenaltiesComponent),
       },
@@ -93,6 +95,7 @@ export const routes: Routes = [
       },
       {
         path: "sprints",
+        title: 'Sprints',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./components/admin/admin-results/admin-results.component').then(m => m.AdminResultsComponent),
       }

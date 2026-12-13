@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpResponse } from "@angular/common/http";
 import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
-import { Observable } from "rxjs";
+import { finalize, Observable } from "rxjs";
 import { DriverPoints } from "../../models/driverPoints";
 import { environment } from "../../../environments/environment";
 import { Result } from "../../models/result";
@@ -58,8 +58,6 @@ export class ResultApiService {
   }
 
   deleteResultsFromRace(raceId: number): Observable<string> {
-    this.cacheService.clearCache();
-
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
       "Accept": "text/plain",
@@ -68,6 +66,6 @@ export class ResultApiService {
     const params = this.baseApiService.createParams({ raceId });
 
     return this.httpClient.delete<string>(`${environment.apiUrl}${this.endpoint}/delete`, { headers, params, context: withSession(), responseType: "text" as "json"}
-    );
+    ).pipe(finalize(() => this.cacheService.clearCache()));
   }
 }

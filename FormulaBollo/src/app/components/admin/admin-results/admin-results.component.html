@@ -91,8 +91,8 @@
 		<span class="text-ink-soft block mb-8">¿Estás seguro de que quieres borrar los resultados de {{ deleteTarget }}?</span>
 		<p-divider />
 		<ng-template #footer>
-			<p-button label="Cancelar" (click)="visible.set(false)" class="flex-1 min-w-0" />
-			<p-button [label]="'Borrar resultados de ' + deleteTarget" icon="pi pi-trash" (click)="deleteResults()" class="deleteResults flex-1 min-w-0" />
+			<p-button label="Cancelar" [disabled]="isDeleting()" (click)="visible.set(false)" class="flex-1 min-w-0" />
+			<p-button [label]="'Borrar resultados de ' + deleteTarget" [disabled]="isDeleting()" icon="pi pi-trash" (click)="deleteResults()" class="deleteResults flex-1 min-w-0" />
 		</ng-template>
 	</p-dialog>
 </div>

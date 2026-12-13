@@ -99,8 +99,7 @@ export class SelectDriversComponent implements OnInit {
         error: (error) => {
           this.loading.set(false);
           this.messageInfoService.showError(ERROR_DRIVER_FETCH, error);
-          console.log(error);
-          throw error;
+          console.error(error);
         }
       }); 
   }

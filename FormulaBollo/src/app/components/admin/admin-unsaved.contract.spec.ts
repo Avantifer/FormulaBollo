@@ -340,6 +340,10 @@ describe('N10: cambios sin guardar en las rutas reales de administración', () =
       const request = save(screen);
       expect(request.request.headers.get('Authorization')).toBe('Bearer admin-session');
       request.flush('Guardado', { headers: { 'X-Results-Version': 'v2' } });
+      if (screen === 'results' || screen === 'sprints') {
+        const body = JSON.parse(String(request.request.serializeBody()));
+        load(screen).flush(screen === 'sprints' ? body : body.results, { headers: { 'X-Results-Version': 'v2' } });
+      }
       await render();
       expect(unload().defaultPrevented).toBeFalse();
       raceControl().setValue(otherRace);
