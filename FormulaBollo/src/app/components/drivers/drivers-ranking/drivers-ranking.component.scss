@@ -18,14 +18,14 @@
   width: 100%;
   height: 1.75rem;
   border-radius: var(--radius-row);
-  background: #E9ECEF;
+  background: var(--logo-background);
   border: 1px solid var(--rule);
   object-fit: contain;
   padding: 4px;
 }
 
 .driver-photo { width: 1.75rem; height: 1.75rem; }
-.driver-photo.default-driver-photo { background: #E9ECEF; }
+.driver-photo.default-driver-photo { background: var(--logo-background); }
 .profile-indicator { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border: 1px solid var(--rule); border-radius: 50%; color: var(--ink-soft); }
 .ranking-row:hover .profile-indicator, .ranking-row:hover .profile-mobile { color: var(--accent-text); }
 .ranking-row > .rank-position { grid-column: 1; grid-row: 1; }

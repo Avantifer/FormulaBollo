@@ -22,7 +22,7 @@ describe('Comparative statistics helpers', () => {
       return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
     }).reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
     for (const [flat, panel] of [['#646D79', '#FFFFFF'], ['#8E96A1', '#1D2127']]) {
-      for (const [team, full] of Object.entries(colorsMappings)) {
+      for (const [team, full] of Object.entries(colorsMappings())) {
         const muted = mixHex(full, flat);
         const ratio = (Math.max(luminance(muted), luminance(panel)) + .05) / (Math.min(luminance(muted), luminance(panel)) + .05);
         expect(ratio).withContext(team + '/' + panel).toBeGreaterThanOrEqual(3);

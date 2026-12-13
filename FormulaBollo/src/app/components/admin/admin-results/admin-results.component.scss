@@ -1,35 +1,33 @@
-:host ::ng-deep {
-  // Sin capa para que PrimeNG no prevalezca sobre los botones de esta pantalla.
-  .saveResults .p-button {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
+// Sin capa para que PrimeNG no prevalezca sobre los botones de esta pantalla.
+:host ::ng-deep .saveResults .p-button {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 
-  .saveResults .p-button:hover {
-    background: color-mix(in srgb, var(--accent) 85%, black);
-  }
+:host ::ng-deep .saveResults .p-button:hover {
+  background: color-mix(in srgb, var(--accent) 85%, black);
+}
 
-  .p-divider-horizontal {
-    margin: 2rem 0;
-  }
+:host ::ng-deep .p-divider-horizontal {
+  margin: 2rem 0;
+}
 
-  .deleteResults .p-button {
-    background: transparent;
-    color: var(--sector-down);
-    border: 1px solid var(--sector-down);
-    box-shadow: none;
-  }
+:host ::ng-deep .deleteResults .p-button {
+  background: transparent;
+  color: var(--sector-down);
+  border: 1px solid var(--sector-down);
+  box-shadow: none;
+}
 
-  .deleteResults .p-button:hover {
-    background: var(--sector-down);
-    color: var(--panel);
-  }
+:host ::ng-deep .deleteResults .p-button:hover {
+  background: var(--sector-down);
+  color: var(--panel);
+}
 
-  .p-divider-content {
-    background: var(--panel);
-  }
+:host ::ng-deep .p-divider-content {
+  background: var(--panel);
+}
 
-  .p-dialog {
-    box-shadow: none;
-  }
+:host ::ng-deep .p-dialog {
+  box-shadow: none;
 }

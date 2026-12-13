@@ -1,3 +1,4 @@
+import { readCssToken } from '../../../../shared/helpers/css-token';
 import { ImageVariantsDirective } from '../../../../shared/directives/image-variants.directive';
 import { CacheService } from '../../../../shared/services/cache.service';
 import { NgTemplateOutlet } from '@angular/common';
@@ -58,9 +59,7 @@ export class RecordsComponent {
   }), { finished: 0, races: 0 }));
   protected readonly palette = computed<RecordsPalette>(() => {
     this.theme.isDarkTheme();
-    const styles = getComputedStyle(document.documentElement);
-    const token = (name: string) => styles.getPropertyValue('--' + name).trim();
-    return { ink: token('ink'), soft: token('ink-soft'), rule: token('rule'), panel: token('panel'), pending: token('panel-alt') };
+    return { ink: readCssToken('ink'), soft: readCssToken('ink-soft'), rule: readCssToken('rule'), panel: readCssToken('panel'), pending: readCssToken('panel-alt') };
   });
   protected readonly chart = computed(() => buildRecordsChart(this.data()?.victoryProgress ?? { races: [], series: [] }, this.seasons(), this.mobile(), this.palette(), this.theme.isDarkTheme()));
   protected readonly trajectory = computed(() => victoryLeaders(this.data()?.victoryProgress.series ?? []));

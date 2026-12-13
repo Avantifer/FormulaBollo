@@ -9,7 +9,7 @@
 .team-hero, .loading-hero { min-height: 26.875rem; }
 .team-hero { display: grid; padding: 1.375rem 1.25rem; align-content: start; }
 .team-name { font-size: clamp(2rem, 10vw, 2.875rem); line-height: 1; overflow-wrap: anywhere; }
-.team-badge { background: #E9ECEF; padding: 4px; border: 1px solid var(--rule); }
+.team-badge { background: var(--logo-background); padding: 4px; border: 1px solid var(--rule); }
 .hero-art { order: 3; position: relative; height: 10.625rem; min-width: 0; }
 .hero-car { width: 17.5rem; max-width: none; height: 9.6875rem; right: -1.25rem; }
 .hero-number { right: 0; bottom: -0.1em; font-size: 12.5rem; opacity: 0.13; }

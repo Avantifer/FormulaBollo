@@ -1,0 +1,21 @@
+@use "sass:map";
+
+$dark: (
+  canvas: #0E1013, panel: #1D2127, panel-alt: #14171B, rule: #2F353D,
+  ink: #F6F7F8, ink-soft: #C3C8CF, pit: #08090B, on-pit: #FFFFFF,
+  accent: #E10600, on-accent: #FFFFFF, accent-text: #FF5D52,
+  fantasy: #2563EB, on-fantasy: #FFFFFF,
+  podium-1: #D8BE7F, podium-2: #B8C2CF, podium-3: #D5AB91,
+  fantasy-text: #6EA0FF, sector-up: #4ADE80, sector-down: #FF5D52,
+  sector-best: #C084FC, sector-flat: #8E96A1, warn: #FBBF24, focus: #FF5D52
+);
+
+@function dark-color($token) {
+  @return map.get($dark, $token);
+}
+
+@mixin dark($tokens: map.keys($dark)) {
+  @each $token in $tokens {
+    --#{$token}: #{dark-color($token)};
+  }
+}
