@@ -46,6 +46,8 @@ import formula.bollo.entity.Account;
 import formula.bollo.mapper.AccountMapper;
 import formula.bollo.model.AccountDTO;
 import formula.bollo.repository.AccountRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 @DataJpaTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:account-lifecycle-regressions;MODE=MariaDB;DB_CLOSE_DELAY=-1;NON_KEYWORDS=YEAR;LOCK_TIMEOUT=10000",
@@ -61,7 +63,7 @@ class AccountLifecycleRegressionJpaTest {
     @TestConfiguration
     static class Config {
         @Bean Clock clock() { return Clock.systemUTC(); }
-        @Bean PasswordEncoder encoder() { return SecurityConfigurer.passwordEncoder(); }
+        @Bean PasswordEncoder encoder() { return spy(SecurityConfigurer.passwordEncoder()); }
         @Bean Executor recoveryMailExecutor() { return Runnable::run; }
         @Bean EmailService emailService() { return mock(EmailService.class); }
         @Bean JwtConfig jwtConfig() { return mock(JwtConfig.class); }
@@ -74,10 +76,12 @@ class AccountLifecycleRegressionJpaTest {
     @Autowired PasswordEncoder encoder;
     @Autowired PlatformTransactionManager transactions;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManager em;
     private Long accountId;
 
     @BeforeEach
     void seed() {
+        reset(encoder);
         accounts.deleteAll();
         Account account = new Account();
         account.setUsername("ana");
@@ -85,6 +89,43 @@ class AccountLifecycleRegressionJpaTest {
         account.setPassword(encoder.encode("old-password"));
         account.setEmailConfirmed(true);
         accountId = accounts.saveAndFlush(account).getId();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"session,password", "session,version", "recovery,password", "recovery,version",
+            "delete,password", "delete,version"})
+    void committedCredentialChangeBetweenVerificationAndLockIsNotOverwritten(String action, String change) {
+        String originalHash = accounts.findById(accountId).orElseThrow().getPassword();
+        String concurrentHash = encoder.encode("concurrent-password");
+        doAnswer(call -> {
+            // This managed instance would be reused, stale, by the locking query unless detached/refreshed.
+            Account verified = accounts.findById(accountId).orElseThrow();
+            assertThat(em.contains(verified)).isTrue();
+            assertThat(em.getLockMode(verified)).isEqualTo(LockModeType.NONE);
+            TransactionTemplate concurrent = new TransactionTemplate(transactions);
+            concurrent.setPropagationBehavior(Propagation.REQUIRES_NEW.value());
+            concurrent.executeWithoutResult(status -> {
+                if ("password".equals(change)) {
+                    jdbc.update("UPDATE account SET password = ? WHERE id = ?", concurrentHash, accountId);
+                } else {
+                    jdbc.update("UPDATE account SET token_version = token_version + 1 WHERE id = ?", accountId);
+                }
+            });
+            assertThat(verified.getPassword()).isEqualTo(originalHash);
+            assertThat(verified.getTokenVersion()).isZero();
+            return call.callRealMethod();
+        }).when(encoder).encode(anyString());
+
+        var response = "delete".equals(action) ? deleteAccount()
+                : service.changePassword(() -> "ana", "new-password", "old-password", action, "192.0.2.1", null);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(409);
+        assertThat(response.getBody()).isEqualTo("La cuenta ha cambiado. Vuelve a intentarlo");
+        Account stored = accounts.findById(accountId).orElseThrow();
+        assertThat(stored.getPassword()).isEqualTo("password".equals(change) ? concurrentHash : originalHash);
+        assertThat(stored.getTokenVersion()).isEqualTo("version".equals(change) ? 1 : 0);
+        assertThat(stored.getDeletedAt()).isNull();
+        assertThat(stored.getUsername()).isEqualTo("ana");
     }
 
     @Test

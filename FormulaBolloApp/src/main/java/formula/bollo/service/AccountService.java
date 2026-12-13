@@ -2,6 +2,7 @@ package formula.bollo.service;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.security.Principal;
 import java.text.Normalizer;
 import java.time.Duration;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import io.jsonwebtoken.JwtException;
+import jakarta.persistence.EntityManager;
 
 import formula.bollo.config.JwtConfig;
 import formula.bollo.entity.Account;
@@ -62,6 +64,9 @@ public class AccountService {
     }
 
     private AccountRepository accountRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private AccountMapper accountMapper;
 
@@ -283,19 +288,29 @@ public class AccountService {
             return ResponseEntity.badRequest().body("La contraseña actual es obligatoria");
         }
         String username = principal.getName();
-        List<Account> accounts = accountRepository.findByUsernameForUpdate(username);
+        List<Account> accounts = accountRepository.findByUsername(username);
         if (accounts.isEmpty()) return ResponseEntity.status(403).build();
         Account account = accounts.getFirst();
         if (account.getDeletedAt() != null) return ResponseEntity.ok("Cuenta eliminada");
         ResponseEntity<String> checked = checkCurrentPassword(currentPassword, account, remoteAddress, deviceToken);
         if (!checked.getStatusCode().is2xxSuccessful()) return checked;
+        String encodedPassword = passwordEncoder.encode(UUID.randomUUID().toString());
+        Account verified = account;
+        // La consulta con bloqueo debe releer la fila, no reutilizar la entidad verificada.
+        entityManager.detach(verified);
+        accounts = accountRepository.findByUsernameForUpdate(username);
+        if (accounts.isEmpty()) return ResponseEntity.status(403).build();
+        account = accounts.getFirst();
+        if (credentialsChanged(verified, account)) {
+            return ResponseEntity.status(409).body("La cuenta ha cambiado. Vuelve a intentarlo");
+        }
         if (account.getAdmin() == 1) {
             return ResponseEntity.status(403).body("Las cuentas de administrador no se pueden eliminar desde aquí");
         }
         boolean hasElections = fantasyElectionRepository.existsByAccountId(account.getId());
         account.setUsername("~" + account.getId());
         account.setEmail("~" + account.getId() + "@deleted_account.invalid");
-        account.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        account.setPassword(encodedPassword);
         account.setAdmin(0);
         account.setEmailConfirmed(false);
         account.setDeletedAt(LocalDateTime.now(clock));
@@ -353,7 +368,7 @@ public class AccountService {
             return ResponseEntity.badRequest().body("La contraseña actual es obligatoria");
         }
         String username = principal.getName();
-        List<Account> account = accountRepository.findByUsernameForUpdate(username);
+        List<Account> account = accountRepository.findByUsername(username);
 
         if (account.isEmpty()) {
             log.warn("No se ha podido encontrar el usuario");
@@ -366,7 +381,15 @@ public class AccountService {
             if (!checked.getStatusCode().is2xxSuccessful()) return checked;
         }
 
-        account.get(0).setPassword(passwordEncoder.encode(password));
+        String encodedPassword = passwordEncoder.encode(password);
+        Account verified = account.getFirst();
+        entityManager.detach(verified);
+        account = accountRepository.findByUsernameForUpdate(username);
+        if (account.isEmpty()) return ResponseEntity.status(403).build();
+        if (credentialsChanged(verified, account.getFirst())) {
+            return ResponseEntity.status(409).body("La cuenta ha cambiado. Vuelve a intentarlo");
+        }
+        account.get(0).setPassword(encodedPassword);
         accountRepository.save(account.get(0));
 
         return withDeviceToken("Se ha cambiado la contraseña correctamente", accountMapper.accountToAccountDTO(account.get(0)));
@@ -420,6 +443,11 @@ public class AccountService {
 
     private boolean validEmail(String email) {
         return email != null && email.length() <= 100 && EMAIL.matcher(email).matches();
+    }
+
+    private boolean credentialsChanged(Account verified, Account locked) {
+        return locked.getDeletedAt() != null || !Objects.equals(locked.getPassword(), verified.getPassword())
+                || locked.getTokenVersion() != verified.getTokenVersion();
     }
 
     private ResponseEntity<String> checkCurrentPassword(String password, Account account, String remoteAddress,

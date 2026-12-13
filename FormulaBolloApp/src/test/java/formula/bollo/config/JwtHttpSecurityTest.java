@@ -1052,6 +1052,7 @@ class JwtHttpSecurityTest {
     @EnableWebSecurity
     @Import({SecurityConfigurer.class, JwtRequestFilter.class, JwtConfig.class, CorsConfig.class, AccountService.class, AccountController.class, AccountSecurityProbe.class})
     static class Config {
+        @Bean jakarta.persistence.EntityManager entityManager() { return mock(jakarta.persistence.EntityManager.class); }
         @Bean java.time.Clock clock() { return java.time.Clock.fixed(java.time.Instant.parse("2026-12-01T12:00:00Z"), java.time.ZoneOffset.UTC); }
         @Bean FantasyElectionRepository elections() { return mock(FantasyElectionRepository.class); }
         @Bean CacheNotifier notifier() { return mock(CacheNotifier.class); }

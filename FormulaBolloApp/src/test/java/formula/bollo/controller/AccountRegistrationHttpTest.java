@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
@@ -177,6 +178,7 @@ class AccountRegistrationHttpTest {
     @TestConfiguration
     static class Config {
         @Bean AccountRepository repository() { return mock(AccountRepository.class); }
+        @Bean EntityManager entityManager() { return mock(EntityManager.class); }
         @Bean AccountMapper mapper() { return Mappers.getMapper(AccountMapper.class); }
         @Bean JwtConfig jwt() { return mock(JwtConfig.class); }
         @Bean EmailService email() { return mock(EmailService.class); }
