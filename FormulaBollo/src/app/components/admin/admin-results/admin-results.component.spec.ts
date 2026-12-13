@@ -42,16 +42,22 @@ describe('AdminResultsComponent', () => {
     resultApi = jasmine.createSpyObj<ResultApiService>('ResultApiService',
       ['getAdminResults', 'deleteResultsFromRace']);
     sprintApi = jasmine.createSpyObj<SprintApiService>('SprintApiService',
-      ['getAdminSprints', 'saveSprints']);
+      ['getAdminSprints', 'saveSprints', 'deleteSprintsFromRace']);
     raceApi = jasmine.createSpyObj<ClosingRaceApi>('RaceApiService', ['getAllRaces', 'closeRace']);
     messages = jasmine.createSpyObj<MessageInfoService>('MessageInfoService',
       ['showSuccess', 'showError', 'showWarn']);
     resultApi.getAdminResults.and.returnValue(versioned(of([])));
     sprintApi.getAdminSprints.and.returnValue(versioned(of([])));
-    sprintApi.saveSprints.and.returnValue(versioned(of('Sprint guardado')));
+    sprintApi.saveSprints.and.callFake(rows => {
+      sprintApi.getAdminSprints.and.returnValue(versioned(of(rows)));
+      return versioned(of('Sprint guardado'));
+    });
     // Keep the real race selector idle until the test explicitly selects a race.
     raceApi.getAllRaces.and.returnValue(NEVER);
-    raceApi.closeRace.and.returnValue(versioned(of('Carrera cerrada')));
+    raceApi.closeRace.and.callFake((_race, rows) => {
+      resultApi.getAdminResults.and.returnValue(versioned(of(rows)));
+      return versioned(of('Carrera cerrada'));
+    });
 
     await TestBed.configureTestingModule({
       imports: [AdminResultsComponent],
@@ -189,6 +195,118 @@ describe('AdminResultsComponent', () => {
   function participants(sprint: boolean): (number | null)[][] {
     return savedRows(sprint).map(row => [row.driver.id, row.position?.positionNumber ?? null])
       .sort((a, b) => a[0]! - b[0]!);
+  }
+
+  for (const sprint of [false, true]) {
+    for (const action of ['save', 'delete']) {
+      for (const fails of [false, true]) {
+        it(`finishes ${action} after destroy and only toasts, sprint=${sprint}, fails=${fails}`, () => {
+          selectNewRace(sprint);
+          const pending = new Subject<string>();
+          if (action === 'save') {
+            if (sprint) sprintApi.saveSprints.and.returnValue(versioned(pending));
+            else raceApi.closeRace.and.returnValue(versioned(pending));
+            component.saveResults();
+          } else {
+            (sprint ? sprintApi.deleteSprintsFromRace : resultApi.deleteResultsFromRace).and.returnValue(pending);
+            component.visible.set(true);
+            component.deleteResults();
+          }
+          fixture.destroy();
+          const saving = spyOn(component.isSaving, 'set');
+          const deleting = spyOn(component.isDeleting, 'set');
+          const visible = spyOn(component.visible, 'set');
+          const warning = spyOn(component.reloadMessage, 'set');
+          const selected = component.raceSelected;
+          const dirty = component.hasUnsavedChanges();
+          const reads = sprint ? sprintApi.getAdminSprints : resultApi.getAdminResults;
+          reads.calls.reset();
+          const error = { status: 409, error: 'Conflict' };
+          if (fails) pending.error(error);
+          else complete(pending, 'Terminado');
+          if (fails) expect(messages.showError).toHaveBeenCalledOnceWith(error, error);
+          else expect(messages.showSuccess).toHaveBeenCalledOnceWith('Terminado');
+          expect(reads).not.toHaveBeenCalled();
+          expect(saving).not.toHaveBeenCalled();
+          expect(deleting).not.toHaveBeenCalled();
+          expect(visible).not.toHaveBeenCalled();
+          expect(warning).not.toHaveBeenCalled();
+          expect(component.raceSelected).toBe(selected);
+          expect(component.hasUnsavedChanges()).toBe(dirty);
+        });
+      }
+    }
+
+    it(`disables both delete dialog buttons and ignores duplicate deletes, sprint=${sprint}`, async () => {
+      selectLoadedRace(sprint);
+      component.visible.set(true);
+      await settle();
+      const pending = new Subject<string>();
+      const deletion = sprint ? sprintApi.deleteSprintsFromRace : resultApi.deleteResultsFromRace;
+      deletion.and.returnValue(pending);
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll('[role="dialog"] p-button button')) as HTMLButtonElement[];
+      expect(buttons.length).toBe(2);
+      buttons[1].click();
+      await settle();
+      expect(buttons.every(button => button.disabled)).toBeTrue();
+      buttons[0].click();
+      buttons[1].click();
+      component.deleteResults();
+      expect(deletion).toHaveBeenCalledTimes(1);
+      expect(component.visible()).toBeTrue();
+      pending.error(new Error('Delete failed'));
+      await settle();
+      expect(buttons.every(button => !button.disabled)).toBeTrue();
+      component.deleteResults();
+      expect(deletion).toHaveBeenCalledTimes(2);
+    });
+
+    it(`reloads stored rows after saving a new race and uses their positions on the next save, sprint=${sprint}`, async () => {
+      selectNewRace(sprint);
+      component.onDriverChangeResult(null, 0);
+      component.onDriverChangeResult(drivers[0], 3);
+      const pending = new Subject<string>();
+      if (sprint) sprintApi.saveSprints.and.returnValue(versioned(pending));
+      else raceApi.closeRace.and.returnValue(versioned(pending));
+      component.saveResults();
+      const stored = [new Result(race, drivers[0], new Position(71, 2, 18), 1, 1)];
+      const reads = sprint ? sprintApi.getAdminSprints : resultApi.getAdminResults;
+      reads.and.returnValue(of(new HttpResponse({ body: stored, headers: new HttpHeaders({ 'X-Results-Version': 'stored-v3' }) })));
+      reads.calls.reset();
+      complete(pending, 'Guardado');
+      await settle();
+      expect(reads).toHaveBeenCalledOnceWith(race.id);
+      expect((sprint ? component.sprints() : component.results()).map(row => ({ ...row.position }))).toEqual([{ ...stored[0].position }]);
+      expect(fixture.nativeElement.querySelector('p-button.deleteResults')).not.toBeNull();
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      expect(component.driversSelected[1]?.id).toBe(drivers[0].id);
+      // An existing grid keeps holes and server position ids on a subsequent save.
+      component.onDriverChangeResult(drivers[1], 4);
+      component.saveResults();
+      expect(savedRows(sprint).map(row => [row.position?.id, row.position?.positionNumber])).toEqual([[71, 2], [5, 5]]);
+      if (sprint) expect(sprintApi.saveSprints.calls.mostRecent().args[1]).toBe('stored-v3');
+      else expect(raceApi.closeRace.calls.mostRecent().args[2]).toBe('stored-v3');
+    });
+
+    for (const edit of ['driver', 'date']) {
+      it(`keeps ${edit} edits made during a save without reloading, sprint=${sprint}`, () => {
+        selectNewRace(sprint);
+        const pending = new Subject<string>();
+        if (sprint) sprintApi.saveSprints.and.returnValue(versioned(pending));
+        else raceApi.closeRace.and.returnValue(versioned(pending));
+        component.saveResults();
+        const editedDate = new Date(2026, 8, 3, 10, 15);
+        if (edit === 'driver') component.onDriverChangeResult(drivers[1], 3);
+        else component.raceDate = editedDate;
+        const reads = sprint ? sprintApi.getAdminSprints : resultApi.getAdminResults;
+        reads.calls.reset();
+        complete(pending, 'Guardado');
+        expect(reads).not.toHaveBeenCalled();
+        expect(component.hasUnsavedChanges()).toBeTrue();
+        if (edit === 'driver') expect(component.driversSelected[3]).toBe(drivers[1]);
+        else expect(component.raceDate).toBe(editedDate);
+      });
+    }
   }
 
   for (const sprint of [false, true]) {
@@ -475,7 +593,7 @@ describe('AdminResultsComponent', () => {
       expect(selector.races()[1]).toBe(cachedRaces[1]);
       expect(onRaceChange).not.toHaveBeenCalled();
       expect(confirmDiscard).not.toHaveBeenCalled();
-      expect(resultApi.getAdminResults.calls.count()).toBe(loads);
+      expect(resultApi.getAdminResults.calls.count()).toBe(loads + 1);
       await selectRace(22);
       await selectRace(11);
       expect(component.raceDate).toEqual(new Date(2026, 5, 2, 14, 30));
@@ -541,7 +659,7 @@ describe('AdminResultsComponent', () => {
       const selected = component.raceSelected;
       await saveEditedDate();
       expect(sprintApi.saveSprints).toHaveBeenCalledTimes(1);
-      expect(component.raceSelected).toBe(selected);
+      expect(component.raceSelected).toEqual(selected);
       expect(selector.races()).toBe(cachedRaces);
       expect(component.raceSelected?.dateStart).toBe('2026-05-01T10:00:00');
     });

@@ -58,18 +58,20 @@ describe('SelectDriversComponent', () => {
     expect(component.driversForm.get('driver')!.value).toBeFalsy();
   });
 
-  it('reports and rethrows an API error, then permits another load', () => {
+  it('reports an API error once without rethrowing, then permits another load', () => {
     fixture.detectChanges();
     const error = new Error('offline');
     const notify = spyOn(TestBed.inject(MessageInfoService), 'showError');
-    spyOn(console, 'log');
+    const log = spyOn(console, 'log');
+    const errorLog = spyOn(console, 'error');
     api.getAllDrivers.and.returnValue(throwError(() => error));
-    // RxJS schedules exceptions thrown inside error callbacks with setTimeout.
     jasmine.clock().install();
     try {
       component.obtainAllDrivers();
       expect(notify).toHaveBeenCalledOnceWith(ERROR_DRIVER_FETCH, error);
-      expect(() => jasmine.clock().tick(0)).toThrow(error);
+      expect(() => jasmine.clock().tick(0)).not.toThrow();
+      expect(errorLog).toHaveBeenCalledOnceWith(error);
+      expect(log).not.toHaveBeenCalled();
     } finally {
       jasmine.clock().uninstall();
     }

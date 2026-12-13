@@ -139,6 +139,19 @@ describe('PageTitleStrategy', () => {
     expect(title.getTitle()).toBe('Detalle · FormulaBollo');
   });
 
+  for (const [path, expected] of [['results', 'Resultados'], ['penalties', 'Penalizaciones'], ['sprints', 'Sprints']]) {
+    it(`uses the Spanish admin child title for ${path}`, async () => {
+      const admin = routes.find(route => route.path === 'admin')!;
+      TestBed.inject(Router).resetConfig([{
+        path: admin.path, title: admin.title,
+        children: admin.children!.filter(route => route.path === path)
+          .map(route => ({ path: route.path, title: route.title, component: PageComponent })),
+      }]);
+      await harness.navigateByUrl(`/admin/${path}`);
+      expect(title.getTitle()).toBe(`${expected} · FormulaBollo`);
+    });
+  }
+
   it('keeps team season titles through query navigation and restores the list title', async () => {
     await harness.navigateByUrl('/teams/Aston_Martin?season=3');
     expect(title.getTitle()).toBe('Escudería · FormulaBollo');

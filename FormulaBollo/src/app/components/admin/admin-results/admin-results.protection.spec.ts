@@ -92,6 +92,14 @@ describe('Admin results protection over HTTP and visible controls', () => {
       && request.url.endsWith(sprint ? '/sprints/save' : '/races/close'));
   }
 
+  function saveAndReload(request: TestRequest, sprint: boolean, message: string, version: string): void {
+    const body = JSON.parse(String(request.request.serializeBody()));
+    const stored = sprint ? body : body.results;
+    request.flush(message, { headers: { [VERSION]: version } });
+    // Successful unchanged submissions now reload server rows before another save.
+    readRequest(sprint, component.raceSelected!).flush(stored, { headers: { [VERSION]: version } });
+  }
+
   function reloadButton(): HTMLButtonElement | undefined {
     return Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
       .find(button => /recargar/i.test(button.textContent ?? button.getAttribute('aria-label') ?? ''));
@@ -132,7 +140,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       saveButton().click();
       const retry = pendingSave(sprint);
       assertVersion(retry, 'race-81-v1');
-      retry.flush('Guardado', { headers: { [VERSION]: 'race-81-v2' } });
+      saveAndReload(retry, sprint, 'Guardado', 'race-81-v2');
     });
 
     it(`sends the loaded ${kind} version and shows the server success message including kept manual prices`, async () => {
@@ -144,7 +152,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       expect(sprint ? body[0].race.id : body.race.id).toBe(81);
       const message = sprint ? 'Resultados de la sprint guardados correctamente'
         : 'Carrera cerrada correctamente. Se han conservado 3 precios manuales.';
-      request.flush(message, { headers: { [VERSION]: 'race-81-v2' } });
+      saveAndReload(request, sprint, message, 'race-81-v2');
       await settle();
       expect(fixture.nativeElement.querySelector('p-toast')?.textContent).toContain(message);
     });
@@ -153,7 +161,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       await load(sprint);
       await editWinner();
       saveButton().click();
-      pendingSave(sprint).flush('Guardado', { headers: { [VERSION]: 'race-81-v2' } });
+      saveAndReload(pendingSave(sprint), sprint, 'Guardado', 'race-81-v2');
       await settle();
       expect(saveButton().disabled).toBeFalse();
       saveButton().click();
@@ -161,7 +169,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       assertVersion(second, 'race-81-v2');
       const body = JSON.parse(String(second.request.serializeBody()));
       expect((sprint ? body : body.results)[0].driver.id).toBe(2);
-      second.flush('Guardado de nuevo', { headers: { [VERSION]: 'race-81-v2' } });
+      saveAndReload(second, sprint, 'Guardado de nuevo', 'race-81-v2');
     });
 
     it(`keeps typed ${kind} after 409 and reloads only when the user chooses the visible reload action`, async () => {
@@ -201,7 +209,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       assertVersion(retried, 'race-81-v2');
       const body = JSON.parse(String(retried.request.serializeBody()));
       expect((sprint ? body : body.results)[0].driver.id).toBe(1);
-      retried.flush('Guardado', { headers: { [VERSION]: 'race-81-v3' } });
+      saveAndReload(retried, sprint, 'Guardado', 'race-81-v3');
     });
 
     it(`checks the open race after publication, warns only when its ${kind} version changes and preserves edits`, async () => {
@@ -240,7 +248,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       saveButton().click();
       const request = pendingSave(sprint);
       assertVersion(request, 'race-81-v1');
-      request.flush('Guardado', { headers: { [VERSION]: 'race-81-v2' } });
+      saveAndReload(request, sprint, 'Guardado', 'race-81-v2');
     });
 
     it(`does not let a late ${kind} save response replace the version of a different selected race`, async () => {
@@ -255,7 +263,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       assertVersion(request, 'race-82-v1');
       const body = JSON.parse(String(request.request.serializeBody()));
       expect(sprint ? body[0].race.id : body.race.id).toBe(82);
-      request.flush('Guardado', { headers: { [VERSION]: 'race-82-v2' } });
+      saveAndReload(request, sprint, 'Guardado', 'race-82-v2');
     });
 
     it(`loads an empty ${kind} version and replaces it after deletion so a new save is possible`, async () => {
@@ -291,7 +299,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       saveButton().click();
       const request = pendingSave(sprint);
       assertVersion(request, 'race-81-empty');
-      request.flush('Guardado', { headers: { [VERSION]: 'race-81-v3' } });
+      saveAndReload(request, sprint, 'Guardado', 'race-81-v3');
     });
 
     for (const changeMode of [false, true]) {
@@ -315,7 +323,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
         assertVersion(request, 'selected-v1');
         const body = JSON.parse(String(request.request.serializeBody()));
         expect((selectedSprint ? body : body.results)[0].driver.id).toBe(bea.id);
-        request.flush('Guardado', { headers: { [VERSION]: 'selected-v2' } });
+        saveAndReload(request, selectedSprint, 'Guardado', 'selected-v2');
       });
     }
 
@@ -333,7 +341,7 @@ describe('Admin results protection over HTTP and visible controls', () => {
       saveButton().click();
       const request = pendingSave(sprint);
       assertVersion(request, 'race-81-v1');
-      request.flush('Guardado', { headers: { [VERSION]: 'race-81-v2' } });
+      saveAndReload(request, sprint, 'Guardado', 'race-81-v2');
     });
   }
 });

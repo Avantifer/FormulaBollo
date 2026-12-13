@@ -91,6 +91,49 @@ describe('AdminPenaltiesComponent', () => {
       spyOn(console, 'error');
     });
 
+    for (const empty of [false, true]) {
+      for (const fails of [false, true]) {
+        it(`finishes a ${empty ? 'delete' : 'save'} after destroy, fails=${fails}`, () => {
+          const messages = TestBed.inject(MessageInfoService);
+          const success = spyOn(messages, 'showSuccess');
+          const failure = spyOn(messages, 'showError');
+          selectGroup();
+          http.expectOne(isLoad).flush([stored()]);
+          if (empty) component.penaltiesToShow.set('');
+          component.savePenalties();
+          if (empty) component.confirmDeletePenalties();
+          const request = http.expectOne(isSave);
+          fixture.destroy();
+          const saving = spyOn(component.isSaving, 'set');
+          const count = spyOn(component.loadedPenaltyCount, 'set');
+          const dialog = spyOn(component.deleteConfirmationVisible, 'set');
+          const reload = spyOn(component, 'reloadPenaltiesTable');
+          expect(request.cancelled).toBeFalse();
+          if (!request.cancelled) {
+            if (fails) request.flush('Failed', { status: 500, statusText: 'Error' });
+            else request.flush('Terminado');
+          }
+          if (fails) expect(failure).toHaveBeenCalledTimes(1);
+          else expect(success).toHaveBeenCalledOnceWith('Terminado');
+          expect(saving).not.toHaveBeenCalled();
+          expect(count).not.toHaveBeenCalled();
+          expect(dialog).not.toHaveBeenCalled();
+          expect(reload).not.toHaveBeenCalled();
+        });
+      }
+    }
+
+    for (const season of [driver.season, undefined]) {
+      it(`sends the selected race season, falling back only when absent: ${season?.number}`, () => {
+        component.raceSelected = { ...race, season: season! };
+        component.driverSelected = driver;
+        component.penaltySeveritySelected = severity;
+        component.penaltiesToShow.set('Motivo');
+        component.cleanPenalties();
+        expect(component.penaltiesToSave[0].season).toEqual(season ?? component.actualSeason);
+      });
+    }
+
     for (const action of ['Cancelar', 'Borrar']) {
       it(`asks before clearing a loaded group and handles ${action}`, async () => {
         selectGroup();
@@ -173,8 +216,8 @@ describe('AdminPenaltiesComponent', () => {
       expect(save.request.params.get('raceId')).toBe('11');
       expect(save.request.params.get('severityId')).toBe('3');
       expect(save.request.body).toEqual([
-        new Penalty(0, race, driver, 'Exceso en pit lane (60.5 km/h).', severity, component.actualSeason),
-        new Penalty(0, race, driver, 'art. 4.2 del reglamento.', severity, component.actualSeason),
+        new Penalty(0, race, driver, 'Exceso en pit lane (60.5 km/h).', severity, race.season),
+        new Penalty(0, race, driver, 'art. 4.2 del reglamento.', severity, race.season),
       ]);
       save.flush('Guardado');
     });
@@ -297,7 +340,7 @@ describe('AdminPenaltiesComponent', () => {
         expect(save.request.params.get('raceId')).toBe(selection === 'race' ? '12' : String(race.id));
         expect(save.request.params.get('severityId')).toBe(selection === 'severity' ? '4' : String(severity.id));
         expect(save.request.body).toEqual([
-          jasmine.objectContaining({ ...currentPenalty, id: 0, season: component.actualSeason }),
+          jasmine.objectContaining({ ...currentPenalty, id: 0, season: component.raceSelected!.season }),
         ]);
         save.flush('Guardado');
       });

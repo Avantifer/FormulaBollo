@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders } from "@angular/common/http";
 import { withSession } from '../auth.interceptor';
 import { inject, Injectable } from "@angular/core";
-import { Observable, tap } from "rxjs";
+import { finalize, Observable } from "rxjs";
 import { environment } from '../../../environments/environment';
 import { BaseApiService } from "../baseApiService.service";
 import { CacheService } from "../cache.service";
@@ -36,15 +36,13 @@ export class PenaltiesApiService {
   }
 
   savePenalties(penalties: Penalty[], driverId: number, raceId: number, severityId: number): Observable<string> {
-    this.cacheService.clearCache();
-    
     const headers = new HttpHeaders({
       "Content-Type": "application/json",
       Accept: "text/plain",
     });
      const params = this.baseApiService.createParams({ driverId: driverId, raceId: raceId, severityId: severityId });
     return this.httpClient.put<string>(`${environment.apiUrl}${this.endpoint}/save`, penalties, { params, headers, context: withSession(), responseType: "text" as "json" }).pipe(
-      tap(() => this.cacheService.clearCache())
+      finalize(() => this.cacheService.clearCache())
     );
   }
 }

@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
-import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { Select } from 'primeng/select';
 import { driverPointsFixture, provideComponentTesting } from '../../../testing/component-test-providers';
@@ -16,7 +15,7 @@ describe('SelectDriversComponent loading feedback', () => {
       providers: provideComponentTesting(),
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-    spyOn(console, 'log');
+    spyOn(console, 'error');
     fixture = TestBed.createComponent(SelectDriversComponent);
     fixture.detectChanges();
   });
@@ -37,16 +36,10 @@ describe('SelectDriversComponent loading feedback', () => {
         || select.nativeElement.closest('form')?.getAttribute('aria-busy') === 'true';
       expect(busy()).withContext('Pending HTTP').toBeTrue();
       if (fails) {
-        // The current error callback rethrows via an RxJS timer. Drain it so the
-        // loading assertions remain the failure, without requiring that rethrow.
         jasmine.clock().install();
         try {
           request.flush('Failed', { status: 500, statusText: 'Server Error' });
-          try {
-            jasmine.clock().tick(0);
-          } catch (error) {
-            if (!(error instanceof HttpErrorResponse) || error.status !== 500) throw error;
-          }
+          expect(() => jasmine.clock().tick(0)).not.toThrow();
         } finally {
           jasmine.clock().uninstall();
         }

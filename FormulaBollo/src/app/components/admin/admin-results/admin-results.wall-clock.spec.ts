@@ -76,6 +76,8 @@ describe('Admin results Madrid wall-clock HTTP contract', () => {
           // Keep assertions above independent: accepting Z must not make this test pass.
           loadedRace = { ...wireRace, dateStart: wireRace.dateStart.replace(/Z$/, '') } as Race;
           expect(loadedRace.dateStart as unknown).withContext(`reloaded cycle ${cycle}`).toBe(start);
+          http.expectOne(request => request.method === 'GET' && request.params.get('raceId') === '11')
+            .flush(rows.map((row: object) => ({ ...row, race: loadedRace })));
         }
         expect(race.dateStart as unknown).toBe(start);
       });
@@ -115,6 +117,8 @@ describe('Admin results Madrid wall-clock HTTP contract', () => {
           expect(wireRace.id).toBe(raceId);
         }
         rowsRequest.flush('Saved');
+        http.expectOne(request => request.method === 'GET' && request.params.get('raceId') === String(raceId))
+          .flush(rows);
         http.expectNone(request => request.method === 'POST' || request.method === 'PUT');
       }
 

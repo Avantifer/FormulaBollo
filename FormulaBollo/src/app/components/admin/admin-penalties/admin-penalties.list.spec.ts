@@ -168,6 +168,8 @@ describe('AdminPenaltiesComponent existing penalties list', () => {
     await loadGroup();
     await editAndSave(newRow.reason);
     const save = http.expectOne(isSave);
+    // An independent publication can invalidate the cache while the write is pending.
+    TestBed.inject(CacheService).updateVersion(42);
     const cachedRows: Penalty[][] = [];
     TestBed.inject(PenaltiesApiService).getPenaltiesPerDriver().subscribe(rows => cachedRows.push(rows));
     http.expectOne(isList).flush([oldRow]);
