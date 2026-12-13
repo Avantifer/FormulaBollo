@@ -1,5 +1,6 @@
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MenuModule } from 'primeng/menu';
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { DividerModule } from 'primeng/divider';
 import { MenuItem } from 'primeng/api';
@@ -7,6 +8,7 @@ import { Router, RouterModule } from '@angular/router';
 import { SeasonBootstrapService } from '../../../shared/services/season-bootstrap.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-admin',
   imports: [
     ButtonModule,
@@ -21,7 +23,7 @@ export class AdminComponent {
   readonly seasonBootstrap = inject(SeasonBootstrapService);
   private readonly router: Router = inject(Router);
 
-  items: MenuItem[] =  [
+  readonly items: MenuItem[] =  [
     {
       items: [
         { label: 'Resultados', icon: 'pi pi-list', routerLink: 'results' },
@@ -32,9 +34,11 @@ export class AdminComponent {
     }
   ];
 
+  private readonly navigation = toSignal(this.router.events);
   isAdminMenuOpen: boolean = true;
 
   isActive(routerLink: string) {
+    this.navigation();
     return this.router.url.includes(routerLink);
   }
 }

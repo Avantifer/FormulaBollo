@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { CacheService } from '../../../../shared/services/cache.service';
-import { Component, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal, OnInit, OnDestroy } from '@angular/core';
 import { DriverApiService } from '../../../../shared/services/api/driver-api.service';
 import { Subscription, switchMap, of, map } from 'rxjs';
 import { Driver } from '../../../../shared/models/driver';
@@ -17,6 +17,7 @@ import { Top3DriversComponent } from "./top3-drivers/top3-drivers.component";
 import { Top10DriversComponent } from "./top10-drivers/top10-drivers.component";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-home-drivers',
   imports: [
     NgTemplateOutlet,
@@ -35,8 +36,8 @@ export class HomeDriversComponent implements OnInit, OnDestroy {
   protected readonly utilsService: UtilsService = inject(UtilsService);
 
   protected drivers: WritableSignal<Driver[]> = signal([]);
-  protected top3Drivers: Driver[] = [];
-  protected top3DriverPoints: DriverPoints[] = [];
+  protected readonly top3Drivers = computed(() => this.drivers().slice(0, 3));
+  protected readonly top3DriverPoints = computed(() => this.driverPoints().slice(0, 3));
 
   protected readonly driverPoints = signal<DriverPoints[]>([]);
   protected readonly loading = signal(true);
@@ -53,8 +54,6 @@ export class HomeDriversComponent implements OnInit, OnDestroy {
     this.loadError.set(false);
     this.drivers.set([]);
     this.driverPoints.set([]);
-    this.top3Drivers = [];
-    this.top3DriverPoints = [];
     this.loadSubscription = this.cache.refreshOnPublish(() =>
       this.resultApiService.getAllDriverPoints(environment.seasonActual.number, 10).pipe(
         switchMap(points => (points.length ? of([] as Driver[]) : this.driverApiService.getAllDrivers(environment.seasonActual.number, 0, 10)).pipe(
@@ -64,8 +63,6 @@ export class HomeDriversComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: ({ points, drivers }) => {
         this.driverPoints.set(points);
-        this.top3DriverPoints = this._extractTop3Drivers(points) as DriverPoints[];
-        this.top3Drivers = this._extractTop3Drivers(drivers) as Driver[];
         this.drivers.set(drivers);
         this.loading.set(false);
       },
@@ -81,7 +78,4 @@ export class HomeDriversComponent implements OnInit, OnDestroy {
     this.loadSubscription?.unsubscribe();
   }
 
-  private _extractTop3Drivers(drivers: DriverPoints[] | Driver[]): DriverPoints[] | Driver[] {
-    return drivers.slice(0, 3);
-  }
 }

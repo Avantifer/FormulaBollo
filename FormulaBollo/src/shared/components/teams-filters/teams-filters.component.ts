@@ -1,5 +1,5 @@
 import { CacheService } from '../../services/cache.service';
-import { Component, effect, EventEmitter, inject, input, InputSignal, Output, signal, untracked, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, EventEmitter, inject, input, InputSignal, Output, signal, untracked, WritableSignal } from '@angular/core';
 import { UtilsService } from '../../services/utils.service';
 import { TeamApiService } from '../../services/api/team-api.service';
 import { Team } from '../../models/team';
@@ -11,6 +11,7 @@ import { environment } from '../../../environments/environment';
 import { ImageService } from '../../services/image.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'teams-filters',
   imports: [
     SpaceToUnderscorePipe
@@ -27,7 +28,7 @@ export class TeamsFiltersComponent {
   readonly season: InputSignal<Season> = input(environment.seasonActual);
   readonly initialSelectedTeams = input<string[]>([]);
   private selectionInitialized = false;
-  protected selectedTeams: Set<string> = new Set();
+  protected readonly selectedTeams = signal<ReadonlySet<string>>(new Set());
   protected teams: WritableSignal<Team[]> = signal([]);
   @Output() selectedTeamsChanged = new EventEmitter<string[]>();
 
@@ -36,8 +37,7 @@ export class TeamsFiltersComponent {
       const season = this.season();
       const initial = this.selectionInitialized ? [] : untracked(this.initialSelectedTeams);
       this.selectionInitialized = true;
-      this.selectedTeams.clear();
-      this.selectedTeams.add('Todos los equipos');
+      this.selectedTeams.set(new Set(['Todos los equipos']));
       this.teams.set([]);
       if (!initial.length) untracked(() => this.emitSelection());
 
@@ -47,10 +47,11 @@ export class TeamsFiltersComponent {
         catchError((error) => this.utilsService.handleError<Team[]>(ERROR_TEAM_FETCH, error, []))
       ).subscribe(teams => {
         this.teams.set(teams);
-        const chosen = loaded ? [...this.selectedTeams] : initial;
+        const chosen = loaded ? [...untracked(this.selectedTeams)] : initial;
         const valid = chosen.filter(name => teams.some(team => team.name === name));
-        this.selectedTeams = new Set(valid.length ? valid : ['Todos los equipos']);
-        if (!loaded ? initial.length : chosen.some(name => !this.selectedTeams.has(name))) untracked(() => this.emitSelection());
+        const selected = new Set(valid.length ? valid : ['Todos los equipos']);
+        this.selectedTeams.set(selected);
+        if (!loaded ? initial.length : chosen.some(name => !selected.has(name))) untracked(() => this.emitSelection());
         loaded = true;
       });
       onCleanup(() => subscription.unsubscribe());
@@ -59,29 +60,31 @@ export class TeamsFiltersComponent {
 
   protected toggleSelection(team: string): void {
     if (team === 'Todos los equipos') {
-      this.selectedTeams.clear();
-      this.selectedTeams.add(team);
+      this.selectedTeams.set(new Set([team]));
       this.emitSelection();
       return;
     }
 
-    if (this.isSelected(team)) {
-      this.selectedTeams.delete(team);
-      if (!this.selectedTeams.size) this.selectedTeams.add('Todos los equipos');
+    const selected = new Set(this.selectedTeams());
+    if (selected.has(team)) {
+      selected.delete(team);
+      if (!selected.size) selected.add('Todos los equipos');
+      this.selectedTeams.set(selected);
       this.emitSelection();
       return;
     }
   
-    this.selectedTeams.add(team);
-    this.selectedTeams.delete('Todos los equipos');
+    selected.add(team);
+    selected.delete('Todos los equipos');
+    this.selectedTeams.set(selected);
     this.emitSelection();
   }
   
   protected isSelected(team: string): boolean {
-    return this.selectedTeams.has(team);
+    return this.selectedTeams().has(team);
   }
   
   private emitSelection(): void {
-    this.selectedTeamsChanged.emit(Array.from(this.selectedTeams));
+    this.selectedTeamsChanged.emit(Array.from(this.selectedTeams()));
   }
 }

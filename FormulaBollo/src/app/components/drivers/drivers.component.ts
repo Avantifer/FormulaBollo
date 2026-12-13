@@ -1,5 +1,5 @@
 import { SkeletonModule } from 'primeng/skeleton';
-import { Component, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Season } from '../../../shared/models/season';
@@ -8,6 +8,7 @@ import { TeamsFiltersComponent } from '../../../shared/components/teams-filters/
 import { DriversRankingComponent } from './drivers-ranking/drivers-ranking.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-drivers',
   imports: [SkeletonModule, SelectSeasonsComponent, TeamsFiltersComponent, DriversRankingComponent],
   templateUrl: './drivers.component.html'

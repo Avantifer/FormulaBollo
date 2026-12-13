@@ -1,5 +1,5 @@
 import { ImageVariantsDirective } from '../../../shared/directives/image-variants.directive';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HomeDriversComponent } from "./home-drivers/home-drivers.component";
 import { HomeTeamsComponent } from "./home-teams/home-teams.component";
 import { IMAGE_LOADER, NgOptimizedImage } from '@angular/common';
@@ -8,6 +8,7 @@ import { HomeConfigurationComponent } from "./home-configuration/home-configurat
 import { environment } from '../../../environments/environment';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-home',
   providers: [{ provide: IMAGE_LOADER, useFactory: () => inject(ImageService).variantLoader }],
   imports: [
