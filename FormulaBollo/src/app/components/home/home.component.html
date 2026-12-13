@@ -1,13 +1,13 @@
-<div class="principal-image relative flex h-24 md:h-28 items-center justify-center border-b-3 border-accent bg-pit">
-	<div class="my-container w-full relative z-10 pb-6 text-left">
-		<h1 class="font-display font-bold text-on-pit uppercase border-l-[7px] border-accent pl-3.5 leading-none m-0 tracking-wide text-4xl md:text-5xl">
+<div class="principal-image relative flex h-24 md:h-72 lg:h-[360px] items-center justify-center border-b-3 border-accent bg-pit">
+	<div class="my-container w-full relative z-10 pb-6 md:pb-0 text-left">
+		<h1 class="font-display font-bold text-on-pit uppercase border-l-[7px] md:border-l-[10px] lg:border-l-[12px] border-accent pl-3.5 md:pl-5 lg:pl-7 leading-none md:leading-[0.92] m-0 tracking-wide text-4xl md:text-[4.5rem] lg:text-[6.2rem]">
 			Formula Bollo
 		</h1>
 	</div>
 	@if (!heroImageFailed()) {
 		<img [ngSrc]="imageService.getImageUrl('intro/introImage-v4.avif')" [ngSrcset]="imageService.heroSrcset" [appImageVariants]="'intro/introImage-v4.avif'" [sizes]="imageService.heroSizes" alt="" class="object-cover" fill priority (error)="heroImageFailed.set(true)" />
 	}
-	<div class="absolute inset-x-0 bottom-3 md:bottom-4 z-10">
+	<div class="absolute inset-x-0 bottom-3 z-10 md:hidden">
 		<p class="season-label my-container text-sm text-on-pit"><span class="pl-[21px]">Temporada {{ seasonNumber }}</span></p>
 	</div>
 </div>
